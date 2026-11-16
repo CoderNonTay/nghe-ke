@@ -1,0 +1,26 @@
+{
+  "name": "nghe-ke",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nghe Kể — Mạng xã hội kể chuyện gắn với địa điểm tại Việt Nam",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r --filter ./apps/api --filter ./apps/web --filter ./workers/* --filter ./tools/* build",
+    "typecheck": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r typecheck",
+    "test": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r test",
+    "lint": "pnpm typecheck && pnpm check:restricted && pnpm check:deps",
+    "check:restricted": "node tools/check-restricted-tables.mjs",
+    "check:deps": "node tools/check-dependency-rules.mjs",
+    "seed:import": "pnpm --filter @nghe-ke/seed-import start",
+    "moderator:bakeoff": "pnpm --filter @nghe-ke/moderator bakeoff"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

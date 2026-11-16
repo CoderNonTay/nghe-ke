@@ -1,0 +1,23 @@
+services:
+  postgres:
+    build:
+      context: ./docker/postgres
+    container_name: ngheke-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ngheke
+      POSTGRES_PASSWORD: ngheke_dev_password
+      POSTGRES_DB: ngheke
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "5432:5432"
+    volumes:
+      - ngheke_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ngheke -d ngheke"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ngheke_pgdata:

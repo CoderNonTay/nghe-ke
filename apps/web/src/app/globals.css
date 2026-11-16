@@ -1,0 +1,32 @@
+:root {
+  --bg-giay-do: #f7f3e8;
+  --surface-card: #fffdf9;
+  --accent-amber: #c86d1f;
+  --accent-amber-accessible: #9a4f12;
+  --accent-jade: #166534;
+  --text-ink: #1f2328;
+  --text-muted: #57534e;
+  --lacquer-red: #991b1b;
+  --border-warm: #e6dec8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-giay-do);
+  color: var(--text-ink);
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
+}
+
+h1, h2, h3 {
+  font-family: "Lora", "Literata", Georgia, serif;
+  line-height: 1.28;
+}
+
+a {
+  color: var(--accent-amber-accessible);
+}

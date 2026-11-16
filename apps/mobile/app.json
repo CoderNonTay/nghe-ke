@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Nghe Kể",
+    "slug": "nghe-ke",
+    "version": "0.1.0",
+    "scheme": "ngheke",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "vn.ngheke.app",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Nghe Kể cần biết vị trí hiện tại khi bạn bấm Quét quanh đây để mở khóa miễn phí các câu chuyện thực địa quanh bạn. Vị trí của bạn không bao giờ bị hiển thị công khai hay lưu lịch sử di chuyển."
+      }
+    },
+    "android": {
+      "package": "vn.ngheke.app",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
+    }
+  }
+}

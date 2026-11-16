@@ -1,0 +1,31 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hoang-sa",
+        "name_vi": "Quần đảo Hoàng Sa (Việt Nam)",
+        "admin_unit": "Thành phố Đà Nẵng",
+        "rank": 1
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [111.6167, 16.5333]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "truong-sa",
+        "name_vi": "Quần đảo Trường Sa (Việt Nam)",
+        "admin_unit": "Tỉnh Khánh Hòa",
+        "rank": 1
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.25, 9.65]
+      }
+    }
+  ]
+}

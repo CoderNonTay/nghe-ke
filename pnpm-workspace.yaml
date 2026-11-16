@@ -1,0 +1,10 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "workers/*"
+  - "tools/*"
+
+allowBuilds:
+  "@electric-sql/pglite": true
+  esbuild: true
+  sharp: true
