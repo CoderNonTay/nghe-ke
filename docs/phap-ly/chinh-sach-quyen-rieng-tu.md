@@ -48,8 +48,9 @@ Chúng tôi không bán dữ liệu cá nhân. Dữ liệu chỉ được chia s
 | Bên nhận | Dữ liệu | Mục đích | Nơi xử lý |
 | :--- | :--- | :--- | :--- |
 | Google, Apple | Định danh đăng nhập | Xác thực đăng nhập | Ngoài Việt Nam |
-| `[NHÀ CUNG CẤP OTP]` | Số điện thoại | Gửi mã xác thực | `[…]` |
-| `[NHÀ CUNG CẤP BẢN ĐỒ]` | Khung nhìn bản đồ, địa chỉ IP | Tải dữ liệu bản đồ | `[…]` |
+| `[NHÀ CUNG CẤP OTP]` *(dự kiến: Zalo ZNS, kênh SMS dự phòng)* | Số điện thoại | Gửi mã xác thực | `[…]` |
+| `[NHÀ CUNG CẤP BẢN ĐỒ]` *(dự kiến: Cloudflare, Inc. — phân phối bản đồ và ảnh công khai)* | Khung nhìn bản đồ, địa chỉ IP; ảnh đại diện và ảnh bìa đã xóa siêu dữ liệu | Tải dữ liệu bản đồ, hiển thị ảnh | `[…]` *(Cloudflare: ngoài Việt Nam)* |
+| 650 Industries, Inc. (Expo) | Mã thông báo đẩy của thiết bị, nội dung thông báo | Gửi thông báo đẩy | Ngoài Việt Nam |
 | `[DỊCH VỤ BÁO LỖI]` | Thông tin lỗi kỹ thuật đã loại bỏ định danh | Sửa lỗi ứng dụng | Ngoài Việt Nam |
 | `[NHÀ CUNG CẤP MÁY CHỦ]` | Toàn bộ dữ liệu lưu trữ | Vận hành hạ tầng | Việt Nam |
 | Dịch vụ AI kiểm duyệt dự phòng | Nội dung truyện gửi duyệt (không kèm thông tin tài khoản hay tọa độ gốc) | Kiểm duyệt khi hệ thống chính không sẵn sàng | Ngoài Việt Nam |
@@ -61,6 +62,7 @@ Chúng tôi không bán dữ liệu cá nhân. Dữ liệu chỉ được chia s
 - Bản ghi vị trí lần quét gần nhất: tối đa **30 ngày** kể từ lần hoạt động cuối (hoặc xóa ngay khi bạn xóa tài khoản).
 - Chỉ số hành vi soạn thảo: tối đa **180 ngày**.
 - Thông tin tài khoản xác thực (số điện thoại mã hóa), thời gian đăng nhập/đăng xuất, địa chỉ IP và nhật ký xử lý thông tin đăng tải: lưu trữ tối thiểu **24 tháng (02 năm)** theo quy định bắt buộc tại Điều 27 Nghị định 147/2024/NĐ-CP và Điều 26 Nghị định 53/2022/NĐ-CP; khi bạn xóa tài khoản, phần dữ liệu bắt buộc này được tách sang phân vùng lưu trữ đóng băng chỉ phục vụ nghĩa vụ pháp lý và tự động xóa vĩnh viễn ngay khi hết hạn 24 tháng.
+- Bản sao lưu mã hóa của hệ thống (lưu tại nhà cung cấp trong nước) được xoay vòng và xóa sau tối đa **6 tháng**; dữ liệu bạn đã xóa có thể còn trong các bản sao lưu cũ cho tới khi chúng hết hạn, và không được dùng để khôi phục tài khoản đã xóa.
 
 ## 7. Quyền của bạn
 

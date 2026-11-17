@@ -6,7 +6,7 @@
   - `postgis`: khoảng cách trên mặt cầu, vùng bán kính mở khóa.
   - `vector` (pgvector): vector 1024 chiều của model `bge-m3` để phát hiện truyện trùng lặp.
   - `citext`: tên người dùng và email không phân biệt hoa thường.
-- **Schema đầy đủ**: [`06a-schema-postgresql.sql`](./06a-schema-postgresql.sql) — 35 bảng, chia Phần A (Phase 1A) và Phần B (Phase 1B). Tệp này **đã được chạy thử nguyên văn** trên PostgreSQL 18 + PostGIS 3.6 + pgvector với 34 phép kiểm tra (hàm ví, chống trừ điểm hai lần, truy vấn quét bán kính, hàng đợi kiểm duyệt). Dùng nó làm migration đầu tiên.
+- **Schema đầy đủ**: [`06a-schema-postgresql.sql`](./06a-schema-postgresql.sql) — 37 bảng: Phần A gồm 32 bảng cho Phase 1A (trong đó 2 bảng lưu trữ tuân thủ ở mục A11) và Phần B gồm 5 bảng cho Phase 1B. Tệp này **đã được chạy thử nguyên văn** trên PostgreSQL 18 + PostGIS 3.6 + pgvector với 34 phép kiểm tra (hàm ví, chống trừ điểm hai lần, truy vấn quét bán kính, hàng đợi kiểm duyệt). Dùng Phần A làm migration đầu tiên. Các truy vấn nghiệp vụ trong tài liệu `15` được chạy thử thêm 46 phép kiểm trên chính schema này.
 
 > [!NOTE]
 > **Thay đổi so với bản 1.0**: tách toàn văn truyện ra bảng `story_bodies`; bảng vị trí chỉ giữ một dòng mỗi người dùng; thêm các bảng còn thiếu (xác thực, đồng ý, báo cáo, chặn, nhiệm vụ, đo lường…); thống nhất ngưỡng vận tốc theo PRD; khóa chính dùng `gen_random_uuid()` có sẵn (bản 1.0 ghi nhầm rằng `pgcrypto`/`uuid-ossp` sinh được UUIDv7); gom cụm theo tỉnh dùng materialized view; bổ sung API xác thực SĐT, báo cáo, chặn, quản trị và bảng mã lỗi.
@@ -25,7 +25,7 @@
 3. **Thu ít, giữ ngắn**:
    - `user_last_checkins` có **đúng một dòng cho mỗi người dùng** và bị ghi đè ở mỗi lần quét. Không tồn tại bảng lịch sử di chuyển.
    - Bản ghi mở khóa thực địa chỉ lưu tên phường/xã, không lưu tọa độ người dùng.
-   - Xóa tài khoản là **xóa trắng dữ liệu cá nhân trên dòng `users`** và đặt `status = 'DELETED'`, không xóa dòng, để sổ cái và truyện ẩn danh giữ được liên kết.
+   - Xóa tài khoản là **xóa trắng dữ liệu cá nhân trên dòng `users`** và đặt `status = 'DELETED'`, không xóa dòng, để sổ cái và truyện ẩn danh giữ được liên kết. Số điện thoại và án phạt còn hiệu lực được chép sang `compliance_account_archives` và giữ 24 tháng (tài liệu `09` mục 4.4; câu lệnh đầy đủ ở `15` `S6-03`).
 
 ---
 
@@ -142,6 +142,7 @@ erDiagram
 | Nhiệm vụ | `quest_definitions`, `user_quest_claims`, `user_streaks`, `referrals`, `pioneer_rewards` | Ngày nhiệm vụ theo giờ Việt Nam |
 | Đo lường | `analytics_events` | Không ghi tọa độ |
 | Bản đồ | `map_province_clusters` (materialized view) | Gom cụm zoom xa |
+| Lưu trữ tuân thủ | `compliance_account_archives`, `compliance_security_logs` | Giữ 24 tháng theo Điều 27 NĐ 147/2024; ứng dụng chỉ ghi, không đọc (trừ kiểm số điện thoại vừa xóa để chặn lách án phạt) |
 | *Phase 1B* | `iap_transactions`, `vip_subscriptions`, `vip_read_logs`, `royalty_accruals`, `creator_payouts` | Chỉ tạo khi mở 1B |
 
 ### 3.1. Truyện & không gian địa lý
@@ -256,7 +257,10 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 - `GET /me`, `PATCH /me`, `DELETE /me` — xem, sửa, xóa tài khoản (kèm lựa chọn gỡ hoặc ẩn danh truyện).
 - `POST /me/consents` — ghi nhận đồng ý hoặc rút lại.
 - `POST /me/push-tokens`.
-- `GET /users/:username` — hồ sơ công khai, Hộ chiếu Vùng Đất.
+- `GET /users/:username` — hồ sơ công khai (không gồm Hộ chiếu Vùng Đất).
+- `GET /me/passport` — Hộ chiếu Vùng Đất, chỉ chủ tài khoản xem được.
+- `GET /config` — cờ cấu hình công khai cho app (`review_login`; từ Phase 1B thêm `phase`, `unlock_methods`).
+- `POST /auth/reviewer-login` — đăng nhập tài khoản thẩm định Store bằng mã; chỉ hoạt động khi `APP_REVIEW_LOGIN_ENABLED=true`, nếu không trả `404`.
 
 ### 5.2. Bản đồ & mở khóa
 - `GET /map/clusters?bbox=minLng,minLat,maxLng,maxLat&zoom=12&category=` — cụm theo tỉnh, theo ô lưới, hoặc danh sách ghim tùy mức zoom.
@@ -265,6 +269,7 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 - `POST /unlocks/gps` — mở khóa tại chỗ một truyện.
 - `POST /unlocks/remote` — mở khóa từ xa bằng `DOM_LUA` (1B thêm `XU_VANG`, `VIP_PASS`); trả toàn văn sau khi giao dịch thành công.
 - `GET /me/pocket?cursor=` — Túi Ký Ức.
+- `GET /me/pocket/ids` — toàn bộ mã truyện đang đọc được; app dùng để xóa khỏi máy những truyện đã bị gỡ hoặc tạm ẩn.
 
 ### 5.3. Truyện & mạng xã hội
 - `GET /stories/:idOrSlug/preview` — thông tin truyện, đoạn đọc thử, trạng thái mở khóa (dùng cho cả app và web).
@@ -276,7 +281,11 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 - `GET /feed?tab=nearby|following|trending&cursor=`.
 - `GET /stories/:id/comments?zone=public|spoiler`, `POST /stories/:id/comments`, `DELETE /comments/:id`, `POST /comments/:id/hide`.
 - `PUT /social/follow/:userId`, `DELETE /social/follow/:userId`.
-- `POST /reports`, `PUT /blocks/:userId`, `DELETE /blocks/:userId`.
+- `POST /reports`, `PUT /blocks/:userId`, `DELETE /blocks/:userId`, `GET /me/blocks`.
+- `GET /places/:provinceCode/stories?ward=&cursor=` — thẻ truyện công khai theo tỉnh, phường/xã (trang tổng hợp trên web).
+- `POST /stories/:id/share-event` — ghi nhận đã mở bảng chia sẻ (điều kiện nhiệm vụ `SHARE_CARD`).
+- `POST /me/referral/apply` — nhập mã mời (trong 7 ngày đầu sau khi tạo tài khoản).
+- `POST /media/avatar`, `POST /media/cover` — tải ảnh ≤ 2 MB; API mã hóa lại, bỏ toàn bộ siêu dữ liệu (EXIF, GPS) rồi mới ghi lên R2.
 
 ### 5.4. Nhiệm vụ, ví, tác giả
 - `GET /quests/daily`, `POST /quests/:questCode/claim`.

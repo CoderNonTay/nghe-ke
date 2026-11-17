@@ -127,7 +127,8 @@ Vì Nghe Kể xử lý **dữ liệu vị trí GPS** (thuộc danh mục **dữ 
    - Khai báo rõ các luồng chuyển dữ liệu tối thiểu ra ngoài lãnh thổ Việt Nam ở Phase 1A:
      - **Google LLC & Apple Inc.** (Hoa Kỳ): xác thực OAuth/OIDC khi đăng nhập.
      - **Functional Software, Inc. — Sentry** (Hoa Kỳ): log lỗi kỹ thuật đã tắt PII (`sendDefaultPii: false`).
-     - **Cloudflare, Inc.** (Mạng CDN/R2): lưu ảnh đại diện và ảnh bìa công khai (không chứa dữ liệu nhạy cảm).
+     - **Cloudflare, Inc.** (Mạng CDN/R2): lưu ảnh đại diện và ảnh bìa công khai (đã xóa siêu dữ liệu EXIF, không chứa dữ liệu nhạy cảm) **và phục vụ tile bản đồ** — khi người dùng xem bản đồ, địa chỉ IP và ô bản đồ đang xem đi qua Cloudflare (`10a`).
+     - **650 Industries, Inc. — Expo** (Hoa Kỳ): mã thông báo đẩy của thiết bị và nội dung thông báo (tiêu đề truyện, trạng thái kiểm duyệt) để chuyển tiếp thông báo đẩy tới Apple và Google.
      - **Nhà cung cấp LLM dự phòng**: chỉ gửi văn bản truyện ẩn danh (không gửi tên, SĐT, IP hay tọa độ gốc).
    - *(Lưu ý: Khi chuẩn bị mở Phase 1B có gắn thêm RevenueCat và Google AdMob, nộp hồ sơ cập nhật bổ sung 2 bên nhận này trước khi phát hành bản 1B).*
 
@@ -157,4 +158,4 @@ Vì Nghe Kể xử lý **dữ liệu vị trí GPS** (thuộc danh mục **dữ 
   - Nghe Kể gom chi trả nhuận bút **01 lần/tháng** cho mỗi tác giả.
   - Nếu tổng số tiền rút trong đợt chi trả của tác giả **dưới 5.000.000 VNĐ/lần**: khấu trừ thuế TNCN = `0 đ` (chuyển đủ 100% cho tác giả; cuối năm vẫn kê khai vào bảng kê chi trả thu nhập cá nhân của công ty).
   - Nếu tổng số tiền rút trong đợt chi trả **từ 5.000.000 VNĐ/lần trở lên**: hệ thống tự động tính khấu trừ **10% thuế TNCN** trước khi chuyển khoản (`Thực nhận = Số tiền rút × 90%`), đồng thời xuất chứng từ khấu trừ thuế TNCN điện tử cho tác giả để họ quyết toán thuế cuối năm.
-- **Lưu trữ chứng từ kế toán**: Toàn bộ sổ cái `wallet_ledger` liên quan tới tiền thật (Xu Vàng, VIP, Ngọc Kể, lệnh rút tiền, sao kê ngân hàng, chứng từ khấu trừ thuế) bắt buộc lưu trữ tối thiểu **10 năm** theo Điều 41 Luật Kế toán.
+- **Lưu trữ chứng từ kế toán**: Toàn bộ sổ cái `wallet_ledger_entries` liên quan tới tiền thật (Xu Vàng, VIP, Ngọc Kể, lệnh rút tiền, sao kê ngân hàng, chứng từ khấu trừ thuế) bắt buộc lưu trữ tối thiểu **10 năm** theo Điều 41 Luật Kế toán.

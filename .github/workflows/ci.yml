@@ -7,28 +7,48 @@ on:
     branches: [main]
 
 jobs:
-  verify:
+  quality:
+    name: Lint, typecheck, test (PGlite)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
+      # Không khai báo "version": action đọc trường "packageManager" trong package.json.
+      # Khai báo cả hai mà lệch nhau thì action báo lỗi ngay.
+      - uses: pnpm/action-setup@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      # docs/15 S0-06: dựng trang đích trong CI để bắt lỗi build sớm
+      - run: pnpm --filter @nghe-ke/web build
 
-      - name: Typecheck all packages and apps
-        run: pnpm typecheck
+  test-pg:
+    name: Test đồng thời trên PostgreSQL thật (PostGIS + pgvector)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
 
-      - name: Run unit and PGlite database integration tests
-        run: pnpm test
+      # Dùng đúng image của môi trường dev/production (docker/postgres/Dockerfile).
+      - name: Dựng PostgreSQL 16 + PostGIS + pgvector
+        run: |
+          docker build -t ngheke-postgres ./docker/postgres
+          docker run -d --name pg -p 5432:5432 \
+            -e POSTGRES_USER=ngheke -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=postgres \
+            ngheke-postgres
+          for i in $(seq 1 30); do docker exec pg pg_isready -U ngheke && break; sleep 2; done
+
+      - run: pnpm test:pg
+        env:
+          TEST_DATABASE_URL: postgres://ngheke:ci@localhost:5432/postgres

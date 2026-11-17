@@ -11,6 +11,8 @@
     "build": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r --filter ./apps/api --filter ./apps/web --filter ./workers/* --filter ./tools/* build",
     "typecheck": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r typecheck",
     "test": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r test",
+    "test:pg": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm --filter @nghe-ke/db test:pg",
+    "db:migrate": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm --filter @nghe-ke/db migrate",
     "lint": "pnpm typecheck && pnpm check:restricted && pnpm check:deps",
     "check:restricted": "node tools/check-restricted-tables.mjs",
     "check:deps": "node tools/check-dependency-rules.mjs",

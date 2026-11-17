@@ -132,7 +132,7 @@ describe("@nghe-ke/shared — Luật nghiệp vụ cốt lõi (docs/10 Mục 6)"
     expect(issues.map((i) => i.rule)).toContain("PHONE_NUMBER");
   });
 
-  it("bảng quyết định kiểm duyệt ở chế độ Bóng: bài tốt vào REVIEW, bài trùng/vi phạm tự REJECT", () => {
+  it("bảng quyết định kiểm duyệt ở chế độ Bóng: bài tốt vào REVIEW, bài trùng tự REJECT", () => {
     const goodScores = {
       safety_legal_score: 95,
       privacy_defamation_risk: "LOW" as const,

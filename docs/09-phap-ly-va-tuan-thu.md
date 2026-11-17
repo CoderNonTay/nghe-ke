@@ -6,6 +6,8 @@
 
 > [!NOTE]
 > **Bản 1.1 (17/11/2026)**: Toàn bộ các mục từng đánh dấu ⚠️ ở bản 1.0 đã được đối chiếu với hệ thống văn bản pháp luật hiệu lực đến cuối năm 2026 (Nghị định 147/2024/NĐ-CP, Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP, Nghị quyết 198/2025/QH15, Nghị định 362/2025/NĐ-CP, Luật Thuế TNCN 109/2025/QH15 và cơ cấu mới của Bộ VHTTDL từ 10/2026). Bổ sung **Quy tắc kỹ thuật lưu trữ đóng băng 24 tháng khi xóa tài khoản** (mục 4.4) để đội kỹ thuật/AI Agent triển khai đúng luật.
+>
+> **Rà soát chéo với `15` (17/11/2026)**: thống nhất tên bảng với `06a` (`user_last_checkins`, `wallet_ledger_entries`); mục 4.4 bỏ cách "chuyển `author_id = NULL`" vì cột này bắt buộc. Không đổi nghĩa vụ pháp lý nào.
 
 ---
 
@@ -64,7 +66,7 @@ Nghị định 147/2024/NĐ-CP phân loại mạng xã hội trong nước theo 
 ## 4. Dữ Liệu Cá Nhân: Thiết Kế "Thu Ít, Giữ Ngắn, Đóng Băng Đúng Luật"
 
 ### 4.1. Nguyên tắc theo Luật BVDLCN 91/2025/QH15 & Nghị định 356/2025/NĐ-CP
-1. **Dữ liệu vị trí GPS là dữ liệu cá nhân nhạy cảm**: Server tuyệt đối **không lưu lịch sử di chuyển**. Chỉ giữ đúng 1 dòng "lần quét gần nhất" (`user_last_location_check`) để chống nhảy tọa độ giả, ghi đè mỗi lần quét và tự xóa sau 30 ngày không hoạt động.
+1. **Dữ liệu vị trí GPS là dữ liệu cá nhân nhạy cảm**: Server tuyệt đối **không lưu lịch sử di chuyển**. Chỉ giữ đúng 1 dòng "lần quét gần nhất" (`user_last_checkins`) để chống nhảy tọa độ giả, ghi đè mỗi lần quét và tự xóa sau 30 ngày không hoạt động.
 2. **Bản ghi mở khóa thực địa chỉ ghi tới cấp phường/xã và ngày**, không ghi tọa độ người dùng.
 3. **Số điện thoại** lưu mã hóa `AES-256-GCM` kèm bản băm `HMAC-SHA256` có pepper để chống trùng 1 SĐT nhiều nick; màn hình Admin chỉ hiện 3 số cuối.
 4. **Xin đồng ý tách bạch theo từng mục đích** (đăng ký tài khoản, quyền vị trí khi bấm quét, thông báo đẩy sau lần mở khóa đầu tiên), cho phép rút lại đồng ý bất cứ lúc nào.
@@ -76,13 +78,13 @@ Nghị định 147/2024/NĐ-CP phân loại mạng xã hội trong nước theo 
 | :--- | :--- | :--- | :--- |
 | Định danh Google/Apple, email, tên hiển thị, ảnh đại diện | Đăng nhập, hồ sơ công khai | DB chính (Việt Nam) | Xóa ngay khi người dùng xóa tài khoản |
 | Số điện thoại đã xác thực (mã hóa + băm) | Tuân thủ Điều 27 NĐ 147 | DB chính → chuyển sang bảng lưu trữ tuân thủ khi xóa TK | Khi đang hoạt động + **đóng băng đúng 24 tháng** sau khi xóa tài khoản (theo Điều 27 NĐ 147), sau đó xóa cứng vĩnh viễn |
-| Vị trí tức thời khi quét/mở khóa | Kiểm tra bán kính, chống giả mạo | Chỉ 1 dòng `user_last_location_check` | Ghi đè mỗi lần quét; xóa sau **30 ngày** không hoạt động hoặc xóa ngay khi xóa tài khoản |
+| Vị trí tức thời khi quét/mở khóa | Kiểm tra bán kính, chống giả mạo | Chỉ 1 dòng `user_last_checkins` | Ghi đè mỗi lần quét; xóa sau **30 ngày** không hoạt động hoặc xóa ngay khi xóa tài khoản |
 | Bản ghi mở khóa (phương thức, phường/xã, ngày) | Túi Ký Ức, dấu mộc thực địa | DB chính | Xóa ngay khi xóa tài khoản |
 | Tọa độ gốc tác giả chấm khi đăng truyện | Kiểm duyệt, tính vùng mờ | Bảng tách biệt `story_locations_private` | Theo vòng đời truyện (xóa nếu truyện bị gỡ vĩnh viễn và qua thời hạn lưu log 24 tháng) |
 | Chỉ số soạn thảo (`paste_ratio`, thời gian soạn) | Chống spam/AI rác | Bảng private | **180 ngày** |
 | Nội dung truyện, bình luận, biểu cảm | Cung cấp dịch vụ | DB chính | Đến khi người dùng xóa (nhật ký xử lý đăng tải lưu đóng băng **24 tháng** theo NĐ 147) |
-| Giao dịch ví Đốm Lửa (miễn phí) | Vận hành điểm thưởng | DB chính | Xóa khi xóa tài khoản |
-| Giao dịch tiền thật *(Phase 1B: Xu Vàng, VIP, Ngọc Kể, rút tiền, khấu trừ thuế)* | Kế toán, đối soát thuế | DB chính (`wallet_ledger` chỉ-ghi-thêm) | Tối thiểu **10 năm** theo Điều 41 Luật Kế toán 2015 |
+| Giao dịch ví Đốm Lửa (miễn phí) | Vận hành điểm thưởng | DB chính (`wallet_ledger_entries`) | Khi xóa tài khoản: số dư về 0 bằng một bút toán; các bút toán cũ giữ lại vì sổ cái là chỉ-ghi-thêm, nhưng trỏ về dòng tài khoản đã xóa trắng nên không còn nhận diện được người |
+| Giao dịch tiền thật *(Phase 1B: Xu Vàng, VIP, Ngọc Kể, rút tiền, khấu trừ thuế)* | Kế toán, đối soát thuế | DB chính (`wallet_ledger_entries` chỉ-ghi-thêm) | Tối thiểu **10 năm** theo Điều 41 Luật Kế toán 2015 |
 | Nhật ký bảo mật & truy cập (IP, thời gian đăng nhập/đăng xuất, đăng bài) | Bảo mật & Điều 27 NĐ 147 | DB / Log mã hóa trên VPS Việt Nam | **24 tháng (02 năm)**, sau đó tự động xoay vòng xóa cứng |
 
 ### 4.3. Quy trình thông báo sự cố dữ liệu vị trí (72 giờ kép)
@@ -93,7 +95,7 @@ Theo Nghị định 356/2025/NĐ-CP, nếu xảy ra lộ/mất dữ liệu liên
 ### 4.4. Quy tắc kỹ thuật bắt buộc cho AI Agent khi code chức năng "Xóa tài khoản" (`S6-03`)
 > [!IMPORTANT]
 > Để vừa tuân thủ **Quyền xóa dữ liệu** (Luật BVDLCN 91/2025 + yêu cầu Apple/Google Store) vừa không vi phạm **Nghĩa vụ lưu trữ 24 tháng của Mạng xã hội** (Điều 27 NĐ 147/2024 & chống lách luật xóa nick tạo lại bằng cùng SĐT sau khi đăng bài vi phạm), chức năng `DELETE /me` bắt buộc thực hiện theo mô hình **Hai pha (Two-Phase Erasure)**:
-> 1. **Pha 1 — Xóa tức thì trên ứng dụng (Immediate App Scrub)**: Thu hồi toàn bộ refresh token; xóa sạch email, OAuth subject, tên hiển thị, tiểu sử, ảnh đại diện, `user_last_location_check`, tiến độ đọc, Túi Ký Ức, danh sách theo dõi, số dư Đốm Lửa; truyện đã xuất bản được gỡ hoặc chuyển `author_id = NULL` ("Người kể ẩn danh") theo lựa chọn của người dùng.
+> 1. **Pha 1 — Xóa tức thì trên ứng dụng (Immediate App Scrub)**: Thu hồi toàn bộ refresh token; xóa sạch email, OAuth subject, tên hiển thị, tiểu sử, ảnh đại diện, `user_last_checkins`, tiến độ đọc, Túi Ký Ức, danh sách theo dõi, lịch sử mở khóa; đưa số dư Đốm Lửa về 0 bằng một bút toán qua `wallet_apply`; truyện đã xuất bản được gỡ hoặc giữ lại dưới tên "Người kể ẩn danh" theo lựa chọn của người dùng (cột `author_id` bắt buộc nên vẫn trỏ về dòng `users` đã xóa trắng; dòng này hiển thị là "Người kể ẩn danh"). Câu lệnh đầy đủ, đã chạy thử, ở `15` `S6-03`.
 > 2. **Pha 2 — Đóng băng tuân thủ có thời hạn (24-Month Compliance Tombstone)**: Chuyển bản ghi định danh pháp lý tối thiểu (gồm `phone_encrypted`, `phone_hash`, lịch sử IP đăng nhập/đăng bài) sang bảng/trạng thái lưu trữ đóng băng chỉ dành cho thanh tra pháp lý với cột `purge_after = now() + interval '24 months'`. Cron job hằng đêm tự động `DELETE` vĩnh viễn mọi bản ghi đã quá hạn `purge_after` (riêng bút toán kế toán tiền thật ở Phase 1B giữ đủ 10 năm dưới mã tham chiếu kế toán).
 
 ---

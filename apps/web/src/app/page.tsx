@@ -1,15 +1,61 @@
-"use client";
-
-import React, { useState } from "react";
+import React from "react";
 import { SOVEREIGNTY_LABELS, VIETNAM_PROVINCES } from "@nghe-ke/shared";
+import { readPublicForms } from "../lib/public-forms";
+
+const card: React.CSSProperties = {
+  background: "var(--surface-card)",
+  border: "1px solid var(--border-warm)",
+  borderRadius: 16,
+  padding: 24,
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+};
+
+const button = (background: string): React.CSSProperties => ({
+  display: "inline-block",
+  padding: "12px 18px",
+  borderRadius: 10,
+  background,
+  color: "#fff",
+  fontWeight: 600,
+  fontSize: 15,
+  textAlign: "center",
+  textDecoration: "none",
+});
+
+const fineprint: React.CSSProperties = { color: "var(--text-muted)", fontSize: 13, margin: 0 };
+
+function FormLink({ href, label, color }: { href: string | null; label: string; color: string }) {
+  if (!href) {
+    return (
+      <p style={{ ...fineprint, fontSize: 15, fontWeight: 600 }} role="status">
+        Biểu mẫu sắp mở — bạn quay lại sau ít hôm nhé.
+      </p>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" style={button(color)}>
+      {label}
+    </a>
+  );
+}
+
+function DeletionNote({ contactEmail }: { contactEmail: string | null }) {
+  return contactEmail ? (
+    <>
+      Muốn xóa thông tin đã gửi, viết thư tới <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+    </>
+  ) : (
+    <>
+      Muốn xóa thông tin đã gửi, liên hệ theo{" "}
+      <a href="/phap-ly/chinh-sach-quyen-rieng-tu">Chính sách quyền riêng tư</a>.
+    </>
+  );
+}
 
 export default function LandingPage() {
-  const [waitlistContact, setWaitlistContact] = useState("");
-  const [waitlistSent, setWaitlistSent] = useState(false);
-  const [storyTitle, setStoryTitle] = useState("");
-  const [storyProvince, setStoryProvince] = useState("01");
-  const [storyContent, setStoryContent] = useState("");
-  const [storySent, setStorySent] = useState(false);
+  const forms = readPublicForms();
 
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "40px 20px 80px" }}>
@@ -42,151 +88,36 @@ export default function LandingPage() {
       <section
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
           gap: 24,
           marginTop: 36,
         }}
       >
-        <div
-          style={{
-            background: "var(--surface-card)",
-            border: "1px solid var(--border-warm)",
-            borderRadius: 16,
-            padding: 24,
-          }}
-        >
-          <h2 style={{ marginTop: 0, fontSize: 22 }}>🔔 Nhận lời mời dùng thử sớm</h2>
-          <p style={{ color: "var(--text-muted)", fontSize: 15 }}>
-            Để lại Email hoặc số Zalo — chúng tôi sẽ gửi vé mời Beta kèm 200 Đốm Lửa mở màn.
+        <div style={card}>
+          <h2 style={{ margin: 0, fontSize: 22 }}>🔔 Báo cho tôi khi app ra mắt</h2>
+          <p style={{ color: "var(--text-muted)", fontSize: 15, margin: 0 }}>
+            Để lại một email hoặc số Zalo, Nghe Kể sẽ báo bạn khi ứng dụng lên App Store và Google
+            Play.
           </p>
-          {waitlistSent ? (
-            <p style={{ color: "var(--accent-jade)", fontWeight: 600 }}>
-              ✓ Cảm ơn bạn! Nghe Kể đã ghi nhận liên hệ: {waitlistContact}
-            </p>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (waitlistContact.trim()) setWaitlistSent(true);
-              }}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              <input
-                type="text"
-                required
-                placeholder="Email hoặc số Zalo của bạn..."
-                value={waitlistContact}
-                onChange={(e) => setWaitlistContact(e.target.value)}
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-warm)",
-                  fontSize: 15,
-                }}
-              />
-              <button
-                type="submit"
-                style={{
-                  padding: "12px 18px",
-                  borderRadius: 10,
-                  border: "none",
-                  background: "var(--accent-amber-accessible)",
-                  color: "#fff",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  cursor: "pointer",
-                }}
-              >
-                Báo cho tôi khi ứng dụng ra mắt
-              </button>
-            </form>
-          )}
+          <FormLink href={forms.waitlistUrl} label="Để lại liên hệ" color="var(--accent-amber-accessible)" />
+          <p style={fineprint}>
+            Liên hệ này chỉ dùng để báo tin ra mắt.{" "}
+            <DeletionNote contactEmail={forms.contactEmail} />
+          </p>
         </div>
 
-        <div
-          style={{
-            background: "var(--surface-card)",
-            border: "1px solid var(--border-warm)",
-            borderRadius: 16,
-            padding: 24,
-          }}
-        >
-          <h2 style={{ marginTop: 0, fontSize: 22 }}>✍️ Gửi câu chuyện nơi bạn sống</h2>
-          <p style={{ color: "var(--text-muted)", fontSize: 15 }}>
-            Chiến dịch &ldquo;Hỏi ông bà một chuyện&rdquo;: góp ký ức bản địa để nhận huy hiệu Người
-            Giữ Lửa sáng lập.
+        <div style={card}>
+          <h2 style={{ margin: 0, fontSize: 22 }}>✍️ Gửi câu chuyện nơi bạn sống</h2>
+          <p style={{ color: "var(--text-muted)", fontSize: 15, margin: 0 }}>
+            Chiến dịch &ldquo;Hỏi ông bà một chuyện&rdquo;: hỏi ông bà, cha mẹ một chuyện về nơi mình
+            sống theo 5 câu hỏi gợi ý, rồi gửi về cho ban biên tập.
           </p>
-          {storySent ? (
-            <p style={{ color: "var(--accent-jade)", fontWeight: 600 }}>
-              ✓ Ban biên tập đã nhận bản thảo &ldquo;{storyTitle}&rdquo;. Cảm ơn Người Giữ Lửa!
-            </p>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (storyTitle.trim() && storyContent.trim()) setStorySent(true);
-              }}
-              style={{ display: "flex", flexDirection: "column", gap: 10 }}
-            >
-              <select
-                value={storyProvince}
-                onChange={(e) => setStoryProvince(e.target.value)}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-warm)",
-                  fontSize: 14,
-                }}
-              >
-                {VIETNAM_PROVINCES.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Tiêu đề hoặc địa danh gắn với câu chuyện..."
-                value={storyTitle}
-                onChange={(e) => setStoryTitle(e.target.value)}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-warm)",
-                  fontSize: 14,
-                }}
-              />
-              <textarea
-                required
-                rows={4}
-                placeholder="Kể tóm tắt giai thoại, truyền thuyết hoặc ký ức phố phường (không nêu số nhà riêng tư)..."
-                value={storyContent}
-                onChange={(e) => setStoryContent(e.target.value)}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-warm)",
-                  fontSize: 14,
-                }}
-              />
-              <button
-                type="submit"
-                style={{
-                  padding: "12px 18px",
-                  borderRadius: 10,
-                  border: "none",
-                  background: "var(--accent-jade)",
-                  color: "#fff",
-                  fontWeight: 600,
-                  fontSize: 15,
-                  cursor: "pointer",
-                }}
-              >
-                Gửi câu chuyện về Ban biên tập
-              </button>
-            </form>
-          )}
+          <FormLink href={forms.storyUrl} label="Mở biểu mẫu gửi chuyện" color="var(--accent-jade)" />
+          <p style={fineprint}>
+            Chuyện bạn gửi là nguyên liệu để ban biên tập viết lại, không đăng nguyên văn; chuyện được
+            chọn sẽ ghi tên người gửi. Đừng ghi số nhà, số điện thoại hay tên thật của người đang
+            sống. <DeletionNote contactEmail={forms.contactEmail} />
+          </p>
         </div>
       </section>
 
@@ -204,7 +135,7 @@ export default function LandingPage() {
         }}
       >
         <span>© 2026 Nghe Kể — Mạng xã hội kể chuyện gắn với địa điểm Việt Nam.</span>
-        <nav style={{ display: "flex", gap: 18 }}>
+        <nav style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
           <a href="/phap-ly/chinh-sach-quyen-rieng-tu">Chính sách quyền riêng tư</a>
           <a href="/phap-ly/dieu-khoan-su-dung">Điều khoản sử dụng</a>
           <a href="/phap-ly/quy-tac-cong-dong">Quy tắc cộng đồng</a>

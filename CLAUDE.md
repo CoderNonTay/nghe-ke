@@ -28,6 +28,8 @@ Mục lục đầy đủ và bảng "tài liệu nào quyết định khi mâu t
 7. **Việt Nam có 34 tỉnh/thành và không còn cấp huyện.** Không dùng "63 tỉnh thành", "quận/huyện" trong dữ liệu hay giao diện.
 8. **Bản đồ** luôn hiển thị quần đảo Hoàng Sa và Trường Sa.
 9. Phần liên quan tới số dư, mở khóa, vùng mờ, cắt đoạn đọc thử, quyền đọc nội dung **phải có test tự động** (danh sách ở `docs/10` mục 6).
+10. **Ảnh người dùng tải lên đi qua API** để mã hóa lại và xóa EXIF/GPS trước khi lưu; không cấp URL cho client tải thẳng lên R2.
+11. **Endpoint đặt đúng tên ở `docs/06` mục 5.** Cần endpoint mới thì thêm vào `docs/06` trước.
 
 ## Môi trường
 

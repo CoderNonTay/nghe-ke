@@ -12,12 +12,12 @@
 | :-- | :--- | :--- | :--- |
 | **KT-01** | **TypeScript cho toàn bộ** mobile, web, API, worker. Python chỉ dùng ngoại tuyến lúc fine-tune model. | Một ngôn ngữ, một bộ công cụ, dùng chung kiểu dữ liệu giữa app và server. Một người không nên bảo trì hai hệ sinh thái. | Không dự kiến. |
 | **KT-02** | **Mobile: Expo (React Native) + Expo Router**, chạy bằng development build, build trên EAS. | Build iOS từ Windows không cần máy Mac; cập nhật OTA. Loại Flutter để giữ KT-01. | Không dự kiến. |
-| **KT-03** | **Bản đồ: MapLibre** (`@maplibre/maplibre-react-native`). Nguồn tile chọn bằng thử nghiệm ở Sprint 0 theo mục 2. | SDK mã nguồn mở, không phí theo lượt tải, tự thêm được lớp nhãn chủ quyền. | Nguồn tile đổi chính sách giá. |
+| **KT-03** | **Bản đồ: MapLibre** (`@maplibre/maplibre-react-native`). Nguồn tile chọn bằng thử nghiệm ở Sprint 0 theo mục 2; đánh giá trên giấy ở `10a` khuyến nghị PMTiles tự host trên Cloudflare R2. | SDK mã nguồn mở, không phí theo lượt tải, tự thêm được lớp nhãn chủ quyền. | Nguồn tile đổi chính sách giá. |
 | **KT-04** | **API: NestJS**, kiến trúc modular monolith, REST, kiểm tra đầu vào bằng zod. | Chia module rõ (`auth`, `stories`, `geo`, `unlock`, `wallet`, `quests`, `social`, `moderation`, `admin`), dễ viết test cho phần tiền. Loại FastAPI để giữ KT-01. | Không dự kiến. |
 | **KT-05** | **PostgreSQL + PostGIS + pgvector, một instance.** Migration viết SQL thuần; truy vấn dùng Kysely. | Schema dùng nhiều kiểu `geography`, `vector`, hàm PL/pgSQL — ORM sinh migration tự động xử lý kém các kiểu này. | Không dự kiến. |
 | **KT-06** | **Không dùng Redis/BullMQ ở MVP.** Hàng đợi kiểm duyệt là bảng `moderation_jobs` với `FOR UPDATE SKIP LOCKED`; việc định kỳ dùng `@nestjs/schedule`; giới hạn tần suất lưu trong bộ nhớ tiến trình. | Bớt một dịch vụ phải vận hành, sao lưu, giám sát. Lưu lượng MVP không cần. | Chạy từ 2 instance API trở lên, hoặc hàng đợi vượt 1.000 việc/giờ. |
 | **KT-07** | **Web: Next.js (App Router)** cho trang đọc thử SEO, trang pháp lý và Admin. Web chỉ gọi API NestJS, không truy cập DB trực tiếp. | Một nơi duy nhất chứa luật nghiệp vụ. | Không dự kiến. |
-| **KT-08** | **Đăng nhập: chỉ Google và Apple.** Server xác minh ID token rồi cấp JWT 15 phút + refresh token 30 ngày có xoay vòng. **Không làm email/mật khẩu.** OTP số điện thoại đi qua interface `OtpProvider`. | Bỏ được quên mật khẩu, xác minh email, hạ tầng gửi mail. Có Google thì Apple bắt buộc phải có Sign in with Apple. | Người dùng yêu cầu nhiều. |
+| **KT-08** | **Đăng nhập: chỉ Google và Apple.** Server xác minh ID token rồi cấp JWT 15 phút + refresh token 30 ngày có xoay vòng. **Không làm email/mật khẩu.** OTP số điện thoại đi qua interface `OtpProvider`. Ngoại lệ duy nhất: một tài khoản thẩm định Store đăng nhập bằng mã, bật/tắt bằng `APP_REVIEW_LOGIN_ENABLED` (`15` `S6-07`). | Bỏ được quên mật khẩu, xác minh email, hạ tầng gửi mail. Có Google thì Apple bắt buộc phải có Sign in with Apple. | Người dùng yêu cầu nhiều. |
 | **KT-09** | **Worker kiểm duyệt: tiến trình Node chạy trực tiếp trên máy Founder**, gọi Ollama qua HTTP. Địa chỉ model là biến môi trường. Embedding dùng `bge-m3` (1024 chiều). | Máy đã có Ollama; không cần Docker và GPU passthrough. Chuyển lên cloud chỉ là đổi `LLM_BASE_URL`. | Hàng đợi thường xuyên chờ quá 24 giờ. |
 | **KT-10** | **Hạ tầng production: 1 VPS đặt tại Việt Nam** (2 vCPU, 4 GB RAM) chạy Docker Compose gồm `postgres`, `api`, `web`, `caddy`. Ảnh bìa và ảnh đại diện để trên Cloudflare R2. | Đáp ứng yêu cầu lưu dữ liệu trong nước, chi phí vài trăm nghìn đồng/tháng. | CPU trung bình trên 60% hoặc DB vượt 20 GB. |
 | **KT-11** | **Đo lường: bảng `analytics_events` nội bộ.** Báo lỗi dùng Sentry, tắt gửi thông tin định danh. | Không chuyển dữ liệu hành vi ra nước ngoài, không tốn phí, đủ cho các chỉ số ở tài liệu `13`. | Cần phân tích phễu phức tạp. |
@@ -33,8 +33,10 @@
 
 Thử lần lượt theo thứ tự ưu tiên, dừng ở phương án đầu tiên đạt cả 4 tiêu chí:
 
-1. Nhà cung cấp trong nước có vector tile dùng được với MapLibre (Vietmap, Goong, TrackAsia).
-2. Tự host PMTiles dựng từ dữ liệu OpenStreetMap, đặt trên Cloudflare R2.
+1. Tự host PMTiles dựng từ dữ liệu OpenStreetMap, đặt trên Cloudflare R2 (phương án khuyến nghị của `10a`: chi phí gần 0 và tự kiểm soát dữ liệu nền).
+2. Nhà cung cấp trong nước có vector tile dùng được với MapLibre (Vietmap, Goong, TrackAsia) — phương án dự phòng.
+
+Đánh giá trên giấy ở `10a` chưa thay được bước thử thật: phương án chỉ được chốt khi có ảnh chụp trên điện thoại đạt cả 4 tiêu chí. Chọn PMTiles thì Cloudflare thành bên nhận địa chỉ IP và vùng bản đồ người dùng đang xem, phải có trong hồ sơ CTIA (`09a` mục 5).
 
 | Tiêu chí | Cách kiểm tra |
 | :--- | :--- |
@@ -104,6 +106,8 @@ nghe-ke/
 - **API** trả lỗi theo một khuôn: `{ "error": { "code": "INSUFFICIENT_BALANCE", "message": "…" } }`. Danh sách mã lỗi ở tài liệu `06` mục 6.
 - **Không bao giờ** `SELECT *` trên `stories` kèm bảng `story_bodies` hay `story_locations_private`. Hai bảng này chỉ được đọc trong đúng hai nơi: service mở khóa và service kiểm duyệt.
 - **Mọi thao tác ghi có thể bị bấm lặp** (mở khóa, nhận thưởng, bỏ túi) nhận `Idempotency-Key` từ client.
+- **Ảnh người dùng tải lên** luôn đi qua API để mã hóa lại và bỏ toàn bộ siêu dữ liệu (EXIF, tọa độ GPS) trước khi ghi lên R2; không cấp URL ký sẵn cho client tự tải thẳng lên.
+- **Không dùng một tham số SQL với hai kiểu** (ví dụ `$1` vừa là `uuid` vừa ép `$1::text`): PostgreSQL báo lỗi suy kiểu. Khóa chống trùng và chuỗi ghép dựng sẵn ở TypeScript.
 - **Commit** theo Conventional Commits (`feat:`, `fix:`, `docs:`…), mỗi commit một việc.
 - **Nhánh**: `main` luôn chạy được; làm việc trên nhánh ngắn `sprint-N/ten-viec`.
 
@@ -148,12 +152,19 @@ MODERATION_FALLBACK_AFTER_MINUTES=30
 MODERATION_FALLBACK_BASE_URL=…      # endpoint tương thích OpenAI
 MODERATION_FALLBACK_API_KEY=…
 SENTRY_DSN=…
+MODERATION_MODE=SHADOW              # SHADOW | SEMI_AUTO | AUTO_LOW_RISK (tài liệu 11 mục 3.3)
+ADMIN_TOTP_SECRET=…
+APP_REVIEW_LOGIN_ENABLED=false      # chỉ bật trong thời gian Store thẩm định (15 S6-07)
+APP_REVIEW_CODE_HASH=…
+OTP_FALLBACK_SMS_ENABLED=true       # tắt khi bị bơm OTP (16 mục 9.2)
+ZNS_APP_ID=… ZNS_SECRET_KEY=… ZNS_TEMPLATE_ID=…
+WEB_REVALIDATE_SECRET=…             # API gọi web làm mới đệm khi truyện bị gỡ
 
 # Worker (máy Founder)
 API_BASE_URL=https://api.…
 WORKER_SHARED_SECRET=…
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=…                         # kết quả bake-off
+LLM_BASE_URL=http://localhost:11434 # đường /api/chat gốc của Ollama (nhận options.num_ctx, format JSON Schema)
+LLM_MODEL=ngheke-moderator          # tạo từ Modelfile với model thắng bake-off (S0-04)
 EMBEDDING_MODEL=bge-m3
 LLM_NUM_CTX=8192
 ```

@@ -101,8 +101,8 @@ Quy tắc bảo vệ:
 ### Phân hệ 2: Trải Nghiệm Đọc & Cổng Mở Khóa
 
 #### 2.1. Cắt đoạn đọc thử (Hook Preview)
-- Độ dài = **20% tổng số từ**, không dưới `80` từ và không quá `300` từ.
-- Điểm cắt nằm ở **cuối câu hoặc cuối đoạn gần nhất**, kèm hiệu ứng mờ dần ở 3 dòng cuối.
+- Độ dài = **20% tổng số từ**, không dưới `80` từ, không quá `300` từ và **không quá 50% truyện**.
+- Điểm cắt nằm ở **cuối câu hoặc cuối đoạn gần nhất**, kèm hiệu ứng mờ dần ở 3 dòng cuối. Không tìm được cuối câu trong khoảng cho phép (truyện chỉ có vài câu rất dài) thì cắt ở dấu phẩy gần nhất, nếu vẫn không có thì cắt đúng số từ mục tiêu; hai trường hợp này thêm dấu "…" ở cuối đoạn đọc thử.
 - Đoạn đọc thử được tính lại mỗi khi nội dung truyện thay đổi.
 - Phần còn lại **không được gửi xuống thiết bị** cho đến khi server có bản ghi mở khóa hợp lệ.
 
@@ -145,10 +145,10 @@ Ngay dưới lớp mờ, người dùng thấy các lựa chọn:
    - *Bàn luận sau khi đọc*: chỉ hiện với người đã mở khóa truyện và tác giả.
    - Chỉ thành viên đã xác thực mới được bình luận. Tối đa `10` bình luận/giờ.
    - Bình luận nhận báo cáo từ `3` tài khoản đã xác thực khác nhau thì tự ẩn chờ duyệt. Tác giả được ẩn bình luận dưới truyện của mình.
-4. **Hồ sơ**: ảnh đại diện, tiểu sử, người theo dõi, danh sách truyện, huy hiệu *Người Giữ Lửa* (theo số truyện đã viết), và **Hộ chiếu Vùng Đất** — lưới 34 tỉnh/thành, tỉnh nào đã có lượt mở khóa thực địa thì sáng dấu mộc.
+4. **Hồ sơ**: ảnh đại diện, tiểu sử, người theo dõi, danh sách truyện, huy hiệu *Người Giữ Lửa* (theo số truyện đã viết), và **Hộ chiếu Vùng Đất** — lưới 34 tỉnh/thành, tỉnh nào đã có lượt mở khóa thực địa thì sáng dấu mộc. Hộ chiếu **chỉ chủ tài khoản xem được**: danh sách tỉnh đã đặt chân là dữ liệu suy ra từ vị trí, không hiển thị trên hồ sơ công khai.
 5. **Lưu truyện**: đánh dấu truyện để đọc lại. *(Bộ sưu tập công khai dời sang Phase 1.5.)*
 6. **Thẻ chia sẻ**: ảnh trích dẫn gồm tiêu đề, tên vùng đất, 3 dòng mở đầu và đường dẫn vào truyện; chia sẻ một chạm lên Facebook, TikTok, Threads, Zalo.
-7. **Báo cáo & Chặn** (bắt buộc với Store): có trên mọi truyện, bình luận, hồ sơ. Lý do báo cáo gồm: *Liên quan đến tôi/nơi ở của tôi*, *Vi phạm pháp luật*, *Bôi nhọ*, *Spam*, *Rác AI*, *Sao chép*, *Sai địa điểm*, *Góp ý tư liệu*, *Khác*. Báo cáo loại đầu tiên làm truyện **tạm ẩn ngay** trong lúc chờ xem xét. Chặn một người thì không còn thấy truyện và bình luận của họ.
+7. **Báo cáo & Chặn** (bắt buộc với Store): có trên mọi truyện, bình luận, hồ sơ. Lý do báo cáo gồm: *Liên quan đến tôi/nơi ở của tôi*, *Vi phạm pháp luật*, *Bôi nhọ*, *Spam*, *Rác AI*, *Sao chép*, *Sai địa điểm*, *Góp ý tư liệu*, *Khác*. Báo cáo loại đầu tiên làm truyện **tạm ẩn ngay** trong lúc chờ xem xét. Chống lạm dụng: mỗi tài khoản tối đa 3 báo cáo loại này mỗi ngày; tài khoản đã có 2 báo cáo loại này bị bác thì báo cáo mới vẫn được ưu tiên xem xét nhưng không tự ẩn truyện. Chặn một người thì không còn thấy truyện và bình luận của họ.
 
 **Tiêu chí nghiệm thu**
 - [ ] Tài khoản chưa mở khóa không nhận được bình luận tầng *Bàn luận* qua API.
@@ -178,7 +178,7 @@ Ngay dưới lớp mờ, người dùng thấy các lựa chọn:
   | Xem quảng cáo thưởng | +10 | 5 lần/ngày — **chỉ từ Phase 1B** |
 
 - **Thưởng một lần**:
-  - *Mời bạn*: cả hai nhận `+40` khi người được mời đã xác thực SĐT và mở khóa truyện đầu tiên. Mỗi người mời tối đa `10` bạn/tháng.
+  - *Mời bạn*: cả hai nhận `+40` khi người được mời đã xác thực SĐT và mở khóa truyện đầu tiên. Mỗi người mời tối đa `10` bạn/tháng. Mã mời phải được nhập trong `7` ngày đầu sau khi tạo tài khoản.
   - *Người Khai Mở*: `+30` khi truyện của bạn là truyện đầu tiên được duyệt trong một ô lưới (H3 cấp 7) chưa có truyện nào.
 - Không thưởng cho bình luận, để không tạo động cơ spam.
 
@@ -215,7 +215,7 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
    | `REMOVED` | Đã gỡ | Lý do |
 
 5. **Kiểm duyệt**: theo pipeline và ba chế độ vận hành ở tài liệu `11`. Khi ra mắt chạy **chế độ Bóng** — AI chấm điểm, người duyệt quyết định mọi bài.
-6. **Sửa sau khi đăng**: sửa nội dung hoặc vị trí đưa truyện về `PENDING_MODERATION`; bản đang hiển thị giữ nguyên cho tới khi bản mới được duyệt.
+6. **Sửa sau khi đăng**: sửa nội dung hoặc vị trí đưa truyện về `PENDING_MODERATION`. Ở Phase 1A truyện **tạm rời bản đồ, bảng tin và Túi Ký Ức của người đọc** cho tới khi bản sửa được duyệt (schema chỉ giữ một bản nội dung). Giữ bản cũ hiển thị song song trong lúc chờ duyệt dời sang Phase 1.5. Truyện được duyệt lại giữ ngày đăng gốc.
 7. **Cam kết thời gian**: kết quả trong 24 giờ.
 
 **Tiêu chí nghiệm thu**
@@ -367,7 +367,7 @@ Nguồn duy nhất cho tệp `packages/shared/src/business-rules.ts`. Đổi s�
 
 | Hằng số | Giá trị | Mục |
 | :--- | :---: | :---: |
-| Tỷ lệ đọc thử | 20%, tối thiểu 80 từ, tối đa 300 từ | 2.1 |
+| Tỷ lệ đọc thử | 20%, tối thiểu 80 từ, tối đa 300 từ, không quá 50% truyện | 2.1 |
 | Độ dài truyện | 250–2.500 từ | P.hệ 5 |
 | Bán kính địa danh công cộng | 100 m (phường), 300 m (xã, đặc khu) | 1.2 |
 | Vùng mờ: độ lệch tâm / bán kính | 80–200 m / 200–500 m (mặc định 300 m) | 1.2 |
@@ -379,10 +379,13 @@ Nguồn duy nhất cho tệp `packages/shared/src/business-rules.ts`. Đổi s�
 | Giá mở khóa bằng Đốm Lửa | 20 | P.hệ 4 |
 | Trần Đốm Lửa | 300 | P.hệ 4 |
 | Thưởng mời bạn / giới hạn | +40 mỗi người / 10 bạn mỗi tháng | P.hệ 4 |
+| Thời hạn nhập mã mời | 7 ngày kể từ khi tạo tài khoản | P.hệ 4 |
 | Thưởng Người Khai Mở | +30 | P.hệ 4 |
 | Số truyện được gửi mỗi ngày | 3 | P.hệ 5 |
 | Bình luận mỗi giờ | 10 | P.hệ 3 |
 | Số báo cáo để tự ẩn bình luận | 3 | P.hệ 3 |
+| Báo cáo khẩn "liên quan đến tôi" mỗi ngày / số lần bị bác thì mất quyền tự ẩn | 3 / 2 | P.hệ 3 |
+| Mốc huy hiệu Người Giữ Lửa | 1 / 5 / 20 truyện được duyệt | P.hệ 3 |
 | Lần gửi OTP mỗi số mỗi ngày | 3 | P.hệ 6 |
 | Tuổi tối thiểu | 16 | P.hệ 6 |
 | Hạn kiểm duyệt / thời gian chờ trước khi dùng model dự phòng | 24 giờ / 30 phút | P.hệ 5 |

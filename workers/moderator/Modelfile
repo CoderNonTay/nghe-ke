@@ -1,0 +1,8 @@
+# Model kiểm duyệt của Nghe Kể (docs/15 S0-04, docs/11 mục 5).
+# Tạo:   ollama create ngheke-moderator -f Modelfile
+# Dùng:  LLM_MODEL=ngheke-moderator
+# Đặt num_ctx ở đây vì đường gọi tương thích OpenAI (/v1) không nhận tham số này theo từng yêu cầu.
+# Đổi FROM theo model thắng bake-off ghi trong golden/RESULTS.md, rồi chạy lại bake-off.
+FROM qwen2.5:7b
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

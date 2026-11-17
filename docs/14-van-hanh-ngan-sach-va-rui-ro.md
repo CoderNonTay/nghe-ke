@@ -28,6 +28,8 @@ Thời gian là nguồn lực khan hiếm nhất của dự án này, nên đư�
 | 25 giờ (bán thời gian nghiêm túc) | 22–26 tuần |
 | 12 giờ (buổi tối và cuối tuần) | 45–53 tuần — nên cắt thêm phạm vi hoặc tìm cộng sự nội dung |
 
+Bảng trên chỉ tính **giờ làm việc**. Lịch theo tuần lịch, đã gồm thời gian chờ duyệt Store, chờ Giấy xác nhận thông báo MXH và 4 tuần beta, ở `16` mục 1.2 (kịch bản 25 giờ/tuần ra mắt ở tuần 27).
+
 ### 1.2. Giai đoạn vận hành sau ra mắt (mỗi tuần)
 
 | Việc | Giờ/tuần |
@@ -101,7 +103,7 @@ So với dự toán trong tài liệu `01`: phần kỹ thuật thuần vẫn r�
 - **Không phát hành vào tối thứ Sáu và trước kỳ nghỉ.**
 
 ### 3.3. Sao lưu
-- `pg_dump` hằng đêm, mã hóa, đẩy lên kho lưu trữ tách biệt với VPS chính, ưu tiên nhà cung cấp trong nước; giữ 7 bản ngày + 4 bản tuần + 6 bản tháng.
+- `pg_dump` hằng đêm, mã hóa, đẩy lên kho lưu trữ đối tượng **của một nhà cung cấp trong nước, khác nhà cung cấp VPS** (đẩy bản sao lưu toàn bộ DB ra nước ngoài là chuyển dữ liệu cá nhân xuyên biên giới); giữ 7 bản ngày + 4 bản tuần + 6 bản tháng. Script và quy trình ở `16` mục 3.6.
 - **Mỗi tháng khôi phục thử một bản** lên staging. Bản sao lưu chưa từng khôi phục thử thì coi như chưa có.
 - Ảnh trên R2: bật lưu phiên bản.
 

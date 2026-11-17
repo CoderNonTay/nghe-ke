@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thử nguồn tile — Nghe Kể (S0-03)</title>
+  <!--
+    Trang spike của docs/15 S0-03: đổi nhanh nguồn tile, luôn phủ lớp nhãn chủ quyền, chụp 7 mức zoom ở Biển Đông.
+    Chạy từ GỐC repo (để đọc được style trong apps/mobile):
+      npx serve .        rồi mở  http://localhost:3000/tools/tile-spike/
+    Kết quả và ảnh chụp lưu vào docs/qa/s0-03-chon-tile/.
+  -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+  <style>
+    :root { color-scheme: light dark; --bg: #f7f3e8; --fg: #1f2328; --muted: #5b5f66; --line: #e2dccb; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #121417; --fg: #eae6df; --muted: #9ca3af; --line: #2c313a; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+    form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 12px; }
+    input[type=text], select { min-width: 220px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); }
+    input[type=text] { min-width: 320px; }
+    .zooms { display: flex; gap: 4px; }
+    button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+    #status { color: var(--muted); font-size: 12px; flex-basis: 100%; }
+    #map { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <form id="controls">
+    <label>Tông màu
+      <select id="theme">
+        <option value="night">Đêm Phố Cổ</option>
+        <option value="day">Giấy Dó</option>
+      </select>
+    </label>
+    <label>Tệp PMTiles (phương án A)
+      <input id="pmtiles" type="text" placeholder="https://…/vietnam.pmtiles" />
+    </label>
+    <label>Hoặc URL style của nhà cung cấp khác (phương án B)
+      <input id="styleUrl" type="text" placeholder="https://…/style.json?key=…" />
+    </label>
+    <label><span><input id="publicFonts" type="checkbox" /> Mượn phông Noto Sans công khai (chỉ để thử)</span></label>
+    <button type="submit">Nạp</button>
+    <div class="zooms" aria-label="Mức zoom chụp ảnh ở Biển Đông">
+      <button type="button" data-z="4">z4</button><button type="button" data-z="6">z6</button>
+      <button type="button" data-z="8">z8</button><button type="button" data-z="10">z10</button>
+      <button type="button" data-z="12">z12</button><button type="button" data-z="14">z14</button>
+      <button type="button" data-z="16">z16</button>
+    </div>
+    <div id="status">Chọn nguồn rồi bấm Nạp.</div>
+  </form>
+  <div id="map"></div>
+
+  <script>
+    const STYLE_DIR = "../../apps/mobile/src/features/map/style/";
+    const PUBLIC_GLYPHS = "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf";
+    // Điểm chụp cho từng mức zoom: zoom thấp nhìn cả Biển Đông, zoom cao đứng trên từng quần đảo.
+    const SHOTS = { 4: [112.5, 12.5], 6: [112.5, 12.5], 8: [111.6167, 16.5333], 10: [111.6167, 16.5333], 12: [114.25, 9.65], 14: [114.25, 9.65], 16: [114.25, 9.65] };
+
+    const protocol = new pmtiles.Protocol();
+    maplibregl.addProtocol("pmtiles", protocol.tile);
+    const map = new maplibregl.Map({ container: "map", center: SHOTS[4], zoom: 4, hash: true, style: { version: 8, sources: {}, layers: [] } });
+    map.addControl(new maplibregl.NavigationControl());
+    map.addControl(new maplibregl.ScaleControl());
+    const $ = (id) => document.getElementById(id);
+    const status = (t) => ($("status").textContent = t);
+
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${url} → ${res.status}`);
+      return res.json();
+    }
+
+    /** Luôn đặt lớp chủ quyền của Nghe Kể lên trên cùng, kể cả với style của bên khác (docs/10a mục 2). */
+    function withSovereignty(style, ours) {
+      const layer = ours.layers.find((l) => l.id === "sovereignty-labels");
+      style.sources["sovereignty-labels"] = ours.sources["sovereignty-labels"];
+      style.layers = style.layers.filter((l) => l.id !== layer.id).concat(layer);
+      if (!style.glyphs) style.glyphs = ours.glyphs;
+      return style;
+    }
+
+    function usePublicFonts(style) {
+      style.glyphs = PUBLIC_GLYPHS;
+      for (const l of style.layers) {
+        const font = l.layout && l.layout["text-font"];
+        if (Array.isArray(font)) l.layout["text-font"] = [/SemiBold|Bold|Medium/.test(font[0]) ? "Noto Sans Medium" : "Noto Sans Regular"];
+      }
+      return style;
+    }
+
+    async function load(event) {
+      event?.preventDefault();
+      try {
+        const ours = await fetchJson(`${STYLE_DIR}ngheke-${$("theme").value}.json`);
+        let style;
+        if ($("styleUrl").value.trim()) {
+          style = withSovereignty(await fetchJson($("styleUrl").value.trim()), structuredClone(ours));
+        } else {
+          style = ours;
+          const url = $("pmtiles").value.trim();
+          if (url) style.sources.basemap.url = `pmtiles://${url}`;
+        }
+        if ($("publicFonts").checked) usePublicFonts(style);
+        map.setStyle(style, { diff: false });
+        const last = style.layers.at(-1).id;
+        status(`Đã nạp. Lớp trên cùng: ${last}${last === "sovereignty-labels" ? " ✓" : " ✗ SAI — lớp chủ quyền không ở trên cùng"}. Nguồn nền: ${style.sources.basemap?.url ?? "style ngoài"}`);
+      } catch (err) {
+        status(`Lỗi: ${err.message}. Nhớ chạy trang qua máy chủ tĩnh từ gốc repo (xem chú thích đầu tệp).`);
+      }
+    }
+
+    $("controls").addEventListener("submit", load);
+    document.querySelectorAll("[data-z]").forEach((b) =>
+      b.addEventListener("click", () => map.jumpTo({ center: SHOTS[b.dataset.z], zoom: Number(b.dataset.z) })),
+    );
+    map.on("error", (e) => status(`MapLibre báo lỗi: ${e.error?.message ?? e}`));
+    load();
+  </script>
+</body>
+</html>

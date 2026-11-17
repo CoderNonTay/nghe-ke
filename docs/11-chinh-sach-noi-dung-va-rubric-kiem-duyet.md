@@ -69,6 +69,8 @@
 | **Bán tự động** | Tự `APPROVE` bài xanh của tác giả mức tin cậy ≥ 1, **trừ** tổ hợp rủi ro cao: vùng mờ + lời đồn + danh mục Truyền thuyết – Bí ẩn. | 500 bài tự duyệt liên tiếp không bị gỡ vì báo cáo đúng. |
 | **Tự động rủi ro thấp** | Tự `APPROVE` mọi bài xanh của tác giả mức tin cậy 2. Tổ hợp rủi ro cao vẫn duyệt tay với tác giả dưới mức 2. | — |
 
+Mỗi chế độ giữ nguyên quyền tự duyệt của chế độ trước: ở chế độ Tự động rủi ro thấp, bài xanh của tác giả mức 1 không thuộc tổ hợp rủi ro cao vẫn được tự `APPROVE`. Ở hai chế độ sau chế độ Bóng, các dòng `REJECT`/`REVISE` của bảng 3.2 được áp dụng tự động.
+
 **Mức tin cậy tác giả**: 0 = mới; 1 = có ≥ 2 truyện được duyệt và chưa vi phạm; 2 = có ≥ 10 truyện được duyệt, không vi phạm trong 90 ngày. Một vi phạm nhóm P, L, S, M đưa về mức 0.
 
 ### 3.4. Cam kết thời gian

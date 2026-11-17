@@ -5,3 +5,6 @@ export * from "./preview-cutter.js";
 export * from "./fuzzy-pinning.js";
 export * from "./velocity-check.js";
 export * from "./hard-rules.js";
+export * from "./moderation/rubric-schema.js";
+export * from "./moderation/prompt.js";
+export * from "./moderation/decide.js";

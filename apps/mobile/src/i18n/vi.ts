@@ -9,7 +9,7 @@ export const VI_STRINGS = {
     feed: "Dòng Chảy",
     compose: "Kể Chuyện",
     pocket: "Túi Ký Ức",
-    profile: "Hộ Chiếu",
+    profile: "Hồ Sơ", // docs/07 mục 2: Tab 5 — Hồ Sơ, Ví & Studio Tác Giả (Hộ chiếu Vùng Đất nằm bên trong)
   },
   locationPrompt: {
     title: "Khám phá chuyện kể quanh bước chân bạn",

@@ -1,0 +1,456 @@
+{
+  "version": 8,
+  "name": "Nghe Kể — Giấy Dó",
+  "metadata": {
+    "ngheke:docs": "docs/10a mục 2, docs/15 S0-03",
+    "ngheke:tile-schema": "Protomaps basemap v4 (PMTiles tự dựng từ OpenStreetMap) — xác minh lại khi có tệp tile thật",
+    "ngheke:placeholder-hosts": "tiles.ngheke.vn chưa tồn tại; thay bằng tên miền R2 thật ở S0-03/S1-04"
+  },
+  "glyphs": "https://tiles.ngheke.vn/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "basemap": {
+      "type": "vector",
+      "url": "pmtiles://https://tiles.ngheke.vn/vietnam.pmtiles",
+      "attribution": "© OpenStreetMap contributors"
+    },
+    "sovereignty-labels": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "properties": {
+              "id": "hoang-sa",
+              "name_vi": "Quần đảo Hoàng Sa (Việt Nam)",
+              "admin_unit": "Thành phố Đà Nẵng",
+              "rank": 1
+            },
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                111.6167,
+                16.5333
+              ]
+            }
+          },
+          {
+            "type": "Feature",
+            "properties": {
+              "id": "truong-sa",
+              "name_vi": "Quần đảo Trường Sa (Việt Nam)",
+              "admin_unit": "Tỉnh Khánh Hòa",
+              "rank": 1
+            },
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                114.25,
+                9.65
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#F7F3E8"
+      }
+    },
+    {
+      "id": "earth",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "earth",
+      "paint": {
+        "fill-color": "#F2ECDD"
+      }
+    },
+    {
+      "id": "park",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "landuse",
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "park",
+            "forest",
+            "nature_reserve",
+            "national_park"
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "#DCE8CF"
+      }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#BFD7E3"
+      }
+    },
+    {
+      "id": "road-minor",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "minzoom": 12,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "minor_road"
+      ],
+      "paint": {
+        "line-color": "#FBF8F1",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.5,
+          16,
+          4
+        ]
+      }
+    },
+    {
+      "id": "road-major",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "minzoom": 7,
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "highway",
+            "major_road"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#FFFDF9",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          0.6,
+          16,
+          8
+        ]
+      }
+    },
+    {
+      "id": "boundary-country",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "boundaries",
+      "filter": [
+        "all",
+        [
+          "<=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          2
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "disputed"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "maritime"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#8C8577",
+        "line-width": 1,
+        "line-dasharray": [
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "id": "water-label",
+      "type": "symbol",
+      "source": "basemap",
+      "source-layer": "water",
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "!",
+          [
+            "within",
+            {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      110,
+                      15.6
+                    ],
+                    [
+                      113,
+                      15.6
+                    ],
+                    [
+                      113,
+                      17.4
+                    ],
+                    [
+                      110,
+                      17.4
+                    ],
+                    [
+                      110,
+                      15.6
+                    ]
+                  ]
+                ],
+                [
+                  [
+                    [
+                      111.4,
+                      7.2
+                    ],
+                    [
+                      116.5,
+                      7.2
+                    ],
+                    [
+                      116.5,
+                      11.7
+                    ],
+                    [
+                      111.4,
+                      11.7
+                    ],
+                    [
+                      111.4,
+                      7.2
+                    ]
+                  ]
+                ]
+              ]
+            }
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:vi"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Be Vietnam Pro Regular"
+        ],
+        "text-size": 13,
+        "text-letter-spacing": 0.1
+      },
+      "paint": {
+        "text-color": "#2F5D78",
+        "text-halo-color": "#F7F3E8",
+        "text-halo-width": 1
+      }
+    },
+    {
+      "id": "place-label",
+      "type": "symbol",
+      "source": "basemap",
+      "source-layer": "places",
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "!",
+          [
+            "within",
+            {
+              "type": "MultiPolygon",
+              "coordinates": [
+                [
+                  [
+                    [
+                      110,
+                      15.6
+                    ],
+                    [
+                      113,
+                      15.6
+                    ],
+                    [
+                      113,
+                      17.4
+                    ],
+                    [
+                      110,
+                      17.4
+                    ],
+                    [
+                      110,
+                      15.6
+                    ]
+                  ]
+                ],
+                [
+                  [
+                    [
+                      111.4,
+                      7.2
+                    ],
+                    [
+                      116.5,
+                      7.2
+                    ],
+                    [
+                      116.5,
+                      11.7
+                    ],
+                    [
+                      111.4,
+                      11.7
+                    ],
+                    [
+                      111.4,
+                      7.2
+                    ]
+                  ]
+                ]
+              ]
+            }
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:vi"
+          ],
+          [
+            "get",
+            "name"
+          ]
+        ],
+        "text-font": [
+          "Be Vietnam Pro Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          4,
+          11,
+          14,
+          15
+        ]
+      },
+      "paint": {
+        "text-color": "#1F2328",
+        "text-halo-color": "#F7F3E8",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "sovereignty-labels",
+      "type": "symbol",
+      "source": "sovereignty-labels",
+      "minzoom": 4,
+      "maxzoom": 18,
+      "layout": {
+        "text-field": [
+          "get",
+          "name_vi"
+        ],
+        "text-font": [
+          "Be Vietnam Pro SemiBold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          4,
+          12,
+          10,
+          16
+        ],
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+        "text-max-width": 20
+      },
+      "paint": {
+        "text-color": "#9A4F12",
+        "text-halo-color": "#F7F3E8",
+        "text-halo-width": 1.5
+      }
+    }
+  ]
+}
