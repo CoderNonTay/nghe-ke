@@ -585,7 +585,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 
 **Thiết kế**
 - `rubric-schema.ts`: zod schema của JSON ở tài liệu `11` mục 5 (`ModerationAiOutputSchema`), kèm bản JSON Schema `MODERATION_JSON_SCHEMA` lấy enum từ zod để truyền cho model.
-- `prompt.ts`: `buildModerationMessages(input): ChatMessage[]` ghép System Prompt (tài liệu `11` mục 6), 4 ví dụ mẫu (mục 7) và khuôn dữ liệu đầu vào. **Worker và API dự phòng dùng chung hàm này** để hai đường cho cùng một prompt.
+- `prompt.ts`: `buildModerationMessages(input): ChatMessage[]` ghép System Prompt (tài liệu `11` mục 6), 8 ví dụ mẫu (mục 7, bản 1.1) và khuôn dữ liệu đầu vào. **Worker và API dự phòng dùng chung hàm này** để hai đường cho cùng một prompt.
 - `decide.ts`: hàm thuần `evaluateModerationDecision({ scores, maxSimilarity, pasteRatio, authorTrustLevel, hasTier2Flags, mode, locationType, originDeclaration, category }): ModerationVerdict` cài đúng bảng 3.2 và ba chế độ 3.3 của tài liệu `11`.
 - Mỗi dòng JSONL (cùng tên trường với `ModerationInputPayload`; `authorTrustLevel` mặc định 2 và `tier2Flags` mặc định `false` để kết quả chỉ phụ thuộc điểm của model):
   ```json

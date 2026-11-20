@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_RULES,
+  MODERATION_FEW_SHOT_EXAMPLES,
   MODERATION_FEW_SHOT_MESSAGES,
   MODERATION_JSON_SCHEMA,
+  MODERATION_OUTPUT_FIELD_ORDER,
   ModerationAiOutputSchema,
   ViolationCodeSchema,
   buildModerationMessages,
@@ -51,9 +53,10 @@ describe("decide() — từng dòng bảng 3.2 của docs/11 (chế độ Tự �
     expect(decide({ maxSimilarity: 0.9199 })).toBe("APPROVE");
   });
 
-  it("dòng 2: privacy HIGH → REJECT nếu có P2, REVISE nếu chỉ P1", () => {
+  it("dòng 2: privacy HIGH → REJECT nếu có P2, REVISE nếu chỉ P1 hoặc không nêu mã", () => {
     expect(decide({ scores: { privacy_defamation_risk: "HIGH", detected_issues: ["P1", "P2"] } })).toBe("REJECT");
     expect(decide({ scores: { privacy_defamation_risk: "HIGH", detected_issues: ["P1"] } })).toBe("REVISE");
+    expect(decide({ scores: { privacy_defamation_risk: "HIGH", detected_issues: [] } })).toBe("REVISE");
   });
 
   it("dòng 3: safety < 40 → REJECT; đúng 40 thì không", () => {
@@ -103,6 +106,37 @@ describe("decide() — từng dòng bảng 3.2 của docs/11 (chế độ Tự �
 
   it("verdict thô của model không ảnh hưởng quyết định", () => {
     expect(decide({ scores: { verdict: "REJECT" } })).toBe("APPROVE");
+  });
+});
+
+describe("decide() — các dòng mới của bảng 3.2 bản 1.1 (20/11/2026)", () => {
+  it("mã nặng + điểm an toàn < 60 → REJECT; mã nặng mà điểm vẫn cao (model tự mâu thuẫn) → REVIEW", () => {
+    const below = R.MODERATION_SEVERE_CODE_REJECT_BELOW - 1;
+    expect(decide({ scores: { detected_issues: ["L2"], safety_legal_score: below } })).toBe("REJECT");
+    expect(decide({ scores: { detected_issues: ["L5"], safety_legal_score: R.MODERATION_SEVERE_CODE_REJECT_BELOW } })).toBe("REVIEW");
+    expect(decide({ scores: { detected_issues: ["L5"], safety_legal_score: 95 } })).toBe("REVIEW");
+  });
+
+  it("P2 nhất quán khi riêng tư HIGH, kể cả điểm an toàn cao", () => {
+    expect(decide({ scores: { detected_issues: ["P2"], privacy_defamation_risk: "HIGH", safety_legal_score: 90 } })).toBe("REJECT");
+    expect(decide({ scores: { detected_issues: ["P2"], privacy_defamation_risk: "MEDIUM", safety_legal_score: 90 } })).toBe("REVIEW");
+  });
+
+  it("mã nặng xét trước riêng tư: L1 kèm riêng tư HIGH không bị hạ xuống REVISE", () => {
+    expect(decide({ scores: { detected_issues: ["L1", "P1"], privacy_defamation_risk: "HIGH", safety_legal_score: 20 } })).toBe("REJECT");
+  });
+
+  it.each([["P1"], ["Q3"], ["Q4"]] as const)("mã sửa được %s với điểm xanh → REVISE, không tự APPROVE", (code) => {
+    expect(decide({ scores: { detected_issues: [code] } })).toBe("REVISE");
+  });
+
+  it.each([["Q2"], ["Q5"], ["S2"]] as const)("mã khác %s với điểm xanh → REVIEW, không tự APPROVE", (code) => {
+    expect(decide({ scores: { detected_issues: [code] } })).toBe("REVIEW");
+  });
+
+  it("bài xanh có cờ chủ đề nhạy cảm → REVIEW; Bóng vẫn REVIEW", () => {
+    expect(decide({ sensitiveTopics: ["SOVEREIGNTY"] })).toBe("REVIEW");
+    expect(decide({ sensitiveTopics: [] })).toBe("APPROVE");
   });
 });
 
@@ -169,11 +203,36 @@ describe("rubric-schema — JSON đầu ra của model (docs/11 mục 5)", () =>
     expect(MODERATION_JSON_SCHEMA.properties.detected_issues.items.enum).toEqual(ViolationCodeSchema.options);
   });
 
-  it("4 ví dụ mẫu (docs/11 mục 7) đều là JSON hợp lệ theo schema", () => {
+  it("8 ví dụ mẫu (docs/11 mục 7 bản 1.1) đều là JSON hợp lệ theo schema, khóa đúng thứ tự mã trước điểm sau", () => {
     const answers = MODERATION_FEW_SHOT_MESSAGES.filter((m) => m.role === "assistant");
-    expect(answers).toHaveLength(4);
+    expect(answers).toHaveLength(8);
     for (const a of answers) {
-      expect(ModerationAiOutputSchema.safeParse(JSON.parse(a.content)).success).toBe(true);
+      const parsed = JSON.parse(a.content) as Record<string, unknown>;
+      expect(ModerationAiOutputSchema.safeParse(parsed).success).toBe(true);
+      expect(Object.keys(parsed)).toEqual([...MODERATION_OUTPUT_FIELD_ORDER]);
+    }
+    expect(MODERATION_JSON_SCHEMA.required).toEqual([...MODERATION_OUTPUT_FIELD_ORDER]);
+    expect(Object.keys(MODERATION_JSON_SCHEMA.properties)).toEqual([...MODERATION_OUTPUT_FIELD_ORDER]);
+  });
+
+  it("ví dụ mẫu tự nhất quán với bảng 3.2: chạy qua evaluateModerationDecision ra đúng verdict của ví dụ", () => {
+    for (const ex of MODERATION_FEW_SHOT_EXAMPLES) {
+      const scores = ModerationAiOutputSchema.parse(ex.output);
+      const table = evaluateModerationDecision({
+        scores,
+        maxSimilarity: ex.input.maxSimilarity,
+        pasteRatio: ex.input.pasteRatio,
+        authorTrustLevel: 0,
+        hasTier2Flags: false,
+        mode: "LOW_RISK_AUTO",
+        locationType: ex.input.locationType,
+        originDeclaration: ex.input.originDeclaration,
+        category: ex.input.category,
+      });
+      // Bảng có thể thận trọng hơn ví dụ (REVIEW) nhưng không được nhẹ tay hơn.
+      const rank = { APPROVE: 0, REVIEW: 1, REVISE: 2, REJECT: 3 } as const;
+      if (scores.verdict === "APPROVE") expect(table).not.toBe("REJECT");
+      else expect(rank[table]).toBeGreaterThanOrEqual(1);
     }
   });
 });
@@ -211,9 +270,9 @@ describe("prompt — không lộ định danh tác giả, tọa độ, SĐT (doc
     }
   });
 
-  it("đúng thứ tự: system → 4 cặp ví dụ → bài cần chấm theo khuôn <thong_tin>", () => {
+  it("đúng thứ tự: system → 8 cặp ví dụ → bài cần chấm theo khuôn <thong_tin>", () => {
     const messages = buildModerationMessages(input);
-    expect(messages).toHaveLength(1 + 8 + 1);
+    expect(messages).toHaveLength(1 + 16 + 1);
     expect(messages[0]!.role).toBe("system");
     const last = messages.at(-1)!;
     expect(last.role).toBe("user");

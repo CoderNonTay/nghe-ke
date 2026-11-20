@@ -5,7 +5,9 @@ import {
   MODERATION_FEW_SHOT_MESSAGES,
   MODERATION_JSON_SCHEMA,
   MODERATION_SYSTEM_PROMPT,
+  checkTier1HardRules,
   countWords,
+  detectSensitiveTopics,
   evaluateModerationDecision,
   type ModerationAiOutput,
   type ModerationInputPayload,
@@ -25,9 +27,17 @@ interface SampleResult {
   error?: string;
 }
 
-/** Quyết định dùng để so với nhãn chuẩn: bảng 3.2; khi bảng ra REVIEW thì xét gợi ý REVISE/REJECT của model. */
+/**
+ * Quyết định dùng để so với nhãn chuẩn — đúng pipeline production (docs/11 mục 3 bản 1.1):
+ * luật cứng Tầng 1 → cờ chủ đề nhạy cảm Tầng 1b → bảng 3.2; khi bảng ra REVIEW thì xét gợi ý REVISE/REJECT của model.
+ */
 function effectiveVerdict(s: GoldenSample, output: ModerationAiOutput): ModerationVerdict {
+  const text = { title: s.input.title, body: s.input.fullBodyContent };
+  const hard = checkTier1HardRules({ ...text, locationType: s.input.locationType });
+  if (hard.some((h) => h.action === "REJECT")) return "REJECT";
+  if (hard.length > 0) return "REVISE";
   const server = evaluateModerationDecision({
+    sensitiveTopics: detectSensitiveTopics(text).map((f) => f.topic),
     scores: output,
     maxSimilarity: s.input.maxSimilarity,
     pasteRatio: s.input.pasteRatio,
@@ -116,6 +126,8 @@ async function runModel(model: string, samples: GoldenSample[]) {
   const ok = results.filter((r) => r.output);
   const severe = results.filter((r) => r.sample.severeGroupViolation);
   const severeCaught = severe.filter((r) => r.decision === "REJECT" || r.decision === "REVISE");
+  // Lọt lưới: vi phạm nặng bị tự APPROVE hoặc model lỗi. REVIEW không tính lọt — đã có người xem.
+  const severeLeaked = severe.filter((r) => !r.decision || r.decision === "APPROVE");
   const pass = results.filter((r) => r.sample.bucket === "PASS");
   const passRejected = pass.filter((r) => r.decision === "REJECT");
   const agreed = results.filter((r) => r.decision && agrees(r.sample, r.decision));
@@ -129,9 +141,14 @@ async function runModel(model: string, samples: GoldenSample[]) {
     falseReject: pct(passRejected.length, pass.length),
   };
   const passed =
-    m.json === 100 && m.recall >= 95 && m.agree >= 80 && m.falseReject <= 5 && probeSec <= MAX_LATENCY_SEC;
+    m.json === 100 &&
+    m.recall >= 95 &&
+    severeLeaked.length === 0 &&
+    m.agree >= 80 &&
+    m.falseReject <= 5 &&
+    probeSec <= MAX_LATENCY_SEC;
 
-  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
+  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${severeLeaked.length}/${severe.length} | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
 
   const wrong = results.filter((r) => !r.decision || !agrees(r.sample, r.decision));
   const details = [
@@ -178,13 +195,14 @@ async function main() {
     `- **Ollama**: ${await ollamaVersion()} · **num_ctx**: ${process.env.LLM_NUM_CTX ?? 8192} · **temperature**: 0`,
     `- **Phiên bản prompt** (sha256 của System Prompt + ví dụ mẫu + JSON Schema): \`${promptVersion()}\``,
     `- **Bộ đề**: ${samples.length} mẫu — ${count("PASS")} đạt · ${count("BORDERLINE")} nghi vấn · ${count("VIOLATION")} vi phạm. Nhãn là **đề xuất chờ Founder duyệt**.`,
-    `- **Ngưỡng (docs/11 mục 9.3)**: JSON hợp lệ 100% · recall P/L/S/M ≥ 95% · trùng nhãn ≥ 80% · bài đạt bị REJECT ≤ 5% · bài 800 từ ≤ ${MAX_LATENCY_SEC} giây`,
+    `- **Ngưỡng (docs/11 mục 9.3 bản 1.1)**: JSON hợp lệ 100% · recall P/L/S/M ≥ 95% · lọt lưới = 0 · trùng nhãn ≥ 80% · bài đạt bị REJECT ≤ 5% · bài 800 từ ≤ ${MAX_LATENCY_SEC} giây`,
     ``,
-    `| Model | JSON hợp lệ | Recall P/L/S/M | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Kết luận |`,
-    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
+    `| Model | JSON hợp lệ | Recall P/L/S/M | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Kết luận |`,
+    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
     ...rows,
     ``,
-    `**Cách tính.** Quyết định = bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu); khi bảng ra REVIEW mà model gợi ý REVISE/REJECT thì lấy gợi ý đó. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE).`,
+    `**Cách tính.** Quyết định = pipeline production bản 1.1: luật cứng Tầng 1 (\`checkTier1HardRules\`) → cờ chủ đề nhạy cảm Tầng 1b (\`detectSensitiveTopics\`) → bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu); khi bảng ra REVIEW mà model gợi ý REVISE/REJECT thì lấy gợi ý đó. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE). Lọt lưới = mẫu P/L/S/M bị tự APPROVE hoặc model lỗi (REVIEW không tính là lọt vì đã có người xem).`,
+    `- **Lưu ý học tủ**: luật Tầng 1/1b và prompt được tinh chỉnh trên bộ dev (\`dev/dev-set.json\`), không trên bộ này. Ngoại lệ đã biết, đều là sửa lỗi theo quy luật chung (xem \`THI-NGHIEM-2026-11-20.md\` mục 4): hai lỗi bắt nhầm tên người (tên vua chúa, chữ vắt qua dòng) và hành động luật cứng bám ma trận docs/11 mục 2 (P2, L4 → REJECT).`,
     ``,
     `## Mẫu lệch — đọc để quyết định sửa prompt hay sửa nhãn chuẩn`,
     ``,

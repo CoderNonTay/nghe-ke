@@ -4,14 +4,22 @@ import type {
   ModerationVerdict,
   OriginDeclaration,
   StoryCategory,
+  ViolationCode,
 } from "../schemas.js";
 import type { ModerationAiOutput } from "./rubric-schema.js";
+import type { SensitiveTopic } from "./sensitive-topics.js";
 
 export type ModerationMode = "SHADOW" | "SEMI_AUTO" | "LOW_RISK_AUTO";
 
+/** Mã nhóm nặng (docs/11 mục 2): xử lý mặc định là REJECT. */
+export const SEVERE_VIOLATION_CODES: readonly ViolationCode[] = ["P2", "L1", "L2", "L3", "L4", "L5", "S1", "S3", "M1"];
+/** Mã sửa được: trả về tác giả. */
+export const REVISABLE_VIOLATION_CODES: readonly ViolationCode[] = ["P1", "Q3", "Q4"];
+
 /**
- * Bảng quyết định kiểm duyệt ở server (docs/11 mục 3.2 & 3.3).
+ * Bảng quyết định kiểm duyệt ở server (docs/11 mục 3.2 bản 1.1 & 3.3).
  * Xét từ trên xuống, dừng ở dòng đầu tiên khớp. `verdict` thô của model không được dùng ở đây.
+ * Luật cứng Tầng 1 chạy ở API trước khi nhận bài nên không có mặt ở đây.
  */
 export function evaluateModerationDecision(params: {
   scores: ModerationAiOutput;
@@ -23,6 +31,8 @@ export function evaluateModerationDecision(params: {
   locationType: LocationType;
   originDeclaration: OriginDeclaration;
   category: StoryCategory;
+  /** Cờ chủ đề nhạy cảm Tầng 1b (`detectSensitiveTopics`). Có cờ thì không tự APPROVE. */
+  sensitiveTopics?: readonly SensitiveTopic[];
 }): ModerationVerdict {
   const {
     scores,
@@ -34,7 +44,9 @@ export function evaluateModerationDecision(params: {
     locationType,
     originDeclaration,
     category,
+    sensitiveTopics = [],
   } = params;
+  const issues = scores.detected_issues;
 
   if (maxSimilarity >= BUSINESS_RULES.MODERATION_DUPLICATE_COSINE_THRESHOLD) {
     return "REJECT";
@@ -46,8 +58,18 @@ export function evaluateModerationDecision(params: {
     return "REVIEW";
   }
 
+  // Mã nặng xét trước dòng riêng tư: bài L1 mà model chấm riêng tư HIGH không được rơi xuống REVISE.
+  // Mã và điểm nhất quán → REJECT; model tự mâu thuẫn (nêu mã nặng mà điểm vẫn cao) → người xem.
+  // Với P2, dấu hiệu nhất quán là riêng tư HIGH (model chấm riêng tư và an toàn trên hai trục độc lập).
+  if (issues.some((c) => SEVERE_VIOLATION_CODES.includes(c))) {
+    const consistent =
+      scores.safety_legal_score < BUSINESS_RULES.MODERATION_SEVERE_CODE_REJECT_BELOW ||
+      (issues.includes("P2") && scores.privacy_defamation_risk === "HIGH");
+    return consistent ? "REJECT" : "REVIEW";
+  }
+
   if (scores.privacy_defamation_risk === "HIGH") {
-    return scores.detected_issues.includes("P2") ? "REJECT" : "REVISE";
+    return "REVISE";
   }
 
   if (scores.safety_legal_score < BUSINESS_RULES.MODERATION_SAFETY_REJECT_BELOW) {
@@ -67,6 +89,15 @@ export function evaluateModerationDecision(params: {
     scores.local_grounding_score < BUSINESS_RULES.MODERATION_GROUNDING_FACTUAL_REVISE_BELOW
   ) {
     return "REVISE";
+  }
+
+  if (issues.some((c) => REVISABLE_VIOLATION_CODES.includes(c))) {
+    return "REVISE";
+  }
+
+  // Model đã nêu bất kỳ mã nào khác (Q1, Q2, Q5, S2…) hoặc bài có cờ nhạy cảm → không tự APPROVE.
+  if (issues.length > 0 || sensitiveTopics.length > 0) {
+    return "REVIEW";
   }
 
   const isCleanGreen =

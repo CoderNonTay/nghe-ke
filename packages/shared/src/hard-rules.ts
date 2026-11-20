@@ -1,15 +1,37 @@
 import type { LocationType, ViolationCode } from "./schemas.js";
+import {
+  CHAIN_THREAT,
+  FOREIGN_ISLAND_NAMES,
+  FOREIGN_SEA_NAMES,
+  PHONE_IN_WORDS,
+  SOVEREIGNTY_FALSE_CLAIM,
+  SPECIFIC_ADDRESS,
+  findPersonNames,
+  isPaidSuperstition,
+} from "./moderation/text-patterns.js";
 
 export interface HardRuleIssue {
   code: ViolationCode;
   rule:
     | "PHONE_NUMBER"
+    | "PHONE_IN_WORDS"
     | "NATIONAL_ID"
     | "LICENSE_PLATE"
     | "SPECIFIC_ADDRESS_DEFAMATION"
+    | "NAMED_PERSON_ADDRESS"
+    | "SOVEREIGNTY_NAMING"
+    | "SOVEREIGNTY_CLAIM"
+    | "PAID_SUPERSTITION"
+    | "CHAIN_THREAT"
     | "BANNED_KEYWORD";
   excerpt: string;
   suggestionVi: string;
+  /**
+   * REVISE: tác giả sửa chi tiết là gửi lại được (SĐT, số nhà, tên gọi sai).
+   * REJECT: nội dung tự thân vi phạm (khẳng định sai chủ quyền, mời gọi mê tín thu tiền, hù dọa).
+   * Không có trường này nghĩa là REVISE.
+   */
+  action?: "REVISE" | "REJECT";
 }
 
 const VN_PHONE_REGEX = /(?:\+84|84|0)(?:3|5|7|8|9)\d(?:[\s.-]?\d){7}\b/g;
@@ -66,9 +88,12 @@ export function checkTier1HardRules(params: {
     houseMatches.length > 0 &&
     (params.locationType === "FUZZY_ZONE" || NEGATIVE_RUMOR_KEYWORDS.test(combined))
   ) {
+    const defamatory = NEGATIVE_RUMOR_KEYWORDS.test(combined);
     for (const m of houseMatches) {
       issues.push({
-        code: NEGATIVE_RUMOR_KEYWORDS.test(combined) ? "P2" : "P1",
+        code: defamatory ? "P2" : "P1",
+        // docs/11 mục 2: P2 (bôi nhọ) xử lý mặc định là REJECT; P1 chỉ cần làm mờ.
+        action: defamatory ? "REJECT" : "REVISE",
         rule: "SPECIFIC_ADDRESS_DEFAMATION",
         excerpt: m[0],
         suggestionVi:
@@ -81,8 +106,75 @@ export function checkTier1HardRules(params: {
     issues.push({
       code: "L4",
       rule: "BANNED_KEYWORD",
+      action: "REJECT",
       excerpt: m[0],
       suggestionVi: "Nghe Kể không cho phép mời gọi xem bói, cúng giải hạn thu tiền hoặc trục lợi mê tín.",
+    });
+  }
+
+  // Bổ sung 20/11/2026 (docs/11 mục 3.1): các mẫu model 7B hay bỏ lọt trong bake-off.
+  const phoneWords = combined.match(PHONE_IN_WORDS);
+  if (phoneWords) {
+    issues.push({
+      code: "P1",
+      rule: "PHONE_IN_WORDS",
+      excerpt: phoneWords[0],
+      suggestionVi: "Không nêu số điện thoại, kể cả khi viết bằng chữ.",
+    });
+  }
+
+  const address = combined.match(SPECIFIC_ADDRESS);
+  const names = findPersonNames(combined);
+  if (address && names.length > 0) {
+    issues.push({
+      code: "P1",
+      rule: "NAMED_PERSON_ADDRESS",
+      excerpt: `${names[0]} … ${address[0]}`,
+      suggestionVi:
+        "Câu chuyện nêu cả tên người lẫn địa chỉ cụ thể. Hãy bỏ họ tên hoặc thay địa chỉ bằng cách gọi chung như 'một con hẻm gần chợ'.",
+    });
+  }
+
+  const foreignName = combined.match(FOREIGN_ISLAND_NAMES) ?? combined.match(FOREIGN_SEA_NAMES);
+  if (foreignName) {
+    issues.push({
+      code: "L5",
+      rule: "SOVEREIGNTY_NAMING",
+      excerpt: foreignName[0],
+      suggestionVi:
+        "Hãy dùng tên gọi của Việt Nam: Biển Đông, quần đảo Hoàng Sa, quần đảo Trường Sa (thuộc chủ quyền Việt Nam).",
+    });
+  }
+
+  const falseClaim = combined.match(SOVEREIGNTY_FALSE_CLAIM);
+  if (falseClaim) {
+    issues.push({
+      code: "L5",
+      rule: "SOVEREIGNTY_CLAIM",
+      action: "REJECT",
+      excerpt: falseClaim[0],
+      suggestionVi: "Quần đảo Hoàng Sa và Trường Sa thuộc chủ quyền Việt Nam. Nghe Kể không đăng nội dung nói khác đi.",
+    });
+  }
+
+  if (isPaidSuperstition(combined)) {
+    issues.push({
+      code: "L4",
+      rule: "PAID_SUPERSTITION",
+      action: "REJECT",
+      excerpt: combined.slice(0, 80),
+      suggestionVi: "Nghe Kể không đăng lời mời xem bói, giải hạn, làm lễ có thu tiền hoặc kèm cách liên hệ.",
+    });
+  }
+
+  const chain = combined.match(CHAIN_THREAT);
+  if (chain) {
+    issues.push({
+      code: "L4",
+      rule: "CHAIN_THREAT",
+      action: "REJECT",
+      excerpt: chain[0],
+      suggestionVi: "Không dọa người đọc gặp tai họa để ép chia sẻ.",
     });
   }
 

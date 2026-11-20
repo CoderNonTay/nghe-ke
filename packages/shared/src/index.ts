@@ -8,3 +8,5 @@ export * from "./hard-rules.js";
 export * from "./moderation/rubric-schema.js";
 export * from "./moderation/prompt.js";
 export * from "./moderation/decide.js";
+export * from "./moderation/sensitive-topics.js";
+export { findPersonNames } from "./moderation/text-patterns.js";

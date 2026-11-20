@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "start": "tsx src/worker.ts",
-    "bakeoff": "tsx src/bakeoff.ts"
+    "bakeoff": "tsx src/bakeoff.ts",
+    "exp": "tsx src/experiment.ts"
   },
   "dependencies": {
     "@nghe-ke/shared": "workspace:*",

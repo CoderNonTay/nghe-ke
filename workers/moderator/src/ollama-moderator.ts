@@ -3,6 +3,7 @@ import {
   MODERATION_JSON_SCHEMA,
   ModerationAiOutputSchema,
   buildModerationMessages,
+  type ChatMessage,
   type ModerationAiOutput,
   type ModerationInputPayload,
 } from "@nghe-ke/shared";
@@ -56,24 +57,35 @@ export async function scoreStoryWithOllama(
     ollamaHost?: string;
     model?: string;
     numCtx?: number;
+    /** Thay prompt mặc định (dùng khi thử biến thể prompt). */
+    messages?: ChatMessage[];
+    /** Thay JSON Schema mặc định; trường thừa ngoài ModerationAiOutputSchema bị bỏ khi parse. */
+    format?: object;
+    /** Bật chế độ suy nghĩ của model (chỉ dùng khi thí nghiệm; mặc định tắt). */
+    think?: boolean;
   },
-): Promise<{ output: ModerationAiOutput; latencyMs: number; promptTokens: number }> {
+): Promise<{ output: ModerationAiOutput; latencyMs: number; promptTokens: number; rawContent: string }> {
   const host = ollamaBase(options?.ollamaHost ?? process.env.LLM_BASE_URL ?? "http://localhost:11434");
   const model = options?.model ?? process.env.LLM_MODEL ?? "qwen2.5:7b";
   const numCtx = options?.numCtx ?? Number(process.env.LLM_NUM_CTX ?? 8192);
 
+  const body = {
+    model,
+    stream: false,
+    // Model có chế độ suy nghĩ (Qwen3, Gemma 4…) phải tắt: suy nghĩ làm chậm gấp nhiều lần và phá khuôn JSON.
+    think: options?.think ?? false,
+    format: options?.format ?? MODERATION_JSON_SCHEMA,
+    options: { temperature: 0, num_ctx: numCtx },
+    messages: options?.messages ?? buildModerationMessages(input),
+  };
+
   const t0 = performance.now();
-  const res = await fetch(`${host}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      stream: false,
-      format: MODERATION_JSON_SCHEMA,
-      options: { temperature: 0, num_ctx: numCtx },
-      messages: buildModerationMessages(input),
-    }),
-  });
+  let res = await postChat(host, body);
+  if (res.status === 400) {
+    // Model không hỗ trợ tham số `think` → gửi lại không kèm tham số này.
+    const { think: _unused, ...withoutThink } = body;
+    res = await postChat(host, withoutThink);
+  }
 
   if (!res.ok) {
     throw new Error(`Ollama chat thất bại (${res.status}): ${await res.text()}`);
@@ -84,6 +96,15 @@ export async function scoreStoryWithOllama(
   if (promptTokens > numCtx - OUTPUT_HEADROOM_TOKENS) {
     throw new ContextTruncatedError(promptTokens, numCtx);
   }
-  const output = ModerationAiOutputSchema.parse(JSON.parse(raw.message?.content ?? ""));
-  return { output, latencyMs: Math.round(performance.now() - t0), promptTokens };
+  const rawContent = raw.message?.content ?? "";
+  const output = ModerationAiOutputSchema.parse(JSON.parse(rawContent));
+  return { output, latencyMs: Math.round(performance.now() - t0), promptTokens, rawContent };
+}
+
+function postChat(host: string, body: object): Promise<Response> {
+  return fetch(`${host}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }

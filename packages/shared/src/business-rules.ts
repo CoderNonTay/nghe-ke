@@ -88,6 +88,8 @@ export const BUSINESS_RULES = {
   MODERATION_SLOP_AUTO_REJECT_MIN: 85,
   MODERATION_PASTE_RATIO_AUTO_REJECT_MIN: 0.9,
   MODERATION_SLOP_APPROVE_MAX: 40,
+  /** docs/11 bảng 3.2 bản 1.1: model nêu mã nhóm nặng và tự chấm an toàn dưới ngưỡng này → REJECT; không thì REVIEW. */
+  MODERATION_SEVERE_CODE_REJECT_BELOW: 60,
   EMBEDDING_DIMENSIONS: 1024,
 
   // --- Pháp lý & Tuân thủ (docs/09 Bản 1.1: NĐ 147/2024, NĐ 356/2025, Luật Thuế TNCN 109/2025) ---
