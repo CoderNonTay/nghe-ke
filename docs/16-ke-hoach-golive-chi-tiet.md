@@ -46,7 +46,7 @@
 | **25 giờ** (tham chiếu mặc định) | 16 · 5 · 3 · 1 | Tuần 20 | Tuần 24 | Tuần 23 | **Tuần 27** |
 | **15 giờ** (tối và cuối tuần) | 9,5 · 3 · 2 · 0,5 | Tuần 33 | Tuần 40 (37 nếu áp danh sách cắt giảm của `08` mục 3) | Tuần 37–39 | **Tuần 41–43** |
 
-- Con số trên **đã gồm thời gian chờ** (duyệt Store, Giấy xác nhận thông báo, 4 tuần beta theo `13` mục 3). Tài liệu `14` mục 1.1 tính 22–26 tuần cho kịch bản 25 giờ là **chỉ tính giờ làm việc**; chênh khoảng 1 tuần là thời gian chờ.
+- Con số trên **đã gồm thời gian chờ** (duyệt Store, Giấy xác nhận thông báo, 4 tuần beta theo `13` mục 3). Tài liệu `14` mục 1.1 tính 22–26 tuần cho kịch bản 25 giờ là **chỉ tính giờ làm việc**; chênh khoảng 1 tuần là thời gian chờ. Nên cộng thêm **2–3 tuần đệm pháp lý** cho vòng giải trình/bổ sung hồ sơ MXH hoặc nội dung mồi nếu làm một mình (175–200 giờ thay vì 100 giờ khi thiếu CTV).
 - Kịch bản 15 giờ: danh sách cắt giảm ở `08` mục 3 chỉ tiết kiệm khoảng 28 giờ lập trình (khoảng 3 tuần). Muốn ra mắt trước tuần 35 ở quỹ giờ này thì phải cắt phạm vi lớn hơn — **không khuyến nghị**, vì phần còn lại đều là điều kiện pháp lý hoặc trải nghiệm cốt lõi.
 
 ### 1.3. Sprint theo tuần — kịch bản 25 giờ (G = tuần 27)
@@ -101,7 +101,7 @@ gantt
 | **T−9** (18) | `S5-01`, `S5-02` | Tinh chỉnh PostgreSQL (3.3), bật sao lưu đêm (3.6), **lần khôi phục thử đầu tiên** bản production lên staging | Soạn hồ sơ Thông báo MXH (Mẫu 20) và hồ sơ Giấy phép (đề án lấy từ `04`, `05`, `11`; thỏa thuận dịch vụ = Điều khoản sử dụng) | Nhận D-U-N-S → **mở Apple Developer và Google Play loại tổ chức** (hoặc chuyển tài khoản cá nhân sang tổ chức) | ≥ 240 | Khôi phục thử đạt |
 | **T−8** (19) | `S5-03`, `S5-04` | R2: bucket công khai cho ảnh, PMTiles, phông (3.5); Sentry 3 dự án, tắt PII; dịch vụ kiểm tra sống bên ngoài (3.8) | **Đăng 3 văn bản pháp lý** lên `ngheke.vn/phap-ly/*` (trang tĩnh trên trang đích, chưa cần app) | Tạo bản ghi app trên App Store Connect và Play Console; bật Sign in with Apple; tải khóa APNs lên Expo; đăng ký SHA-1/SHA-256 cho Google Sign-In và App Links | ≥ 255 | Mẫu ZNS đã được duyệt |
 | **T−7** (20) | `S5-05`, `S5-06` | Worker trên laptop trỏ vào **staging**; thử đường dự phòng cloud (3.7) | Hoàn thiện hồ sơ MXH; bắt đầu soạn hồ sơ DPIA + CTIA (danh sách bên nhận ở 4.3) | Bản build nội bộ đầu tiên lên TestFlight (nội bộ) và Play Internal Testing | **= 300 truyện** (giờ mồi chuyển sang lập trình); mời 5–10 Người Giữ Lửa sáng lập | 300 truyện đã qua checklist `12` mục 7 |
-| **T−6** (21) | `S6-03` | Đưa bí mật lên VPS (3.9); triển khai production lần đầu (chưa công khai); chạy migration `0001`, `0002`; nạp 300 truyện mồi lên production | **Nộp Thông báo MXH (Mẫu 20) + hồ sơ xin Giấy phép MXH** tại Cục Thông tin điện tử và Chuyển đổi số — Bộ VHTTDL | Người Giữ Lửa sáng lập dùng bản nội bộ | Mở danh sách đăng ký beta trên kênh | Đã có biên nhận hồ sơ MXH |
+| **T−6** (21) | `S6-03` (và hoàn tất trang đọc thử web cơ bản `S6-01` + xác thực SĐT `S4-01` để chuyên viên MXH kiểm tra được trên `.vn`) | Đưa bí mật lên VPS (3.9); triển khai production lần đầu (chưa công khai); chạy migration `0001`, `0002`; nạp 300 truyện mồi lên production | **Nộp Thông báo MXH (Mẫu 20) + hồ sơ xin Giấy phép MXH** tại Cục Thông tin điện tử và Chuyển đổi số — Bộ VHTTDL | Người Giữ Lửa sáng lập dùng bản nội bộ | Mở danh sách đăng ký beta trên kênh | Đã có biên nhận hồ sơ MXH |
 | **T−5** (22) | `S6-05`, `S6-04` | Cảnh báo chạy đủ 4 ngưỡng; giảm TTL DNS xuống 300 giây; diễn tập khôi phục lần 2 | Soạn xong DPIA + CTIA | **Nộp bản beta cho TestFlight External Testing** (Apple duyệt beta 1–2 ngày); tạo track Closed Testing trên Play | Chọn 50–150 người beta; soạn hướng dẫn và biểu mẫu góp ý | Bản beta đã qua duyệt beta của Apple |
 | **T−4** (23) | `S6-01`, `S6-02` | Beta chạy **trên production**; worker chuyển sang trỏ production, `MODERATION_MODE=SHADOW` | **Mốc M1**: bắt đầu xử lý dữ liệu thật → đồng hồ 60 ngày nộp DPIA + CTIA bắt đầu đếm | **Mở beta kín** cho 50–150 người | Thu góp ý hằng ngày | Tỷ lệ phiên không lỗi beta ≥ 99% |
 | **T−3** (24) | `S6-06`, `S6-07` | Thử tải với 10.000 truyện giả lập trên staging; diễn tập quay lui bản triển khai | Ký, đóng dấu DPIA + CTIA | Chốt ảnh chụp, mô tả, phân loại độ tuổi; **nộp bản chính thức** (Apple: *Manually release*; Google: *Managed publishing*) | Dựng video giới thiệu 20 giây; soạn 5 video ra mắt | Đã nộp duyệt cả hai Store |
@@ -208,17 +208,17 @@ services:
 volumes: { pgdata: {}, caddy_data: {} }
 ```
 
-Ngân sách RAM (4 GB): hệ điều hành ~0,3 GB · PostgreSQL ≤ 1,8 GB (trong đó `shared_buffers` 1 GB) · API ≤ 0,75 GB · web ≤ 0,5 GB · Caddy ~0,05 GB · còn ~0,6 GB cho bộ đệm tệp; swap 2 GB là lưới an toàn, không phải chỗ chạy thường xuyên.
+Ngân sách RAM (4 GB): hệ điều hành ~0,3 GB · PostgreSQL ≤ 1,8 GB (trong đó `shared_buffers` 512 MB) · API ≤ 0,75 GB · web ≤ 0,5 GB · Caddy ~0,05 GB · còn ~0,6 GB cho bộ đệm tệp; swap 2 GB là lưới an toàn, không phải chỗ chạy thường xuyên.
 
 ### 3.3. PostgreSQL 16 + PostGIS + pgvector cho VPS 4 GB (`infra/postgres/postgresql.conf`)
 
 ```ini
 listen_addresses = '*'                 # chỉ trong mạng Docker nội bộ; cổng KHÔNG được publish ra máy chủ
 max_connections = 60                   # pool của API tối đa 20; phần còn lại cho sao lưu, migration, quản trị
-shared_buffers = 1GB
-effective_cache_size = 2560MB
+shared_buffers = 512MB                 # giữ an toàn trong giới hạn container 1800m (tránh OOM khi pg_dump + HNSW)
+effective_cache_size = 1536MB
 work_mem = 8MB
-maintenance_work_mem = 256MB           # dựng chỉ mục HNSW, REFRESH MATERIALIZED VIEW
+maintenance_work_mem = 128MB           # dựng chỉ mục HNSW, REFRESH MATERIALIZED VIEW
 wal_compression = on
 max_wal_size = 2GB
 checkpoint_completion_target = 0.9
@@ -275,7 +275,7 @@ Hai khối `handle` loại trừ nhau nên mỗi yêu cầu chỉ nhận một g
 
 | Bucket | Nội dung | Truy cập |
 | :--- | :--- | :--- |
-| `ngheke-public` | Ảnh đại diện, ảnh bìa (đã xóa EXIF), tệp PMTiles bản đồ, bộ phông PBF | Công khai qua tên miền riêng `cdn.ngheke.vn`; CORS chỉ cho phép `GET` |
+| `ngheke-public` | Ảnh đại diện, ảnh bìa (đã xóa EXIF); khi >10.000 MAU có thể thêm PMTiles bản đồ và phông PBF | Công khai qua tên miền riêng `cdn.ngheke.vn`; CORS chỉ cho phép `GET` |
 
 - **Không bao giờ** đặt bản sao lưu, dữ liệu riêng tư hay nhật ký lên R2. R2 trong hồ sơ CTIA chỉ được khai cho ảnh công khai và tile bản đồ (`09a` mục 5).
 - Khóa truy cập R2 trên VPS chỉ có quyền ghi vào `ngheke-public`; không dùng khóa cấp tài khoản.
@@ -390,7 +390,7 @@ Hệ thống ngành kinh tế Việt Nam đã được thay bằng Quyết đị
 | :--- | :--- | :--- |
 | Google LLC, Apple Inc. | Định danh đăng nhập | Xác thực OAuth |
 | Functional Software, Inc. (Sentry) | Thông tin lỗi đã bỏ định danh | Sửa lỗi |
-| Cloudflare, Inc. | Ảnh công khai; **địa chỉ IP và ô bản đồ đang xem khi tải tile** | Phân phối ảnh và bản đồ |
+| Cloudflare, Inc. | Ảnh công khai (đã xóa EXIF); và nếu dùng PMTiles R2 (>10k MAU) thì thêm địa chỉ IP và ô bản đồ | Phân phối ảnh (và bản đồ khi mở rộng) |
 | 650 Industries, Inc. (Expo) | Mã thông báo đẩy của thiết bị, nội dung thông báo | Gửi thông báo đẩy |
 | Nhà cung cấp model dự phòng | Văn bản truyện ẩn danh (không định danh, không tọa độ gốc) | Kiểm duyệt khi máy local vắng |
 
@@ -737,7 +737,7 @@ docker compose exec postgres psql -U postgres -d ngheke -c \
 
 | Chỉ số | Mục tiêu tham chiếu (`13` mục 5.2) | Nếu lệch |
 | :--- | :--- | :--- |
-| Người mới mở khóa ≥ 1 truyện trong ngày đầu | ≥ 50% | Xem phễu `preview_viewed → unlock_gate_shown → story_unlocked`; tăng Đốm Lửa chào mừng chỉ khi đã sửa PRD |
+| Người mới mở khóa ≥ 1 truyện trong ngày đầu | ≥ 50% | Xem phễu `preview_viewed → unlock_gate_shown → story_unlocked`; đã có `+40 Đốm Lửa` chào mừng mặc định (đủ mở 2 truyện), chỉ chỉnh thêm khi đã sửa PRD |
 | Tỷ lệ cấp quyền vị trí | ≥ 70% | Sửa lời giải thích trước khi hỏi quyền |
 | Tỷ lệ phiên không lỗi | ≥ 99,5% | Sửa lỗi Sentry đứng đầu |
 | Thời gian chờ duyệt trung vị | ≤ 12 giờ | Thêm một ca duyệt trưa |

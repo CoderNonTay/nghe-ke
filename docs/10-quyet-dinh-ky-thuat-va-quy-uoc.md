@@ -12,13 +12,13 @@
 | :-- | :--- | :--- | :--- |
 | **KT-01** | **TypeScript cho toàn bộ** mobile, web, API, worker. Python chỉ dùng ngoại tuyến lúc fine-tune model. | Một ngôn ngữ, một bộ công cụ, dùng chung kiểu dữ liệu giữa app và server. Một người không nên bảo trì hai hệ sinh thái. | Không dự kiến. |
 | **KT-02** | **Mobile: Expo (React Native) + Expo Router**, chạy bằng development build, build trên EAS. | Build iOS từ Windows không cần máy Mac; cập nhật OTA. Loại Flutter để giữ KT-01. | Không dự kiến. |
-| **KT-03** | **Bản đồ: MapLibre** (`@maplibre/maplibre-react-native`). Nguồn tile chọn bằng thử nghiệm ở Sprint 0 theo mục 2; đánh giá trên giấy ở `10a` khuyến nghị PMTiles tự host trên Cloudflare R2. | SDK mã nguồn mở, không phí theo lượt tải, tự thêm được lớp nhãn chủ quyền. | Nguồn tile đổi chính sách giá. |
+| **KT-03** | **Bản đồ: MapLibre** (`@maplibre/maplibre-react-native`). Ở Phase 1A ưu tiên Vector Tile của nhà cung cấp Việt Nam đã thẩm định đo đạc bản đồ (Vietmap / Goong / TrackAsia) kèm lớp nhãn chủ quyền riêng (`sovereignty-labels`). Chốt bằng thử nghiệm Sprint 0 (`S0-03`); chỉ tự dựng PMTiles từ OSM lên Cloudflare R2 khi vượt >10.000 MAU (bắt buộc lọc chủ quyền lúc build `.pmtiles`). | Loại bỏ rủi ro sai sót nhãn/ranh giới Biển Đông của OSM quốc tế khi ra mắt và tiết kiệm công dựng pipeline tile/glyph ở MVP. | Khi MAU vượt 10.000 hoặc nhà cung cấp đổi giá. |
 | **KT-04** | **API: NestJS**, kiến trúc modular monolith, REST, kiểm tra đầu vào bằng zod. | Chia module rõ (`auth`, `stories`, `geo`, `unlock`, `wallet`, `quests`, `social`, `moderation`, `admin`), dễ viết test cho phần tiền. Loại FastAPI để giữ KT-01. | Không dự kiến. |
 | **KT-05** | **PostgreSQL + PostGIS + pgvector, một instance.** Migration viết SQL thuần; truy vấn dùng Kysely. | Schema dùng nhiều kiểu `geography`, `vector`, hàm PL/pgSQL — ORM sinh migration tự động xử lý kém các kiểu này. | Không dự kiến. |
 | **KT-06** | **Không dùng Redis/BullMQ ở MVP.** Hàng đợi kiểm duyệt là bảng `moderation_jobs` với `FOR UPDATE SKIP LOCKED`; việc định kỳ dùng `@nestjs/schedule`; giới hạn tần suất lưu trong bộ nhớ tiến trình. | Bớt một dịch vụ phải vận hành, sao lưu, giám sát. Lưu lượng MVP không cần. | Chạy từ 2 instance API trở lên, hoặc hàng đợi vượt 1.000 việc/giờ. |
 | **KT-07** | **Web: Next.js (App Router)** cho trang đọc thử SEO, trang pháp lý và Admin. Web chỉ gọi API NestJS, không truy cập DB trực tiếp. | Một nơi duy nhất chứa luật nghiệp vụ. | Không dự kiến. |
 | **KT-08** | **Đăng nhập: chỉ Google và Apple.** Server xác minh ID token rồi cấp JWT 15 phút + refresh token 30 ngày có xoay vòng. **Không làm email/mật khẩu.** OTP số điện thoại đi qua interface `OtpProvider`. Ngoại lệ duy nhất: một tài khoản thẩm định Store đăng nhập bằng mã, bật/tắt bằng `APP_REVIEW_LOGIN_ENABLED` (`15` `S6-07`). | Bỏ được quên mật khẩu, xác minh email, hạ tầng gửi mail. Có Google thì Apple bắt buộc phải có Sign in with Apple. | Người dùng yêu cầu nhiều. |
-| **KT-09** | **Worker kiểm duyệt: tiến trình Node chạy trực tiếp trên máy Founder**, gọi Ollama qua HTTP. Địa chỉ model là biến môi trường. Embedding dùng `bge-m3` (1024 chiều). | Máy đã có Ollama; không cần Docker và GPU passthrough. Chuyển lên cloud chỉ là đổi `LLM_BASE_URL`. | Hàng đợi thường xuyên chờ quá 24 giờ. |
+| **KT-09** | **Worker kiểm duyệt: tiến trình Node chạy trực tiếp trên máy Founder**, gọi endpoint gốc `/api/embed` và `/api/chat` của Ollama. Địa chỉ model là biến môi trường. Embedding dùng `bge-m3` (1024 chiều). Đường dự phòng cloud trên API đi qua adapter tương thích OpenAI riêng (`MODERATION_FALLBACK_BASE_URL`). | Máy đã có Ollama; không cần Docker và GPU passthrough; giữ nguyên prompt dùng chung giữa hai đường. | Hàng đợi thường xuyên chờ quá 24 giờ. |
 | **KT-10** | **Hạ tầng production: 1 VPS đặt tại Việt Nam** (2 vCPU, 4 GB RAM) chạy Docker Compose gồm `postgres`, `api`, `web`, `caddy`. Ảnh bìa và ảnh đại diện để trên Cloudflare R2. | Đáp ứng yêu cầu lưu dữ liệu trong nước, chi phí vài trăm nghìn đồng/tháng. | CPU trung bình trên 60% hoặc DB vượt 20 GB. |
 | **KT-11** | **Đo lường: bảng `analytics_events` nội bộ.** Báo lỗi dùng Sentry, tắt gửi thông tin định danh. | Không chuyển dữ liệu hành vi ra nước ngoài, không tốn phí, đủ cho các chỉ số ở tài liệu `13`. | Cần phân tích phễu phức tạp. |
 | **KT-12** | **Thanh toán (Phase 1B): RevenueCat. Quảng cáo thưởng (Phase 1B): AdMob.** Không cài hai SDK này trong Phase 1A. | Giảm phạm vi 1A, giảm khai báo dữ liệu với Store. | — |
@@ -33,10 +33,10 @@
 
 Thử lần lượt theo thứ tự ưu tiên, dừng ở phương án đầu tiên đạt cả 4 tiêu chí:
 
-1. Tự host PMTiles dựng từ dữ liệu OpenStreetMap, đặt trên Cloudflare R2 (phương án khuyến nghị của `10a`: chi phí gần 0 và tự kiểm soát dữ liệu nền).
-2. Nhà cung cấp trong nước có vector tile dùng được với MapLibre (Vietmap, Goong, TrackAsia) — phương án dự phòng.
+1. Nhà cung cấp trong nước có vector tile dùng được với MapLibre và đã qua thẩm định đo đạc bản đồ tại Việt Nam (Vietmap, Goong, TrackAsia) — **ưu tiên số 1 cho Phase 1A** để an toàn chủ quyền tuyệt đối và giảm công vận hành MVP.
+2. Tự host PMTiles dựng từ dữ liệu OpenStreetMap, đặt trên Cloudflare R2 (phương án mở rộng khi >10.000 MAU; bắt buộc có script lọc bỏ toàn bộ nhãn và ranh giới biển tranh chấp ngay từ bước build tệp `.pmtiles`, không chỉ dựa vào filter phía client).
 
-Đánh giá trên giấy ở `10a` chưa thay được bước thử thật: phương án chỉ được chốt khi có ảnh chụp trên điện thoại đạt cả 4 tiêu chí. Chọn PMTiles thì Cloudflare thành bên nhận địa chỉ IP và vùng bản đồ người dùng đang xem, phải có trong hồ sơ CTIA (`09a` mục 5).
+Đánh giá trên giấy ở `10a` chưa thay được bước thử thật: phương án chỉ được chốt khi có ảnh chụp trên điện thoại đạt cả 4 tiêu chí. Nếu chọn PMTiles trên R2 thì Cloudflare thành bên nhận địa chỉ IP và vùng bản đồ người dùng đang xem, phải có trong hồ sơ CTIA (`09a` mục 5).
 
 | Tiêu chí | Cách kiểm tra |
 | :--- | :--- |
@@ -75,7 +75,7 @@ Kiểm tra trực tiếp trên máy ngày 16/11/2026:
 
 ```text
 nghe-ke/
-├── CLAUDE.md                 # Ngữ cảnh cho AI Agent, trỏ về docs/
+├── AGENTS.md                 # Ngữ cảnh cho AI Agent, trỏ về docs/
 ├── docs/                     # Bộ tài liệu này
 ├── apps/
 │   ├── mobile/               # Expo + Expo Router
@@ -152,7 +152,7 @@ MODERATION_FALLBACK_AFTER_MINUTES=30
 MODERATION_FALLBACK_BASE_URL=…      # endpoint tương thích OpenAI
 MODERATION_FALLBACK_API_KEY=…
 SENTRY_DSN=…
-MODERATION_MODE=SHADOW              # SHADOW | SEMI_AUTO | AUTO_LOW_RISK (tài liệu 11 mục 3.3)
+MODERATION_MODE=SHADOW              # SHADOW | SEMI_AUTO | LOW_RISK_AUTO (tài liệu 11 mục 3.3)
 ADMIN_TOTP_SECRET=…
 APP_REVIEW_LOGIN_ENABLED=false      # chỉ bật trong thời gian Store thẩm định (15 S6-07)
 APP_REVIEW_CODE_HASH=…

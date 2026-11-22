@@ -41,7 +41,7 @@ Nghe Kể chào đón truyền thuyết và chuyện kỳ bí, nhưng không ch�
 
 ## 6. Bình luận như đang ngồi cùng một hiên trà
 
-- Không công kích cá nhân, không quấy rối, không spam, không quảng cáo.
+- Không công kích cá nhân, không quấy rối, không spam, không quảng cáo, không chèn đường dẫn web ngoài.
 - Không tiết lộ kết truyện ở khu **Cảm nhận chung**. Muốn bàn sâu, hãy vào khu **Bàn luận sau khi đọc**.
 
 ## 7. Đi thực địa có trách nhiệm

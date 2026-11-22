@@ -60,14 +60,31 @@ describe("@nghe-ke/db — Migration Phase 1A (S0-02)", () => {
     ).toBe(1);
   });
 
-  it("bảng stories không chứa toàn văn hay tọa độ gốc; có chỉ mục GIST, HNSW", async () => {
-    const cols = (
+  it("bảng stories không chứa toàn văn hay tọa độ gốc; có chỉ mục GIST, HNSW và cột mới tiền Sprint 1", async () => {
+    const storyCols = (
       await db.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns WHERE table_name = 'stories'`,
       )
     ).rows.map((r) => r.column_name);
-    expect(cols).not.toContain("full_body_content");
-    expect(cols).not.toContain("raw_submitted_geog");
+    expect(storyCols).not.toContain("full_body_content");
+    expect(storyCols).not.toContain("raw_submitted_geog");
+    expect(storyCols).toContain("ward_code");
+
+    const provinceCols = (
+      await db.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'provinces'`,
+      )
+    ).rows.map((r) => r.column_name);
+    expect(provinceCols).toContain("center_lat");
+    expect(provinceCols).toContain("center_lng");
+
+    const bodyCols = (
+      await db.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = 'story_bodies'`,
+      )
+    ).rows.map((r) => r.column_name);
+    expect(bodyCols).toContain("pending_revision_json");
+
     expect(await count(db, `SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'idx_stories_display_geog'`)).toBe(1);
     expect(await count(db, `SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'idx_story_embeddings_hnsw'`)).toBe(1);
   });
@@ -196,7 +213,7 @@ describe("@nghe-ke/db — Vai trò ngheke_app không phải superuser (0002_role
     await expect(asApp(() => db.query(`SELECT * FROM schema_migrations`))).rejects.toThrow(/permission denied/);
   });
 
-  it("ghi được nhật ký tuân thủ và xóa bản quá hạn, nhưng KHÔNG đọc được IP/user agent", async () => {
+  it("ghi được nhật ký tuân thủ và xóa bản quá hạn, nhưng KHÔNG đọc được IP/user agent hay cột mã hóa PII", async () => {
     await asApp(() =>
       db.query(
         `INSERT INTO compliance_security_logs (action_type, ip_address, user_agent) VALUES ('SIGN_IN', '203.0.113.9', 'test')`,
@@ -211,13 +228,69 @@ describe("@nghe-ke/db — Vai trò ngheke_app không phải superuser (0002_role
     await expect(asApp(() => db.query(`UPDATE compliance_account_archives SET purge_after = now()`))).rejects.toThrow(
       /permission denied/,
     );
+
+    const archUserId = (
+      await db.query<{ id: string }>(
+        `INSERT INTO users (username, display_name, referral_code) VALUES ('arch_app_test', 'Arch App', 'ARCHAPP1') RETURNING id`,
+      )
+    ).rows[0]!.id;
+    await asApp(() =>
+      db.query(
+        `INSERT INTO compliance_account_archives (user_id, phone_hash, phone_encrypted, email_encrypted, phone_cooldown_until)
+         VALUES ($1::uuid, 'hash_arch_app', $2::bytea, $3::bytea, now() + interval '30 days')`,
+        [archUserId, Buffer.from([1, 2]), Buffer.from([3, 4])],
+      ),
+    );
+    await expect(
+      asApp(() => db.query(`SELECT phone_encrypted, email_encrypted FROM compliance_account_archives`)),
+    ).rejects.toThrow(/permission denied/);
+    const cooled = await asApp(() =>
+      db.query<{ phone_cooldown_until: unknown }>(
+        `SELECT phone_cooldown_until FROM compliance_account_archives WHERE user_id = $1::uuid`,
+        [archUserId],
+      ),
+    );
+    expect(cooled.rows[0]?.phone_cooldown_until).toBeTruthy();
   });
 
-  it("chỉ làm mới được bản đồ cụm tỉnh qua hàm SECURITY DEFINER", async () => {
+  it("chỉ làm mới được bản đồ cụm tỉnh qua hàm SECURITY DEFINER và giữ tọa độ đất liền Đà Nẵng", async () => {
+    const authorId = (
+      await db.query<{ id: string }>(
+        `INSERT INTO users (username, display_name, referral_code) VALUES ('cluster_author', 'Tác Giả ĐN', 'CLUST001') RETURNING id`,
+      )
+    ).rows[0]!.id;
+    await db.query(
+      `INSERT INTO stories (
+         author_id, slug, title, category, origin_declaration, location_type,
+         display_geog, unlock_radius_m, h3_res7, h3_res9, province_code,
+         ward_display_name, place_label, hook_preview_content, word_count,
+         reading_time_sec, status, published_at
+       ) VALUES (
+         $1::uuid, 'hoang-sa-da-nang-cluster-test', 'Ký Ức Hoàng Sa',
+         'CULTURE_HISTORY', 'REAL_HISTORICAL', 'PUBLIC_LANDMARK',
+         ST_SetSRID(ST_MakePoint(111.6167, 16.5333), 4326)::geography,
+         100, '876526369ffffff', '89652636903ffff', '48',
+         'Đặc khu Hoàng Sa', 'Quần đảo Hoàng Sa, Đà Nẵng',
+         'Đoạn mở đầu về chủ quyền biển đảo Việt Nam...', 400, 120, 'PUBLISHED', now()
+       )`,
+      [authorId],
+    );
+
     await expect(asApp(() => db.query(`REFRESH MATERIALIZED VIEW map_province_clusters`))).rejects.toThrow(
       /permission denied|must be owner/,
     );
     await asApp(() => db.query(`SELECT refresh_map_province_clusters()`));
+
+    const cluster = (
+      await asApp(() =>
+        db.query<{ center_lat: number; center_lng: number; story_count: string }>(
+          `SELECT center_lat, center_lng, story_count::text FROM map_province_clusters WHERE province_code = '48'`,
+        ),
+      )
+    ).rows[0];
+    expect(Number(cluster?.story_count)).toBe(1);
+    expect(Number(cluster?.center_lat)).toBeCloseTo(16.0544, 4);
+    expect(Number(cluster?.center_lng)).toBeCloseTo(108.2022, 4);
   });
 
   it("vai trò kiểm toán chỉ đọc được 2 bảng tuân thủ", async () => {

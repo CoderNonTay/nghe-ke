@@ -13,13 +13,14 @@
     "test": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm -r test",
     "test:pg": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm --filter @nghe-ke/db test:pg",
     "db:migrate": "pnpm --filter @nghe-ke/shared build && pnpm --filter @nghe-ke/db build && pnpm --filter @nghe-ke/db migrate",
-    "lint": "pnpm typecheck && pnpm check:restricted && pnpm check:deps",
+    "lint": "biome lint . && pnpm typecheck && pnpm check:restricted && pnpm check:deps",
     "check:restricted": "node tools/check-restricted-tables.mjs",
     "check:deps": "node tools/check-dependency-rules.mjs",
     "seed:import": "pnpm --filter @nghe-ke/seed-import start",
     "moderator:bakeoff": "pnpm --filter @nghe-ke/moderator bakeoff"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
     "@types/node": "^22.13.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",

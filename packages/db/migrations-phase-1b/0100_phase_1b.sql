@@ -47,15 +47,16 @@ CREATE INDEX idx_vip_read_logs_period ON vip_read_logs (period_month, user_id);
 
 -- Từng khoản nhuận bút phát sinh, kèm ngày được phép rút.
 CREATE TABLE royalty_accruals (
-    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    author_id    uuid NOT NULL REFERENCES users(id),
-    source_type  varchar(16) NOT NULL CHECK (source_type IN ('XU_UNLOCK', 'TIP', 'VIP_POOL')),
-    source_id    varchar(120) NOT NULL,
-    ngoc_amount  integer NOT NULL CHECK (ngoc_amount > 0),
-    available_at timestamptz NOT NULL,      -- thời điểm phát sinh + 14 ngày
-    status       varchar(12) NOT NULL DEFAULT 'PENDING'
-                 CHECK (status IN ('PENDING', 'AVAILABLE', 'REVERSED')),
-    created_at   timestamptz NOT NULL DEFAULT now(),
+    id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    author_id               uuid NOT NULL REFERENCES users(id),
+    source_type             varchar(16) NOT NULL CHECK (source_type IN ('XU_UNLOCK', 'TIP', 'VIP_POOL')),
+    source_id               varchar(120) NOT NULL,
+    ngoc_amount             integer NOT NULL CHECK (ngoc_amount > 0),
+    available_at            timestamptz NOT NULL,      -- thời điểm phát sinh + 14 ngày
+    status                  varchar(20) NOT NULL DEFAULT 'PENDING'
+                            CHECK (status IN ('PENDING', 'AVAILABLE', 'REVERSED', 'CLAWBACK_OWED', 'CLAWBACK_SETTLED')),
+    clawback_remaining_ngoc integer NOT NULL DEFAULT 0 CHECK (clawback_remaining_ngoc >= 0),
+    created_at              timestamptz NOT NULL DEFAULT now(),
     UNIQUE (source_type, source_id, author_id)
 );
 CREATE INDEX idx_royalty_accruals_release ON royalty_accruals (status, available_at);

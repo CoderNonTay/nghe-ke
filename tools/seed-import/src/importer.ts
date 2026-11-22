@@ -57,14 +57,15 @@ export async function importSeedStories(
 
   for (let idx = 0; idx < rawItems.length; idx++) {
     const parsed = CreateStoryInputSchema.parse(rawItems[idx]);
-    const words = countWords(parsed.bodyContent);
+    const normalizedBody = parsed.bodyContent.normalize("NFC");
+    const words = countWords(normalizedBody);
     if (words < BUSINESS_RULES.STORY_MIN_WORDS || words > BUSINESS_RULES.STORY_MAX_WORDS) {
       throw new Error(
         `Truyện "${parsed.title}" có ${words} từ — ngoài ngưỡng [${BUSINESS_RULES.STORY_MIN_WORDS}, ${BUSINESS_RULES.STORY_MAX_WORDS}] từ.`,
       );
     }
 
-    const preview = cutStoryPreview(parsed.bodyContent);
+    const preview = cutStoryPreview(normalizedBody);
     const pin = computeDisplayLocation({
       rawLat: parsed.lat,
       rawLng: parsed.lng,
@@ -81,14 +82,14 @@ export async function importSeedStories(
         `INSERT INTO stories (
            author_id, slug, title, category, origin_declaration, source_note,
            location_type, display_geog, unlock_radius_m, h3_res7, h3_res9,
-           province_code, ward_display_name, place_label, hook_preview_content,
+           province_code, ward_code, ward_display_name, place_label, hook_preview_content,
            word_count, reading_time_sec, price_dom_lua, price_xu_vang,
            status, published_at
          ) VALUES (
            $1::uuid, $2, $3, $4, $5, $6,
            $7, ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography, $10, $11, $12,
-           $13, $14, $15, $16,
-           $17, $18, $19, $20,
+           $13, $14, $15, $16, $17,
+           $18, $19, $20, $21,
            'PUBLISHED', now()
          )
          ON CONFLICT (slug) DO NOTHING
@@ -107,6 +108,7 @@ export async function importSeedStories(
           h3Res7,
           h3Res9,
           parsed.provinceCode,
+          parsed.wardCode ?? null,
           parsed.wardDisplayName,
           parsed.placeLabel,
           preview.previewText,
@@ -121,7 +123,7 @@ export async function importSeedStories(
       if (storyId) {
         await tx.query(
           `INSERT INTO story_bodies (story_id, full_body_content) VALUES ($1::uuid, $2)`,
-          [storyId, parsed.bodyContent],
+          [storyId, normalizedBody],
         );
         await tx.query(
           `INSERT INTO story_locations_private (story_id, raw_submitted_geog)
@@ -133,6 +135,6 @@ export async function importSeedStories(
     });
   }
 
-  await db.query(`REFRESH MATERIALIZED VIEW map_province_clusters`);
+  await db.query(`REFRESH MATERIALIZED VIEW CONCURRENTLY map_province_clusters`);
   return { importedCount: slugs.length, slugs };
 }

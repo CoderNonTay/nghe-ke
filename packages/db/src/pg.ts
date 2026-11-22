@@ -1,6 +1,6 @@
 import pg from "pg";
+import type { SqlExecutor } from "./executor.js";
 import type { MigrationTarget } from "./migrate.js";
-import type { SqlExecutor } from "./operations.js";
 
 /**
  * Bộ chuyển đổi PostgreSQL thật (node-postgres) cho cùng giao diện SqlExecutor mà PGlite dùng trong test.

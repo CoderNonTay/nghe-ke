@@ -177,3 +177,15 @@ export const GROUP_INSULT = new RegExp(
   String.raw`(?:dân|người)\s+(?:vùng|xứ|miền|tỉnh|dân tộc|quê)[^.!?\n]{0,60}${B}(?:gian|gian xảo|lừa|lạc hậu|bẩn|bẩn thỉu|lười|mọi rợ|man rợ|ngu|xấu tính|trộm|kém văn minh)${E}`,
   "iu",
 );
+
+/** Đường dẫn web ngoài và link rút gọn spam trong truyện/bình luận. */
+export const EXTERNAL_URL = new RegExp(
+  String.raw`(?:https?:\/\/[^\s"'<>]+|${B}www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'<>]*|${B}(?:t\.me|zalo\.me|fb\.com|bit\.ly|tinyurl\.com)\/[^\s"'<>]+)`,
+  "iu",
+);
+
+/** Từ ngữ chửi thề/thô tục phổ biến trong bình luận (vốn không đi qua LLM). */
+export const COMMENT_PROFANITY = words([
+  "địt", "đụ", "lồn", "cặc", "buồi", "đéo", "vãi lồn", "vãi cặc", "đcm", "đmm", "vcl", "clmm",
+  "con đĩ", "thằng chó", "đồ chó", "súc vật", "óc chó",
+]);

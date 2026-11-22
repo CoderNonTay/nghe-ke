@@ -77,10 +77,63 @@ describe.each(styles)("Style %s", (file, background) => {
     }
   });
 
-  it("nhãn của bản đồ nền bị ẩn quanh hai quần đảo, chỉ lớp chủ quyền của Nghe Kể hiển thị ở đó", () => {
+  it("nhãn của bản đồ nền bị ẩn quanh Biển Đông & tên đảo/biển nước ngoài, chỉ lớp chủ quyền của Nghe Kể hiển thị ở đó", () => {
+    const pointInRing = ([lng, lat]: [number, number], ring: Array<[number, number]>): boolean => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i]!;
+        const [xj, yj] = ring[j]!;
+        if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    };
+
     const baseLabels = layers.filter((l) => l.type === "symbol" && l.source !== "sovereignty-labels");
-    expect(baseLabels.length).toBeGreaterThan(0);
-    for (const l of baseLabels) expect(JSON.stringify(l.filter), l.id).toContain('["!",["within"');
+    expect(baseLabels.map((l) => l.id).sort()).toEqual(["place-label", "water-label"]);
+
+    for (const l of baseLabels) {
+      const serialized = JSON.stringify(l.filter);
+      expect(serialized, l.id).toContain('["!",["within"');
+
+      const withinClause = (l.filter as unknown[]).find(
+        (node): node is ["!", ["within", { type: string; coordinates: Array<Array<[number, number]>> }]] =>
+          Array.isArray(node) && node[0] === "!" && Array.isArray(node[1]) && node[1][0] === "within",
+      );
+      const polygon = withinClause?.[1][1];
+      expect(polygon?.type, l.id).toBe("Polygon");
+      const ring = polygon!.coordinates[0]!;
+
+      // Hoàng Sa, Trường Sa, Bãi Tư Chính, Macclesfield, Scarborough phải nằm trong vùng ẩn nhãn nền
+      expect(pointInRing([111.6167, 16.5333], ring), `${l.id}: Hoang Sa`).toBe(true);
+      expect(pointInRing([114.25, 9.65], ring), `${l.id}: Truong Sa`).toBe(true);
+      expect(pointInRing([109.7, 7.8], ring), `${l.id}: Bai Tu Chinh`).toBe(true);
+      expect(pointInRing([114.3, 15.8], ring), `${l.id}: Macclesfield`).toBe(true);
+      expect(pointInRing([117.75, 15.18], ring), `${l.id}: Scarborough`).toBe(true);
+
+      // Mũi Đôi, Lý Sơn, Phú Quý, Côn Đảo phải nằm ngoài vùng ẩn nhãn nền
+      expect(pointInRing([109.46, 12.64], ring), `${l.id}: Mui Doi`).toBe(false);
+      expect(pointInRing([109.12, 15.38], ring), `${l.id}: Ly Son`).toBe(false);
+      expect(pointInRing([108.94, 10.52], ring), `${l.id}: Phu Quy`).toBe(false);
+      expect(pointInRing([106.6, 8.7], ring), `${l.id}: Con Dao`).toBe(false);
+
+      // Tên biển/đảo nước ngoài bị loại bằng biểu thức lọc chuỗi
+      for (const banned of [
+        "south china sea",
+        "sansha",
+        "xisha",
+        "nansha",
+        "zhongsha",
+        "paracel",
+        "spratly",
+        "scarborough",
+        "南海",
+        "三沙",
+      ]) {
+        expect(serialized, `${l.id} missing banned term ${banned}`).toContain(banned);
+      }
+    }
   });
 
   it("không vẽ ranh giới biển hay đường tranh chấp; giữ ghi công OpenStreetMap", () => {

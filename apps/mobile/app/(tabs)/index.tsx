@@ -7,7 +7,7 @@ import { THEME_TOKENS } from "../../src/theme/tokens";
 /**
  * Khung 5 Tab chuẩn Mạng xã hội Kể chuyện (S0-05 & docs/07 Mục 2):
  * 1. Bản Đồ · 2. Dòng Chảy · 3. Kể Chuyện · 4. Túi Ký Ức · 5. Hộ Chiếu (34 tỉnh/thành)
- * Không hiển thị bất kỳ mục Xu Vàng / VIP / Ngọc Kể nào ở Phase 1A (CLAUDE.md Quy tắc 6).
+ * Không hiển thị bất kỳ mục Xu Vàng / VIP / Ngọc Kể nào ở Phase 1A (AGENTS.md Quy tắc 6).
  */
 export default function MapHomeTab() {
   return (

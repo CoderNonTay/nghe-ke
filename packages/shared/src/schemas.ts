@@ -94,6 +94,7 @@ export const CreateStoryInputSchema = z
     lat: z.number().min(8.0).max(23.5),
     lng: z.number().min(102.0).max(118.0),
     provinceCode: ProvinceCodeSchema,
+    wardCode: z.string().trim().min(1).max(16).optional(),
     wardDisplayName: z.string().trim().min(2).max(80),
     placeLabel: z.string().trim().min(2).max(120),
     isWardUrban: z.boolean().default(true),
@@ -114,10 +115,3 @@ export const CreateStoryInputSchema = z
     }
   });
 export type CreateStoryInput = z.infer<typeof CreateStoryInputSchema>;
-
-export interface ApiErrorEnvelope {
-  error: {
-    code: string;
-    message: string;
-  };
-}

@@ -53,6 +53,7 @@ Theo biểu phí của Cục SHTT, mỗi nhóm được liệt kê tối đa **0
 
 ### Bước 1: Chuẩn bị trước khi nộp (0 đồng)
 - **Loại hình**: Công ty TNHH Một thành viên (do cá nhân Founder làm chủ sở hữu kiêm Giám đốc, người đại diện theo pháp luật).
+- **Tên công ty (mẹo duyệt Zalo OA & Store không mất 12–18 tháng chờ bằng nhãn hiệu)**: Đặt tên riêng của công ty **có chứa cụm từ `"NGHE KỂ"`** ngay trên Giấy chứng nhận đăng ký doanh nghiệp (ví dụ: *Công ty TNHH Truyền thông Văn hóa Nghe Kể*). Zalo OA xét duyệt tên thương hiệu rất gắt và không chấp nhận tên sản phẩm nếu chưa có Văn bằng bảo hộ nhãn hiệu, trừ khi tên đó trùng tên doanh nghiệp trên GPKD; đặt đúng ngay từ lúc ĐKDN giúp thông suốt cả Zalo OA (ZNS OTP), D-U-N-S và App Store/Google Play Tổ chức.
 - **Địa chỉ trụ sở**: Nhà riêng hoặc địa chỉ hợp pháp có quyền sử dụng (Lưu ý: theo Luật Nhà ở, **không đặt trụ sở tại căn hộ chung cư chỉ có chức năng để ở**; nếu ở chung cư, dùng nhà mặt đất của người thân có hợp đồng mượn nhà 0đ hoặc văn phòng ảo hợp pháp ~300k/tháng).
 - **Vốn điều lệ đăng ký**: Đề xuất **50.000.000 – 100.000.000 VNĐ** (góp đủ trong 90 ngày kể từ ngày cấp GPKD vào tài khoản ngân hàng công ty, sau đó dùng chính tiền này trả tiền VPS, Apple/Google Developer, chữ ký số, tên miền `.vn`).
 - **Danh mục mã ngành bắt buộc đăng ký ngay từ đầu** (để không phải làm thủ tục bổ sung khi xin phép MXH và mở Phase 1B/1.5):
@@ -127,9 +128,10 @@ Vì Nghe Kể xử lý **dữ liệu vị trí GPS** (thuộc danh mục **dữ 
    - Khai báo rõ các luồng chuyển dữ liệu tối thiểu ra ngoài lãnh thổ Việt Nam ở Phase 1A:
      - **Google LLC & Apple Inc.** (Hoa Kỳ): xác thực OAuth/OIDC khi đăng nhập.
      - **Functional Software, Inc. — Sentry** (Hoa Kỳ): log lỗi kỹ thuật đã tắt PII (`sendDefaultPii: false`).
-     - **Cloudflare, Inc.** (Mạng CDN/R2): lưu ảnh đại diện và ảnh bìa công khai (đã xóa siêu dữ liệu EXIF, không chứa dữ liệu nhạy cảm) **và phục vụ tile bản đồ** — khi người dùng xem bản đồ, địa chỉ IP và ô bản đồ đang xem đi qua Cloudflare (`10a`).
+     - **Cloudflare, Inc.** (Mạng CDN/R2): lưu ảnh đại diện và ảnh bìa công khai (đã xóa siêu dữ liệu EXIF, không chứa dữ liệu nhạy cảm). Ở Phase 1A ưu tiên nhà cung cấp tile bản đồ trong nước (dữ liệu bản đồ xử lý tại Việt Nam); **nếu** chuyển sang tự host PMTiles trên Cloudflare R2 (>10.000 MAU) thì khai báo thêm luồng IP và ô bản đồ qua Cloudflare trong CTIA (`10a`).
      - **650 Industries, Inc. — Expo** (Hoa Kỳ): mã thông báo đẩy của thiết bị và nội dung thông báo (tiêu đề truyện, trạng thái kiểm duyệt) để chuyển tiếp thông báo đẩy tới Apple và Google.
      - **Nhà cung cấp LLM dự phòng**: chỉ gửi văn bản truyện ẩn danh (không gửi tên, SĐT, IP hay tọa độ gốc).
+     - **Biểu mẫu ngoài ở trang đích Giai đoạn 0 (`S0-06`)**: nếu dùng dịch vụ biểu mẫu nước ngoài (như Google Forms / Tally) để thu danh sách chờ và chuyện gửi về, phải nêu rõ tên đơn vị xử lý ngay cạnh biểu mẫu và bổ sung vào CTIA nếu tiếp tục dùng sau Beta (hoặc chuyển về thu trực tiếp trên API Việt Nam trước Beta).
    - *(Lưu ý: Khi chuẩn bị mở Phase 1B có gắn thêm RevenueCat và Google AdMob, nộp hồ sơ cập nhật bổ sung 2 bên nhận này trước khi phát hành bản 1B).*
 
 ### Cách nộp

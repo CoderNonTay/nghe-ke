@@ -22,8 +22,8 @@ describe("@nghe-ke/shared — business-rules khớp PRD mục 7", () => {
       velocity: [R.VELOCITY_CHECK_MIN_DISTANCE_KM, R.VELOCITY_MAX_GROUND_KMH, R.VELOCITY_FLIGHT_MIN_ELAPSED_HOURS, R.VELOCITY_MAX_FLIGHT_KMH],
       // 20 truyện mỗi lần quét; 30 truyện bỏ túi miễn phí mỗi ngày (1.3)
       scan: [R.SCAN_NEARBY_LIMIT, R.DAILY_FREE_POCKET_LIMIT],
-      // Giá mở khóa 20 Đốm Lửa; trần 300 (Phân hệ 4)
-      domLua: [R.UNLOCK_PRICE_DOM_LUA, R.DOM_LUA_BALANCE_CAP],
+      // Giá mở khóa 20 Đốm Lửa; trần 300; quà chào mừng +40 (Phân hệ 4)
+      domLua: [R.UNLOCK_PRICE_DOM_LUA, R.DOM_LUA_BALANCE_CAP, R.WELCOME_BONUS_DOM_LUA],
       // Mời bạn +40 / 10 bạn mỗi tháng / nhập mã trong 7 ngày; Người Khai Mở +30 (Phân hệ 4)
       referral: [R.REFERRAL_REWARD_DOM_LUA, R.REFERRAL_MONTHLY_INVITE_LIMIT, R.REFERRAL_CODE_WINDOW_DAYS],
       pioneer: R.PIONEER_REWARD_DOM_LUA,
@@ -35,8 +35,8 @@ describe("@nghe-ke/shared — business-rules khớp PRD mục 7", () => {
       urgentReports: [R.URGENT_REPORTS_PER_DAY, R.URGENT_REPORT_DISMISSALS_TO_REVOKE],
       // Mốc huy hiệu Người Giữ Lửa: 1 / 5 / 20 truyện (Phân hệ 3)
       keeperBadges: R.KEEPER_BADGE_THRESHOLDS,
-      // 3 lần gửi OTP mỗi số mỗi ngày; tuổi tối thiểu 16 (Phân hệ 6)
-      account: [R.DAILY_OTP_PER_PHONE_LIMIT, R.MINIMUM_USER_AGE],
+      // 3 lần gửi OTP mỗi số mỗi ngày; tuổi tối thiểu 16; chờ dùng lại SĐT sau xóa 30 ngày (Phân hệ 6)
+      account: [R.DAILY_OTP_PER_PHONE_LIMIT, R.MINIMUM_USER_AGE, R.DELETED_PHONE_COOLDOWN_DAYS],
       // Hạn kiểm duyệt 24 giờ; dự phòng cloud sau 30 phút (Phân hệ 5)
       moderation: [R.MODERATION_SLA_HOURS, R.MODERATION_FALLBACK_AFTER_MINUTES],
       // Đọc trọn vẹn: cuộn hết + ≥ 40% thời gian ước tính, tối thiểu 60 giây; tốc độ 200 từ/phút (2.3)
@@ -49,14 +49,14 @@ describe("@nghe-ke/shared — business-rules khớp PRD mục 7", () => {
       gps: [30, 100],
       velocity: [5, 150, 2, 900],
       scan: [20, 30],
-      domLua: [20, 300],
+      domLua: [20, 300, 40],
       referral: [40, 10, 7],
       pioneer: 30,
       quests: [5, 25, 7, 5, 5, 10, 10, 5],
       posting: [3, 10, 3],
       urgentReports: [3, 2],
       keeperBadges: [1, 5, 20],
-      account: [3, 16],
+      account: [3, 16, 30],
       moderation: [24, 30],
       reading: [0.4, 60, 200],
     });
@@ -87,6 +87,7 @@ describe("@nghe-ke/shared — business-rules khớp PRD mục 7", () => {
     // Một ngày nhiệm vụ miễn phí ở Phase 1A (không quảng cáo) đủ mở ít nhất một truyện
     const dailyFree = R.QUEST_DAILY_CHECKIN_REWARD + R.QUEST_READ_COMPLETE_REWARD + R.QUEST_SHARE_CARD_REWARD + R.QUEST_WALK_BY_SCAN_REWARD;
     expect(dailyFree).toBeGreaterThanOrEqual(R.UNLOCK_PRICE_DOM_LUA);
+    expect(R.WELCOME_BONUS_DOM_LUA).toBeGreaterThanOrEqual(R.UNLOCK_PRICE_DOM_LUA);
     expect(R.DOM_LUA_BALANCE_CAP % R.UNLOCK_PRICE_DOM_LUA).toBe(0);
   });
 });

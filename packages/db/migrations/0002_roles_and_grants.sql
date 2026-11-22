@@ -51,8 +51,13 @@ REVOKE UPDATE, DELETE ON wallet_ledger_entries FROM ngheke_app;
 REVOKE SELECT, UPDATE ON compliance_security_logs FROM ngheke_app;
 GRANT SELECT (id, purge_after) ON compliance_security_logs TO ngheke_app;
 
--- Bản lưu trữ tài khoản đã xóa: đọc (kiểm số điện thoại vừa xóa), ghi, xóa bản quá hạn; không sửa
-REVOKE UPDATE ON compliance_account_archives FROM ngheke_app;
+-- Bản lưu trữ tài khoản đã xóa: ứng dụng chỉ được ghi, xóa bản quá hạn, và đọc cột chống lách cooldown/án phạt;
+-- KHÔNG đọc username_encrypted, email_encrypted, provider_subjects_encrypted, phone_encrypted.
+REVOKE SELECT, UPDATE ON compliance_account_archives FROM ngheke_app;
+GRANT SELECT (id, user_id, phone_hash, posting_suspended_until,
+              was_account_suspended, dismissed_urgent_reports_count,
+              phone_cooldown_until, purge_after)
+   ON compliance_account_archives TO ngheke_app;
 
 -- Vai trò kiểm toán: chỉ đọc 2 bảng tuân thủ
 GRANT SELECT ON compliance_security_logs, compliance_account_archives TO ngheke_audit;

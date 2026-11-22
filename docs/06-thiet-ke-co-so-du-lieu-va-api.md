@@ -133,16 +133,16 @@ erDiagram
 | Nhóm | Bảng | Ghi chú |
 | :--- | :--- | :--- |
 | Tài khoản | `users`, `auth_identities`, `refresh_tokens`, `user_consents`, `push_tokens` | SĐT lưu băm + mã hóa; mỗi lần đồng ý ghi một dòng kèm phiên bản chính sách |
-| Địa giới | `provinces` | 34 tỉnh/thành, nạp sẵn trong schema |
-| Truyện | `stories`, `story_bodies`, `story_locations_private`, `story_embeddings` | Tách theo nguyên tắc 1 |
+| Địa giới | `provinces` | 34 tỉnh/thành kèm tọa độ tâm đất liền cố định (`center_lat`, `center_lng`), nạp sẵn trong schema |
+| Truyện | `stories`, `story_bodies`, `story_locations_private`, `story_embeddings` | Tách theo nguyên tắc 1; `stories` lưu thêm `ward_code` để định danh trang phường/xã không trùng tên; `story_bodies.pending_revision_json` giữ bản sửa chờ duyệt trong khi bản đã duyệt vẫn hiển thị |
 | Mở khóa & đọc | `story_unlocks`, `user_last_checkins`, `reading_progress`, `bookmarks` | `UNIQUE (user_id, story_id)` trên `story_unlocks` |
 | Mạng xã hội | `social_follows`, `story_reactions`, `comments`, `user_blocks`, `reports` | |
 | Kiểm duyệt | `moderation_jobs`, `moderation_training_samples`, `admin_audit_logs` | Hàng đợi nằm ngay trong `moderation_jobs` |
 | Ví | `wallets`, `wallet_ledger_entries`, hàm `wallet_apply` | Nguyên tắc 2 |
 | Nhiệm vụ | `quest_definitions`, `user_quest_claims`, `user_streaks`, `referrals`, `pioneer_rewards` | Ngày nhiệm vụ theo giờ Việt Nam |
 | Đo lường | `analytics_events` | Không ghi tọa độ |
-| Bản đồ | `map_province_clusters` (materialized view) | Gom cụm zoom xa |
-| Lưu trữ tuân thủ | `compliance_account_archives`, `compliance_security_logs` | Giữ 24 tháng theo Điều 27 NĐ 147/2024; ứng dụng chỉ ghi, không đọc (trừ kiểm số điện thoại vừa xóa để chặn lách án phạt) |
+| Bản đồ | `map_province_clusters` (materialized view) | Gom cụm zoom xa theo tọa độ tâm cố định của `provinces` (tránh kéo bong bóng tỉnh ven biển ra ngoài khơi) |
+| Lưu trữ tuân thủ | `compliance_account_archives`, `compliance_security_logs` | Giữ 24 tháng theo Điều 27 NĐ 147/2024 cho **mọi** tài khoản xóa (kèm `username`, `email`, `provider_subject` mã hóa, cooldown SĐT 30 ngày, kế thừa án phạt/báo cáo khẩn bị bác); ứng dụng chỉ ghi/xóa quá hạn và chỉ đọc các cột chống lạm dụng SĐT |
 | *Phase 1B* | `iap_transactions`, `vip_subscriptions`, `vip_read_logs`, `royalty_accruals`, `creator_payouts` | Chỉ tạo khi mở 1B |
 
 ### 3.1. Truyện & không gian địa lý
@@ -181,7 +181,7 @@ erDiagram
 
 ### 3.5. Phase 1B
 - `vip_read_logs`: khóa chính `(user_id, story_id)` — mỗi hội viên tối đa một phiếu đọc cho một truyện, trọn đời; chỉ ghi khi đạt chuẩn đọc trọn vẹn.
-- `royalty_accruals`: mỗi khoản nhuận bút một dòng kèm `available_at` (phát sinh + 14 ngày); tác vụ định kỳ chuyển `PENDING` → `AVAILABLE` và dời số từ `ngoc_ke_pending` sang `ngoc_ke_balance` qua `wallet_apply`.
+- `royalty_accruals`: mỗi khoản nhuận bút một dòng kèm `available_at` (phát sinh + 14 ngày); tác vụ định kỳ chuyển `PENDING` → `AVAILABLE` và dời số từ `ngoc_ke_pending` sang `ngoc_ke_balance` qua `wallet_apply`. Khi có hoàn tiền Store sau 14 ngày khiến số dư không đủ đảo, ghi phần nợ sang trạng thái `CLAWBACK_OWED` (`clawback_remaining_ngoc`) để khấu trừ vào lần phát sinh/chi trả kế tiếp.
 - Chia Quỹ VIP theo từng hội viên: tác vụ đầu tháng duyệt từng hội viên, lấy doanh thu ròng của gói trong `iap_transactions`, chia theo `vip_read_logs` của chính hội viên đó.
 
 ---
@@ -251,8 +251,8 @@ LIMIT 3;
 Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. Phân trang dùng con trỏ (`cursor`).
 
 ### 5.1. Xác thực & tài khoản
-- `POST /auth/google`, `POST /auth/apple` — đổi ID token lấy `access_token` (15 phút) và `refresh_token` (30 ngày, xoay vòng). Tạo người dùng và ví số dư 0 ở lần đầu.
-- `POST /auth/refresh`, `POST /auth/logout`.
+- `POST /auth/google`, `POST /auth/apple` — đổi ID token lấy `access_token` (15 phút) và `refresh_token` (30 ngày, xoay vòng). Lần đầu tạo người dùng, tạo ví và cộng quà chào mừng `+40 Đốm Lửa` qua `wallet_apply`.
+- `POST /auth/refresh`, `POST /auth/logout` — `refresh` ghi thêm nhật ký `TOKEN_REFRESH_IP_CHANGE` vào `compliance_security_logs` nếu phát hiện đổi địa chỉ IP.
 - `POST /me/phone/request-otp`, `POST /me/phone/verify` — xác thực SĐT kèm xác nhận đủ 16 tuổi.
 - `GET /me`, `PATCH /me`, `DELETE /me` — xem, sửa, xóa tài khoản (kèm lựa chọn gỡ hoặc ẩn danh truyện).
 - `POST /me/consents` — ghi nhận đồng ý hoặc rút lại.
@@ -277,7 +277,7 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 - `POST /stories`, `PATCH /stories/:id`, `DELETE /stories/:id`, `GET /me/stories` — gửi, sửa, gỡ truyện; `POST` chạy luật cứng và trả `CONTENT_RULE_VIOLATION` kèm danh sách chỗ cần sửa.
 - `POST /stories/:id/progress` — tiến độ đọc `{ max_scroll_pct, dwell_seconds }`.
 - `PUT /stories/:id/reaction`, `DELETE /stories/:id/reaction`.
-- `PUT /stories/:id/bookmark`, `DELETE /stories/:id/bookmark`.
+- `PUT /stories/:id/bookmark`, `DELETE /stories/:id/bookmark`, `GET /me/bookmarks`.
 - `GET /feed?tab=nearby|following|trending&cursor=`.
 - `GET /stories/:id/comments?zone=public|spoiler`, `POST /stories/:id/comments`, `DELETE /comments/:id`, `POST /comments/:id/hide`.
 - `PUT /social/follow/:userId`, `DELETE /social/follow/:userId`.
@@ -290,7 +290,7 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 ### 5.4. Nhiệm vụ, ví, tác giả
 - `GET /quests/daily`, `POST /quests/:questCode/claim`.
 - `GET /wallet`, `GET /wallet/ledger?cursor=`.
-- `GET /creator/analytics` — lượt đọc thử, tỷ lệ mở khóa, lượt đọc trọn vẹn theo truyện.
+- `GET /me/creator-stats` — tổng số truyện đã đăng, tổng lượt mở khóa, tổng lượt đọc trọn vẹn, phân bổ 3 loại biểu cảm (Phase 1A không trả số liệu tiền/Ngọc Kể).
 
 ### 5.5. Đo lường
 - `POST /analytics/events` — gửi theo lô; danh mục sự kiện ở tài liệu `13` mục 6.

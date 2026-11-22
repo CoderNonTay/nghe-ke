@@ -61,13 +61,14 @@ export function cutStoryPreview(fullBody: string): PreviewCutResult {
   // Duyệt từng vị trí từ trong văn bản gốc để giữ nguyên dấu xuống dòng
   const wordRegex = /\S+/g;
   const spans: Array<{ start: number; end: number; token: string }> = [];
-  let match: RegExpExecArray | null;
-  while ((match = wordRegex.exec(cleaned)) !== null) {
+  let match = wordRegex.exec(cleaned);
+  while (match !== null) {
     spans.push({
       start: match.index,
       end: match.index + match[0].length,
       token: match[0],
     });
+    match = wordRegex.exec(cleaned);
   }
 
   const isSentenceEnd = (wordIndex: number): boolean => {

@@ -8,8 +8,49 @@ import {
   createPgExecutor,
   createPgMigrationTarget,
   runMigrations,
-  unlockStoryWithDomLua,
 } from "../src/index.js";
+
+async function unlockStoryWithDomLua(
+  db: SqlExecutor,
+  params: { userId: string; storyId: string },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const existing = await tx.query<{ id: string }>(
+      `SELECT id FROM story_unlocks WHERE user_id = $1::uuid AND story_id = $2::uuid LIMIT 1`,
+      [params.userId, params.storyId],
+    );
+    if (existing.rows[0]) {
+      return;
+    }
+
+    const story = (
+      await tx.query<{ price_dom_lua: number }>(
+        `SELECT price_dom_lua FROM stories WHERE id = $1::uuid AND status = 'PUBLISHED'`,
+        [params.storyId],
+      )
+    ).rows[0];
+    if (!story) {
+      throw new Error("STORY_NOT_FOUND");
+    }
+
+    await applyWalletDelta(tx, {
+      userId: params.userId,
+      currency: "DOM_LUA",
+      delta: -story.price_dom_lua,
+      txType: "UNLOCK_SPEND",
+      referenceType: "STORY",
+      referenceId: params.storyId,
+      idempotencyKey: `unlock:${params.userId}:${params.storyId}`,
+    });
+
+    await tx.query(
+      `INSERT INTO story_unlocks (user_id, story_id, unlock_method, amount_paid)
+       VALUES ($1::uuid, $2::uuid, 'DOM_LUA', $3)
+       ON CONFLICT (user_id, story_id) DO NOTHING`,
+      [params.userId, params.storyId, story.price_dom_lua],
+    );
+  });
+}
 
 /**
  * Test ĐỒNG THỜI bắt buộc (docs/10 mục 6, docs/15 mục 2.9): cần PostgreSQL thật có PostGIS + pgvector,

@@ -230,58 +230,171 @@
           [
             "within",
             {
-              "type": "MultiPolygon",
+              "type": "Polygon",
               "coordinates": [
                 [
                   [
-                    [
-                      110,
-                      15.6
-                    ],
-                    [
-                      113,
-                      15.6
-                    ],
-                    [
-                      113,
-                      17.4
-                    ],
-                    [
-                      110,
-                      17.4
-                    ],
-                    [
-                      110,
-                      15.6
-                    ]
-                  ]
-                ],
-                [
+                    109.8,
+                    18.5
+                  ],
                   [
-                    [
-                      111.4,
-                      7.2
-                    ],
-                    [
-                      116.5,
-                      7.2
-                    ],
-                    [
-                      116.5,
-                      11.7
-                    ],
-                    [
-                      111.4,
-                      11.7
-                    ],
-                    [
-                      111.4,
-                      7.2
-                    ]
+                    119.5,
+                    18.5
+                  ],
+                  [
+                    119.5,
+                    6.0
+                  ],
+                  [
+                    109.2,
+                    6.0
+                  ],
+                  [
+                    109.2,
+                    9.8
+                  ],
+                  [
+                    109.8,
+                    11.5
+                  ],
+                  [
+                    109.8,
+                    18.5
                   ]
                 ]
               ]
             }
+          ]
+        ],
+        [
+          "!",
+          [
+            "any",
+            [
+              "in",
+              "south china sea",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "west philippine sea",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "sansha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "xisha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "nansha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "zhongsha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "dongsha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "paracel",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "spratly",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "kalayaan",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "macclesfield",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "scarborough",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "huangyan",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "bajo de masinloc",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "panatag",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "三沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "西沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "中沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "黄岩",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "黃岩",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南シナ海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南中国海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南中國海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ]
           ]
         ]
       ],
@@ -325,58 +438,171 @@
           [
             "within",
             {
-              "type": "MultiPolygon",
+              "type": "Polygon",
               "coordinates": [
                 [
                   [
-                    [
-                      110,
-                      15.6
-                    ],
-                    [
-                      113,
-                      15.6
-                    ],
-                    [
-                      113,
-                      17.4
-                    ],
-                    [
-                      110,
-                      17.4
-                    ],
-                    [
-                      110,
-                      15.6
-                    ]
-                  ]
-                ],
-                [
+                    109.8,
+                    18.5
+                  ],
                   [
-                    [
-                      111.4,
-                      7.2
-                    ],
-                    [
-                      116.5,
-                      7.2
-                    ],
-                    [
-                      116.5,
-                      11.7
-                    ],
-                    [
-                      111.4,
-                      11.7
-                    ],
-                    [
-                      111.4,
-                      7.2
-                    ]
+                    119.5,
+                    18.5
+                  ],
+                  [
+                    119.5,
+                    6.0
+                  ],
+                  [
+                    109.2,
+                    6.0
+                  ],
+                  [
+                    109.2,
+                    9.8
+                  ],
+                  [
+                    109.8,
+                    11.5
+                  ],
+                  [
+                    109.8,
+                    18.5
                   ]
                 ]
               ]
             }
+          ]
+        ],
+        [
+          "!",
+          [
+            "any",
+            [
+              "in",
+              "south china sea",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "west philippine sea",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "sansha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "xisha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "nansha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "zhongsha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "dongsha",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "paracel",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "spratly",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "kalayaan",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "macclesfield",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "scarborough",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "huangyan",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "bajo de masinloc",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "panatag",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "三沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "西沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "中沙",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "黄岩",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "黃岩",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南シナ海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南中国海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ],
+            [
+              "in",
+              "南中國海",
+              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+            ]
           ]
         ]
       ],

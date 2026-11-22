@@ -51,7 +51,7 @@
 ### Sprint 1: Tài Khoản & Khung API
 - **Việc lập trình**:
   - `S1-01` Khung NestJS: các module, khuôn lỗi thống nhất, kiểm tra đầu vào bằng zod, `/health`.
-  - `S1-02` Đăng nhập Google và Apple; JWT 15 phút, refresh token 30 ngày có xoay vòng và thu hồi cả chuỗi khi bị dùng lại; tạo người dùng kèm ví số dư 0.
+  - `S1-02` Đăng nhập Google và Apple; JWT 15 phút, refresh token 30 ngày có xoay vòng và thu hồi cả chuỗi khi bị dùng lại; tạo người dùng kèm ví với `+40` Đốm Lửa chào mừng.
   - `S1-03` `GET/PATCH /me`, ghi nhận đồng ý, xóa tài khoản mức cơ bản.
   - `S1-04` Dựng staging trên VPS tại Việt Nam: Docker Compose, Caddy, sao lưu hằng đêm.
   - `S1-05` Công cụ `seed-import` nạp truyện từ CSV (tự cắt đoạn đọc thử, tính ô lưới).
@@ -134,6 +134,8 @@ Cắt theo đúng thứ tự này, mỗi lần một mục, và ghi lại vào n
 6. Thống kê cho tác giả.
 
 **Không bao giờ cắt**: vùng mờ và tách bảng tọa độ gốc; luật cứng và duyệt tay; Báo cáo, Chặn, Xóa tài khoản; xác thực số điện thoại; sổ cái và khóa chống trùng; sao lưu và khôi phục thử.
+
+*(Tinh gọn kỹ thuật nếu Sprint 4 trễ)*: trong chế độ Bóng (duyệt tay 100%), có thể tạm gọi trực tiếp API LLM trả phí rẻ (gói không dùng dữ liệu huấn luyện) + tìm trùng lặp văn bản để gợi ý trên Admin, dời việc dựng tiến trình Pull-Worker trên laptop sang sau mà không ảnh hưởng trải nghiệm người dùng.
 
 ---
 

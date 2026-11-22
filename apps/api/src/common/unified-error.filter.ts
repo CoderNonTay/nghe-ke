@@ -6,12 +6,11 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { ZodError } from "zod";
-import { DomainError } from "@nghe-ke/db";
-import type { ApiErrorEnvelope } from "@nghe-ke/shared";
+import { AppError, ERROR_HTTP_STATUS, type ApiErrorEnvelope } from "@nghe-ke/shared";
 
 /**
- * Khuôn lỗi thống nhất toàn hệ thống (docs/10 Mục 5):
- * { "error": { "code": "...", "message": "..." } }
+ * Khuôn lỗi thống nhất toàn hệ thống (docs/06 mục 6 & docs/10 Mục 5):
+ * { "error": { "code": "...", "message": "...", "details": {} } }
  */
 @Catch()
 export class UnifiedErrorFilter implements ExceptionFilter {
@@ -21,11 +20,12 @@ export class UnifiedErrorFilter implements ExceptionFilter {
       status: (code: number) => { json: (body: ApiErrorEnvelope) => void };
     }>();
 
-    if (exception instanceof DomainError) {
+    if (exception instanceof AppError) {
       res.status(exception.httpStatus).json({
         error: {
           code: exception.code,
           message: exception.message,
+          details: exception.details,
         },
       });
       return;
@@ -33,10 +33,16 @@ export class UnifiedErrorFilter implements ExceptionFilter {
 
     if (exception instanceof ZodError) {
       const firstIssue = exception.issues[0];
-      res.status(HttpStatus.BAD_REQUEST).json({
+      res.status(ERROR_HTTP_STATUS.VALIDATION_FAILED).json({
         error: {
-          code: "VALIDATION_ERROR",
+          code: "VALIDATION_FAILED",
           message: firstIssue?.message ?? "Dữ liệu đầu vào không hợp lệ.",
+          details: {
+            issues: exception.issues.map((issue) => ({
+              path: issue.path,
+              message: issue.message,
+            })),
+          },
         },
       });
       return;
@@ -48,6 +54,7 @@ export class UnifiedErrorFilter implements ExceptionFilter {
         error: {
           code: `HTTP_${status}`,
           message: exception.message,
+          details: {},
         },
       });
       return;
@@ -55,8 +62,9 @@ export class UnifiedErrorFilter implements ExceptionFilter {
 
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       error: {
-        code: "INTERNAL_ERROR",
+        code: "INTERNAL",
         message: "Hệ thống đang bận, vui lòng thử lại sau ít phút.",
+        details: {},
       },
     });
   }

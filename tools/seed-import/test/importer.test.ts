@@ -59,10 +59,11 @@ describe("@nghe-ke/seed-import — Nạp truyện mồi tự động cắt đọ
           lat: 21.0419,
           lng: 105.8594,
           provinceCode: "01",
+          wardCode: "00010",
           wardDisplayName: "Phường Ngọc Lâm",
           placeLabel: "Khu vực đầu cầu Long Biên",
           isWardUrban: true,
-          bodyContent: SAMPLE_BODY_300_WORDS,
+          bodyContent: SAMPLE_BODY_300_WORDS.normalize("NFD"),
           pasteRatio: 0,
           composeSeconds: 600,
         },
@@ -70,10 +71,29 @@ describe("@nghe-ke/seed-import — Nạp truyện mồi tự động cắt đọ
 
       expect(res.importedCount).toBe(1);
 
-      const cluster = await db.query<{ province_code: string; story_count: string }>(
-        `SELECT province_code, story_count::text FROM map_province_clusters WHERE province_code = '01'`,
+      const stored = await db.query<{ ward_code: string | null; full_body_content: string }>(
+        `SELECT s.ward_code, sb.full_body_content
+           FROM stories s
+           JOIN story_bodies sb ON sb.story_id = s.id
+          WHERE s.slug = $1`,
+        [res.slugs[0]],
+      );
+      expect(stored.rows[0]?.ward_code).toBe("00010");
+      expect(stored.rows[0]?.full_body_content).toBe(SAMPLE_BODY_300_WORDS.normalize("NFC"));
+      expect(stored.rows[0]?.full_body_content).not.toBe(SAMPLE_BODY_300_WORDS.normalize("NFD"));
+
+      const cluster = await db.query<{
+        province_code: string;
+        story_count: string;
+        center_lat: number;
+        center_lng: number;
+      }>(
+        `SELECT province_code, story_count::text, center_lat, center_lng
+           FROM map_province_clusters WHERE province_code = '01'`,
       );
       expect(Number(cluster.rows[0]?.story_count)).toBe(1);
+      expect(Number(cluster.rows[0]?.center_lat)).toBeCloseTo(21.0285, 4);
+      expect(Number(cluster.rows[0]?.center_lng)).toBeCloseTo(105.8542, 4);
 
       // Nạp tiếp lô 6 truyện mồi mẫu chuẩn từ data/seed-initial-batch.json
       const seedBatch = JSON.parse(

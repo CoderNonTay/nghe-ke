@@ -108,44 +108,46 @@ CREATE TABLE provinces (
     code        varchar(2) PRIMARY KEY,
     name        varchar(60) NOT NULL,
     unit_type   varchar(12) NOT NULL CHECK (unit_type IN ('TINH', 'THANH_PHO')),
-    merged_from varchar(160)
+    merged_from varchar(160),
+    center_lat  double precision NOT NULL,
+    center_lng  double precision NOT NULL
 );
 
-INSERT INTO provinces (code, name, unit_type, merged_from) VALUES
-    ('01', 'Hà Nội',          'THANH_PHO', NULL),
-    ('04', 'Cao Bằng',        'TINH',      NULL),
-    ('08', 'Tuyên Quang',     'TINH',      'Tuyên Quang, Hà Giang'),
-    ('11', 'Điện Biên',       'TINH',      NULL),
-    ('12', 'Lai Châu',        'TINH',      NULL),
-    ('14', 'Sơn La',          'TINH',      NULL),
-    ('15', 'Lào Cai',         'TINH',      'Lào Cai, Yên Bái'),
-    ('19', 'Thái Nguyên',     'TINH',      'Thái Nguyên, Bắc Kạn'),
-    ('20', 'Lạng Sơn',        'TINH',      NULL),
-    ('22', 'Quảng Ninh',      'TINH',      NULL),
-    ('24', 'Bắc Ninh',        'TINH',      'Bắc Ninh, Bắc Giang'),
-    ('25', 'Phú Thọ',         'TINH',      'Phú Thọ, Vĩnh Phúc, Hòa Bình'),
-    ('31', 'Hải Phòng',       'THANH_PHO', 'Hải Phòng, Hải Dương'),
-    ('33', 'Hưng Yên',        'TINH',      'Hưng Yên, Thái Bình'),
-    ('37', 'Ninh Bình',       'TINH',      'Ninh Bình, Hà Nam, Nam Định'),
-    ('38', 'Thanh Hóa',       'TINH',      NULL),
-    ('40', 'Nghệ An',         'TINH',      NULL),
-    ('42', 'Hà Tĩnh',         'TINH',      NULL),
-    ('44', 'Quảng Trị',       'TINH',      'Quảng Trị, Quảng Bình'),
-    ('46', 'Huế',             'THANH_PHO', NULL),
-    ('48', 'Đà Nẵng',         'THANH_PHO', 'Đà Nẵng, Quảng Nam'),
-    ('51', 'Quảng Ngãi',      'TINH',      'Quảng Ngãi, Kon Tum'),
-    ('52', 'Gia Lai',         'TINH',      'Gia Lai, Bình Định'),
-    ('56', 'Khánh Hòa',       'TINH',      'Khánh Hòa, Ninh Thuận'),
-    ('66', 'Đắk Lắk',         'TINH',      'Đắk Lắk, Phú Yên'),
-    ('68', 'Lâm Đồng',        'TINH',      'Lâm Đồng, Đắk Nông, Bình Thuận'),
-    ('75', 'Đồng Nai',        'TINH',      'Đồng Nai, Bình Phước'),
-    ('79', 'Hồ Chí Minh',     'THANH_PHO', 'TP. Hồ Chí Minh, Bình Dương, Bà Rịa – Vũng Tàu'),
-    ('80', 'Tây Ninh',        'TINH',      'Tây Ninh, Long An'),
-    ('82', 'Đồng Tháp',       'TINH',      'Đồng Tháp, Tiền Giang'),
-    ('86', 'Vĩnh Long',       'TINH',      'Vĩnh Long, Bến Tre, Trà Vinh'),
-    ('91', 'An Giang',        'TINH',      'An Giang, Kiên Giang'),
-    ('92', 'Cần Thơ',         'THANH_PHO', 'Cần Thơ, Sóc Trăng, Hậu Giang'),
-    ('96', 'Cà Mau',          'TINH',      'Cà Mau, Bạc Liêu');
+INSERT INTO provinces (code, name, unit_type, merged_from, center_lat, center_lng) VALUES
+    ('01', 'Hà Nội',          'THANH_PHO', NULL,                                                21.0285, 105.8542),
+    ('04', 'Cao Bằng',        'TINH',      NULL,                                                22.6657, 106.2579),
+    ('08', 'Tuyên Quang',     'TINH',      'Tuyên Quang, Hà Giang',                             21.8236, 105.2142),
+    ('11', 'Điện Biên',       'TINH',      NULL,                                                21.3860, 103.0230),
+    ('12', 'Lai Châu',        'TINH',      NULL,                                                22.3964, 103.4582),
+    ('14', 'Sơn La',          'TINH',      NULL,                                                21.3256, 103.9188),
+    ('15', 'Lào Cai',         'TINH',      'Lào Cai, Yên Bái',                                  22.4856, 103.9707),
+    ('19', 'Thái Nguyên',     'TINH',      'Thái Nguyên, Bắc Kạn',                              21.5942, 105.8482),
+    ('20', 'Lạng Sơn',        'TINH',      NULL,                                                21.8537, 106.7615),
+    ('22', 'Quảng Ninh',      'TINH',      NULL,                                                20.9599, 107.0425),
+    ('24', 'Bắc Ninh',        'TINH',      'Bắc Ninh, Bắc Giang',                               21.1861, 106.0763),
+    ('25', 'Phú Thọ',         'TINH',      'Phú Thọ, Vĩnh Phúc, Hòa Bình',                      21.3227, 105.4020),
+    ('31', 'Hải Phòng',       'THANH_PHO', 'Hải Phòng, Hải Dương',                              20.8449, 106.6881),
+    ('33', 'Hưng Yên',        'TINH',      'Hưng Yên, Thái Bình',                               20.6464, 106.0511),
+    ('37', 'Ninh Bình',       'TINH',      'Ninh Bình, Hà Nam, Nam Định',                       20.2506, 105.9745),
+    ('38', 'Thanh Hóa',       'TINH',      NULL,                                                19.8067, 105.7852),
+    ('40', 'Nghệ An',         'TINH',      NULL,                                                18.6796, 105.6813),
+    ('42', 'Hà Tĩnh',         'TINH',      NULL,                                                18.3428, 105.9057),
+    ('44', 'Quảng Trị',       'TINH',      'Quảng Trị, Quảng Bình',                             16.8163, 107.1003),
+    ('46', 'Huế',             'THANH_PHO', NULL,                                                16.4637, 107.5909),
+    ('48', 'Đà Nẵng',         'THANH_PHO', 'Đà Nẵng, Quảng Nam',                                16.0544, 108.2022),
+    ('51', 'Quảng Ngãi',      'TINH',      'Quảng Ngãi, Kon Tum',                               15.1214, 108.8044),
+    ('52', 'Gia Lai',         'TINH',      'Gia Lai, Bình Định',                                13.9833, 108.0000),
+    ('56', 'Khánh Hòa',       'TINH',      'Khánh Hòa, Ninh Thuận',                             12.2388, 109.1967),
+    ('66', 'Đắk Lắk',         'TINH',      'Đắk Lắk, Phú Yên',                                  12.6667, 108.0500),
+    ('68', 'Lâm Đồng',        'TINH',      'Lâm Đồng, Đắk Nông, Bình Thuận',                    11.9404, 108.4583),
+    ('75', 'Đồng Nai',        'TINH',      'Đồng Nai, Bình Phước',                              10.9574, 106.8427),
+    ('79', 'Hồ Chí Minh',     'THANH_PHO', 'TP. Hồ Chí Minh, Bình Dương, Bà Rịa – Vũng Tàu',    10.7769, 106.7009),
+    ('80', 'Tây Ninh',        'TINH',      'Tây Ninh, Long An',                                 11.3352, 106.1099),
+    ('82', 'Đồng Tháp',       'TINH',      'Đồng Tháp, Tiền Giang',                             10.4550, 105.6327),
+    ('86', 'Vĩnh Long',       'TINH',      'Vĩnh Long, Bến Tre, Trà Vinh',                      10.2537, 105.9722),
+    ('91', 'An Giang',        'TINH',      'An Giang, Kiên Giang',                              10.3864, 105.4352),
+    ('92', 'Cần Thơ',         'THANH_PHO', 'Cần Thơ, Sóc Trăng, Hậu Giang',                     10.0452, 105.7469),
+    ('96', 'Cà Mau',          'TINH',      'Cà Mau, Bạc Liêu',                                   9.1768, 105.1524);
 
 -- ---------------------------------------------------------------------
 -- A3. Truyện & không gian địa lý
@@ -169,6 +171,7 @@ CREATE TABLE stories (
     h3_res7              varchar(16) NOT NULL,
     h3_res9              varchar(16) NOT NULL,
     province_code        varchar(2) NOT NULL REFERENCES provinces(code),
+    ward_code            varchar(16),
     ward_display_name    varchar(80) NOT NULL,
     place_label          varchar(120) NOT NULL,                  -- "Khu vực Hồ Xuân Hương"
     hook_preview_content text NOT NULL,                          -- đoạn đọc thử miễn phí
@@ -195,6 +198,7 @@ CREATE TABLE stories (
 CREATE INDEX idx_stories_author ON stories (author_id, created_at DESC);
 CREATE INDEX idx_stories_published ON stories (published_at DESC) WHERE status = 'PUBLISHED';
 CREATE INDEX idx_stories_province ON stories (province_code) WHERE status = 'PUBLISHED';
+CREATE INDEX idx_stories_province_ward ON stories (province_code, ward_code) WHERE status = 'PUBLISHED' AND ward_code IS NOT NULL;
 CREATE INDEX idx_stories_h3_res7 ON stories (h3_res7) WHERE status = 'PUBLISHED';
 CREATE INDEX idx_stories_trending ON stories (trending_score DESC) WHERE status = 'PUBLISHED';
 
@@ -205,8 +209,9 @@ CREATE INDEX idx_stories_display_geog ON stories USING GIST (display_geog);
 -- Toàn văn truyện, tách riêng để một câu SELECT * trên stories không bao giờ lộ phần trả phí.
 -- Chỉ service mở khóa và service kiểm duyệt được đọc bảng này.
 CREATE TABLE story_bodies (
-    story_id          uuid PRIMARY KEY REFERENCES stories(id) ON DELETE CASCADE,
-    full_body_content text NOT NULL
+    story_id              uuid PRIMARY KEY REFERENCES stories(id) ON DELETE CASCADE,
+    full_body_content     text NOT NULL,
+    pending_revision_json jsonb
 );
 
 -- Tọa độ gốc do tác giả chấm. Chỉ Admin và service kiểm duyệt được đọc.
@@ -607,12 +612,13 @@ CREATE INDEX idx_analytics_events_user_time ON analytics_events (user_id, create
 -- @postgis-begin
 CREATE MATERIALIZED VIEW map_province_clusters AS
 SELECT s.province_code,
-       count(*)                                  AS story_count,
-       avg(ST_Y(s.display_geog::geometry))       AS center_lat,
-       avg(ST_X(s.display_geog::geometry))       AS center_lng
+       count(*)      AS story_count,
+       p.center_lat  AS center_lat,
+       p.center_lng  AS center_lng
   FROM stories s
+  JOIN provinces p ON p.code = s.province_code
  WHERE s.status = 'PUBLISHED'
- GROUP BY s.province_code;
+ GROUP BY s.province_code, p.center_lat, p.center_lng;
 
 CREATE UNIQUE INDEX uq_map_province_clusters ON map_province_clusters (province_code);
 -- Làm mới: REFRESH MATERIALIZED VIEW CONCURRENTLY map_province_clusters;
@@ -626,14 +632,20 @@ CREATE UNIQUE INDEX uq_map_province_clusters ON map_province_clusters (province_
 -- ---------------------------------------------------------------------
 
 CREATE TABLE compliance_account_archives (
-    id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id                 uuid NOT NULL REFERENCES users(id),
-    phone_hash              varchar(64),
-    phone_encrypted         bytea,
-    phone_verified_at       timestamptz,
-    posting_suspended_until timestamptz,
-    archived_at             timestamptz NOT NULL DEFAULT now(),
-    purge_after             timestamptz NOT NULL DEFAULT (now() + interval '24 months')
+    id                             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id                        uuid NOT NULL REFERENCES users(id),
+    username_encrypted             bytea,
+    email_encrypted                bytea,
+    provider_subjects_encrypted    bytea,
+    phone_hash                     varchar(64),
+    phone_encrypted                bytea,
+    phone_verified_at              timestamptz,
+    posting_suspended_until        timestamptz,
+    was_account_suspended          boolean NOT NULL DEFAULT false,
+    dismissed_urgent_reports_count integer NOT NULL DEFAULT 0 CHECK (dismissed_urgent_reports_count >= 0),
+    phone_cooldown_until           timestamptz,
+    archived_at                    timestamptz NOT NULL DEFAULT now(),
+    purge_after                    timestamptz NOT NULL DEFAULT (now() + interval '24 months')
 );
 CREATE INDEX idx_compliance_archives_phone_hash ON compliance_account_archives (phone_hash) WHERE phone_hash IS NOT NULL;
 CREATE INDEX idx_compliance_archives_purge ON compliance_account_archives (purge_after);
@@ -642,9 +654,9 @@ CREATE TABLE compliance_security_logs (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id     uuid REFERENCES users(id),
     action_type varchar(32) NOT NULL
-                CHECK (action_type IN ('SIGN_IN', 'SIGN_OUT', 'PHONE_VERIFIED',
-                                       'STORY_SUBMITTED', 'STORY_UPDATED', 'COMMENT_POSTED',
-                                       'ACCOUNT_DELETED')),
+                CHECK (action_type IN ('SIGN_IN', 'SIGN_OUT', 'TOKEN_REFRESH_IP_CHANGE',
+                                       'PHONE_VERIFIED', 'STORY_SUBMITTED', 'STORY_UPDATED',
+                                       'COMMENT_POSTED', 'ACCOUNT_DELETED')),
     ip_address  inet,
     user_agent  varchar(300),
     reference_id uuid,
@@ -704,15 +716,16 @@ CREATE INDEX idx_vip_read_logs_period ON vip_read_logs (period_month, user_id);
 
 -- Từng khoản nhuận bút phát sinh, kèm ngày được phép rút.
 CREATE TABLE royalty_accruals (
-    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    author_id    uuid NOT NULL REFERENCES users(id),
-    source_type  varchar(16) NOT NULL CHECK (source_type IN ('XU_UNLOCK', 'TIP', 'VIP_POOL')),
-    source_id    varchar(120) NOT NULL,
-    ngoc_amount  integer NOT NULL CHECK (ngoc_amount > 0),
-    available_at timestamptz NOT NULL,      -- thời điểm phát sinh + 14 ngày
-    status       varchar(12) NOT NULL DEFAULT 'PENDING'
-                 CHECK (status IN ('PENDING', 'AVAILABLE', 'REVERSED')),
-    created_at   timestamptz NOT NULL DEFAULT now(),
+    id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    author_id               uuid NOT NULL REFERENCES users(id),
+    source_type             varchar(16) NOT NULL CHECK (source_type IN ('XU_UNLOCK', 'TIP', 'VIP_POOL')),
+    source_id               varchar(120) NOT NULL,
+    ngoc_amount             integer NOT NULL CHECK (ngoc_amount > 0),
+    available_at            timestamptz NOT NULL,      -- thời điểm phát sinh + 14 ngày
+    status                  varchar(20) NOT NULL DEFAULT 'PENDING'
+                            CHECK (status IN ('PENDING', 'AVAILABLE', 'REVERSED', 'CLAWBACK_OWED', 'CLAWBACK_SETTLED')),
+    clawback_remaining_ngoc integer NOT NULL DEFAULT 0 CHECK (clawback_remaining_ngoc >= 0),
+    created_at              timestamptz NOT NULL DEFAULT now(),
     UNIQUE (source_type, source_id, author_id)
 );
 CREATE INDEX idx_royalty_accruals_release ON royalty_accruals (status, available_at);

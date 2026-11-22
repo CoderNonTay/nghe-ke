@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  AppError,
   BUSINESS_RULES,
+  ERROR_HTTP_STATUS,
+  ErrorBodySchema,
   SOVEREIGNTY_LABELS,
   VIETNAM_PROVINCES,
   checkTier1HardRules,
@@ -34,9 +37,32 @@ function makeSentenceStory(targetWords: number): string {
 }
 
 describe("@nghe-ke/shared — Luật nghiệp vụ cốt lõi (docs/10 Mục 6)", () => {
-  it("đảm bảo đúng 34 tỉnh/thành Việt Nam và 2 nhãn chủ quyền Hoàng Sa, Trường Sa", () => {
+  it("đảm bảo đúng 34 tỉnh/thành (kèm tâm đất liền) và 2 nhãn chủ quyền Hoàng Sa, Trường Sa", () => {
     expect(VIETNAM_PROVINCES).toHaveLength(34);
+    for (const p of VIETNAM_PROVINCES) {
+      expect(p.centerLat).toBeGreaterThanOrEqual(8);
+      expect(p.centerLat).toBeLessThanOrEqual(24);
+      expect(p.centerLng).toBeGreaterThanOrEqual(102);
+      expect(p.centerLng).toBeLessThanOrEqual(110);
+    }
     expect(SOVEREIGNTY_LABELS.map((s) => s.id)).toEqual(["hoang-sa", "truong-sa"]);
+  });
+
+  it("bảng mã lỗi chuẩn đủ 19 mã của docs/06 mục 6 và AppError ánh xạ đúng HTTP status", () => {
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(19);
+    expect(ERROR_HTTP_STATUS.INSUFFICIENT_BALANCE).toBe(402);
+    expect(ERROR_HTTP_STATUS.STORY_LOCKED).toBe(403);
+    expect(ERROR_HTTP_STATUS.CONTENT_RULE_VIOLATION).toBe(422);
+
+    const err = new AppError("INSUFFICIENT_BALANCE", "Thiếu Đốm Lửa", { required: 20 });
+    expect(err.httpStatus).toBe(402);
+    expect(err.code).toBe("INSUFFICIENT_BALANCE");
+    expect(err.details).toEqual({ required: 20 });
+    expect(
+      ErrorBodySchema.safeParse({
+        error: { code: err.code, message: err.message, details: err.details },
+      }).success,
+    ).toBe(true);
   });
 
   it.each([250, 400, 1500, 2500])(

@@ -22,7 +22,7 @@
     label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 12px; }
     input[type=text], select { min-width: 220px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); }
     input[type=text] { min-width: 320px; }
-    .zooms { display: flex; gap: 4px; }
+    .zooms { display: flex; gap: 4px; border: 0; margin: 0; padding: 0; }
     button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
     #status { color: var(--muted); font-size: 12px; flex-basis: 100%; }
     #map { width: 100%; height: 100%; }
@@ -44,12 +44,12 @@
     </label>
     <label><span><input id="publicFonts" type="checkbox" /> Mượn phông Noto Sans công khai (chỉ để thử)</span></label>
     <button type="submit">Nạp</button>
-    <div class="zooms" aria-label="Mức zoom chụp ảnh ở Biển Đông">
+    <fieldset class="zooms" aria-label="Mức zoom chụp ảnh ở Biển Đông">
       <button type="button" data-z="4">z4</button><button type="button" data-z="6">z6</button>
       <button type="button" data-z="8">z8</button><button type="button" data-z="10">z10</button>
       <button type="button" data-z="12">z12</button><button type="button" data-z="14">z14</button>
       <button type="button" data-z="16">z16</button>
-    </div>
+    </fieldset>
     <div id="status">Chọn nguồn rồi bấm Nạp.</div>
   </form>
   <div id="map"></div>
@@ -114,9 +114,9 @@
     }
 
     $("controls").addEventListener("submit", load);
-    document.querySelectorAll("[data-z]").forEach((b) =>
-      b.addEventListener("click", () => map.jumpTo({ center: SHOTS[b.dataset.z], zoom: Number(b.dataset.z) })),
-    );
+    document.querySelectorAll("[data-z]").forEach((b) => {
+      b.addEventListener("click", () => map.jumpTo({ center: SHOTS[b.dataset.z], zoom: Number(b.dataset.z) }));
+    });
     map.on("error", (e) => status(`MapLibre báo lỗi: ${e.error?.message ?? e}`));
     load();
   </script>

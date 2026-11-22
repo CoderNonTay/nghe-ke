@@ -49,7 +49,8 @@ Chúng tôi không bán dữ liệu cá nhân. Dữ liệu chỉ được chia s
 | :--- | :--- | :--- | :--- |
 | Google, Apple | Định danh đăng nhập | Xác thực đăng nhập | Ngoài Việt Nam |
 | `[NHÀ CUNG CẤP OTP]` *(dự kiến: Zalo ZNS, kênh SMS dự phòng)* | Số điện thoại | Gửi mã xác thực | `[…]` |
-| `[NHÀ CUNG CẤP BẢN ĐỒ]` *(dự kiến: Cloudflare, Inc. — phân phối bản đồ và ảnh công khai)* | Khung nhìn bản đồ, địa chỉ IP; ảnh đại diện và ảnh bìa đã xóa siêu dữ liệu | Tải dữ liệu bản đồ, hiển thị ảnh | `[…]` *(Cloudflare: ngoài Việt Nam)* |
+| `[NHÀ CUNG CẤP BẢN ĐỒ]` *(Phase 1A ưu tiên nhà cung cấp trong nước: Vietmap / Goong / TrackAsia)* | Khung nhìn bản đồ, địa chỉ IP | Tải dữ liệu bản đồ | Việt Nam *(nếu dùng Cloudflare R2 PMTiles thì xử lý ngoài Việt Nam)* |
+| Cloudflare, Inc. (R2 CDN) | Ảnh đại diện và ảnh bìa đã xóa siêu dữ liệu EXIF | Lưu trữ, hiển thị ảnh công khai | Ngoài Việt Nam |
 | 650 Industries, Inc. (Expo) | Mã thông báo đẩy của thiết bị, nội dung thông báo | Gửi thông báo đẩy | Ngoài Việt Nam |
 | `[DỊCH VỤ BÁO LỖI]` | Thông tin lỗi kỹ thuật đã loại bỏ định danh | Sửa lỗi ứng dụng | Ngoài Việt Nam |
 | `[NHÀ CUNG CẤP MÁY CHỦ]` | Toàn bộ dữ liệu lưu trữ | Vận hành hạ tầng | Việt Nam |
@@ -61,7 +62,7 @@ Chúng tôi không bán dữ liệu cá nhân. Dữ liệu chỉ được chia s
 - Dữ liệu hồ sơ tài khoản, lịch sử mở khóa, tiến độ đọc và số dư Đốm Lửa: lưu cho đến khi bạn yêu cầu xóa tài khoản.
 - Bản ghi vị trí lần quét gần nhất: tối đa **30 ngày** kể từ lần hoạt động cuối (hoặc xóa ngay khi bạn xóa tài khoản).
 - Chỉ số hành vi soạn thảo: tối đa **180 ngày**.
-- Thông tin tài khoản xác thực (số điện thoại mã hóa), thời gian đăng nhập/đăng xuất, địa chỉ IP và nhật ký xử lý thông tin đăng tải: lưu trữ tối thiểu **24 tháng (02 năm)** theo quy định bắt buộc tại Điều 27 Nghị định 147/2024/NĐ-CP và Điều 26 Nghị định 53/2022/NĐ-CP; khi bạn xóa tài khoản, phần dữ liệu bắt buộc này được tách sang phân vùng lưu trữ đóng băng chỉ phục vụ nghĩa vụ pháp lý và tự động xóa vĩnh viễn ngay khi hết hạn 24 tháng.
+- Thông tin tài khoản xác thực (số điện thoại mã hóa, tên đăng nhập/email/định danh OAuth mã hóa), thời gian đăng nhập/đăng xuất/làm mới đổi IP, địa chỉ IP và nhật ký xử lý thông tin đăng tải: lưu trữ tối thiểu **24 tháng (02 năm)** theo quy định bắt buộc tại Điều 27 Nghị định 147/2024/NĐ-CP và Điều 26 Nghị định 53/2022/NĐ-CP; khi bạn xóa tài khoản, phần dữ liệu bắt buộc này được tách sang phân vùng lưu trữ đóng băng chỉ phục vụ nghĩa vụ pháp lý (đồng thời áp dụng thời gian chờ 30 ngày trước khi số điện thoại cũ được dùng lại) và tự động xóa vĩnh viễn ngay khi hết hạn 24 tháng.
 - Bản sao lưu mã hóa của hệ thống (lưu tại nhà cung cấp trong nước) được xoay vòng và xóa sau tối đa **6 tháng**; dữ liệu bạn đã xóa có thể còn trong các bản sao lưu cũ cho tới khi chúng hết hạn, và không được dùng để khôi phục tài khoản đã xóa.
 
 ## 7. Quyền của bạn
@@ -71,7 +72,7 @@ Bạn có quyền được biết, đồng ý hoặc không đồng ý, truy c�
 - **Trong ứng dụng**: Cài đặt → Quyền riêng tư (xem, sửa, tắt vị trí, tắt thông báo) và Cài đặt → Xóa tài khoản.
 - **Qua email**: gửi yêu cầu tới `[EMAIL]`. Chúng tôi phản hồi và thực hiện trong thời hạn pháp luật quy định (tối đa 72 giờ đối với yêu cầu xóa dữ liệu thuộc diện được xóa ngay).
 
-Khi xóa tài khoản: hồ sơ công khai, email đăng nhập, lịch sử mở khóa và số dư Đốm Lửa bị xóa ngay khỏi ứng dụng (trừ phần nhật ký tối thiểu phải lưu đóng băng 24 tháng theo quy định về mạng xã hội nêu tại Mục 6). Với truyện đã xuất bản, bạn chọn gỡ toàn bộ hoặc giữ lại dưới tên "Người kể ẩn danh".
+Khi xóa tài khoản: hồ sơ công khai, email đăng nhập, lịch sử mở khóa và số dư Đốm Lửa bị xóa ngay khỏi ứng dụng (trừ phần nhật ký và định danh tối thiểu phải lưu đóng băng 24 tháng theo quy định về mạng xã hội nêu tại Mục 6). Với truyện đã xuất bản: nếu chưa có người dùng khác mở khóa trả phí, bạn chọn gỡ toàn bộ hoặc giữ lại dưới tên "Người kể ẩn danh"; nếu đã có người đọc mở khóa trả phí, truyện được chuyển sang ẩn danh để bảo toàn quyền đọc của người đã mở khóa.
 
 ## 8. Người dưới 16 tuổi
 

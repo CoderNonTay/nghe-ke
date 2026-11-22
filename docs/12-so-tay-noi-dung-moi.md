@@ -4,16 +4,16 @@
 - **Mục tiêu**: có **300 truyện đã biên tập** trên bản đồ vào ngày ra mắt công khai, phủ đủ 34 tỉnh/thành, với 2 cụm đủ dày để trải nghiệm "Đi ngang Bỏ túi" hoạt động thật.
 
 > [!IMPORTANT]
-> Nội dung mồi là hạng mục **tốn công nhất ngoài việc viết code**: khoảng 100 giờ làm việc cho 300 truyện. Nó phải chạy song song từ Sprint 0, không dồn vào cuối.
+> Nội dung mồi là hạng mục **tốn công nhất ngoài việc viết code**: thực tế cần **35–45 phút/truyện** để kiểm chứng 2 nguồn độc lập, biên tập giọng Nghe Kể và xác minh tọa độ theo địa giới 34 tỉnh mới — tương đương **175–200 giờ** nếu một người tự viết đủ 300 bài, hoặc **~100 giờ** nếu huy động được 5–10 Người Giữ Lửa sáng lập viết phụ 100–120 bài (mục 8). Phải chạy song song từ Sprint 0, không dồn vào cuối.
 
 ---
 
 ## 1. Vì Sao Là 300, Không Phải 500–1.000
 
-| Phương án | Số truyện | Công biên tập (20 phút/truyện) | Nhận xét |
+| Phương án | Số truyện | Công biên tập (thực tế 35–45 phút/truyện) | Nhận xét |
 | :--- | :---: | :---: | :--- |
-| Kế hoạch cũ | 500–1.000 | 170–330 giờ | Tương đương 1–2 tháng làm toàn thời gian chỉ để viết, trong khi vẫn phải code. Không khả thi cho một người. |
-| **Kế hoạch điều chỉnh** | **300 lúc ra mắt**, lên 500 sau 2 tháng | **100 giờ** trước ra mắt, sau đó 5 giờ/tuần | Đủ để mọi tỉnh có nội dung và 2 cụm có mật độ đi bộ được. |
+| Kế hoạch cũ | 500–1.000 | 300–750 giờ | Hoàn toàn quá tải cho một người trong khi vẫn phải code. |
+| **Kế hoạch điều chỉnh** | **300 lúc ra mắt**, lên 500 sau 2 tháng | **100 giờ** *(nếu có CTV sáng lập viết 100–120 bài)* hoặc **175–200 giờ** *(nếu tự viết 100%)* | Đủ để mọi tỉnh có nội dung và 2 cụm có mật độ đi bộ được. |
 
 Chất lượng quan trọng hơn số lượng: Nghe Kể cấm "rác AI" với người dùng, nên kho truyện của ban biên tập phải là chuẩn mực. Một truyện mồi sai địa danh gây hại nhiều hơn một ô bản đồ trống.
 
@@ -88,17 +88,17 @@ Truyện mồi **ưu tiên địa danh công cộng** (`PUBLIC_LANDMARK`): di t�
 
 ---
 
-## 3. Quy Trình Sản Xuất Một Truyện (Mục Tiêu 20 Phút)
+## 3. Quy Trình Sản Xuất Một Truyện (Thực Tế 35–45 Phút)
 
 | Bước | Việc | Thời gian |
 | :-- | :--- | :---: |
-| 1 | **Chọn đề tài** từ danh sách ứng viên của tỉnh (địa danh + điều thú vị về nó). | 1 phút |
-| 2 | **Đọc ít nhất 2 nguồn độc lập** về cùng một sự việc. Chỉ một nguồn thì gắn nhãn *Lời đồn*. | 5 phút |
-| 3 | **Ghi dàn ý sự kiện** bằng lời của mình: ai, khi nào, ở đâu, chi tiết đáng nhớ nhất. Đóng các nguồn lại. | 2 phút |
-| 4 | **Viết bản nháp** 400–800 từ từ dàn ý (có thể dùng AI theo mục 5). | 4 phút |
-| 5 | **Biên tập**: sửa giọng kể, viết lại đoạn mở đầu, kiểm từng tên riêng và con số với nguồn. | 5 phút |
-| 6 | **Xác minh vị trí** trên bản đồ: địa danh còn tồn tại, đúng phường/xã theo địa giới mới, chấm đúng điểm. | 2 phút |
-| 7 | **Điền bảng nhập liệu** (mục 6), ghi nguồn. | 1 phút |
+| 1 | **Chọn đề tài** từ danh sách ứng viên của tỉnh (địa danh + điều thú vị về nó). | 3 phút |
+| 2 | **Đọc ít nhất 2 nguồn độc lập** về cùng một sự việc. Chỉ một nguồn thì gắn nhãn *Lời đồn*. | 10–15 phút |
+| 3 | **Ghi dàn ý sự kiện** bằng lời của mình: ai, khi nào, ở đâu, chi tiết đáng nhớ nhất. Đóng các nguồn lại. | 4 phút |
+| 4 | **Viết bản nháp** 400–800 từ từ dàn ý (có thể dùng AI theo mục 5). | 5 phút |
+| 5 | **Biên tập**: sửa giọng kể, viết lại đoạn mở đầu, kiểm từng tên riêng và con số với nguồn. | 8–10 phút |
+| 6 | **Xác minh vị trí** trên bản đồ: địa danh còn tồn tại, đúng phường/xã theo địa giới mới, chấm đúng điểm. | 4 phút |
+| 7 | **Điền bảng nhập liệu** (mục 6), ghi nguồn. | 2 phút |
 
 Làm theo **lô theo tỉnh**: nghiên cứu 5–6 đề tài của một tỉnh trong một lượt sẽ nhanh hơn nhảy giữa các tỉnh.
 
@@ -160,6 +160,7 @@ Một tệp CSV (UTF-8), mỗi dòng một truyện, nạp bằng công cụ `to
 | `location_type` | ✓ | `PUBLIC_LANDMARK` \| `FUZZY_ZONE` |
 | `lat`, `lng` | ✓ | Tọa độ thập phân, 5–6 chữ số sau dấu phẩy |
 | `province_code` | ✓ | Mã ở mục 2.2 |
+| `ward_code` | | Mã đơn vị cấp xã theo `wards.json` (khuyến nghị để liên kết trang web không trùng tên) |
 | `ward_display_name` | ✓ | Tên phường/xã theo địa giới hiện hành |
 | `place_label` | ✓ | Khu vực Hồ Xuân Hương |
 | `unlock_radius_m` | | Để trống thì lấy mặc định theo loại địa điểm |

@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { BUSINESS_RULES as R } from "@nghe-ke/shared";
+import { BUSINESS_RULES as R, VIETNAM_PROVINCES } from "@nghe-ke/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createEmbeddedTestDb } from "../src/index.js";
 
@@ -65,5 +65,34 @@ describe("@nghe-ke/db — Hằng số trong SQL khớp business-rules.ts", () =>
         WHERE attrelid = 'story_embeddings'::regclass AND attname = 'embedding'`,
     );
     expect(res.rows[0]?.t).toBe(`vector(${R.EMBEDDING_DIMENSIONS})`);
+  });
+
+  it("tọa độ tâm 34 tỉnh/thành trong provinces khớp VIETNAM_PROVINCES", async () => {
+    const rows = (
+      await db.query<{
+        code: string;
+        name: string;
+        unit_type: string;
+        center_lat: number;
+        center_lng: number;
+      }>(`SELECT code, name, unit_type, center_lat, center_lng FROM provinces ORDER BY code`)
+    ).rows;
+    const expected = [...VIETNAM_PROVINCES]
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((p) => ({
+        code: p.code,
+        name: p.name,
+        unit_type: p.unitType,
+        center_lat: p.centerLat,
+        center_lng: p.centerLng,
+      }));
+    expect(rows).toHaveLength(34);
+    expect(
+      rows.map((r) => ({
+        ...r,
+        center_lat: Number(r.center_lat),
+        center_lng: Number(r.center_lng),
+      })),
+    ).toEqual(expected);
   });
 });

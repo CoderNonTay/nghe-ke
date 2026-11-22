@@ -17,10 +17,10 @@ Thời gian là nguồn lực khan hiếm nhất của dự án này, nên đư�
 | Hạng mục | Giờ ước tính |
 | :--- | :---: |
 | Lập trình cùng AI Agents (Sprint 0–6) | 350–420 |
-| Nội dung mồi 300 truyện | 100 |
+| Nội dung mồi 300 truyện *(100h nếu có CTV sáng lập phụ 100–120 bài; 175–200h nếu tự viết 100%)* | 100–200 |
 | Kênh nội dung (16 tuần × 4–5 giờ) | 65–80 |
 | Pháp lý, công ty, hồ sơ Store | 30–40 |
-| **Tổng** | **545–640 giờ** |
+| **Tổng** | **545–740 giờ** |
 
 | Quỹ thời gian mỗi tuần | Thời gian tới ngày ra mắt |
 | :--- | :--- |

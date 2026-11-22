@@ -178,6 +178,7 @@ Ngay dưới lớp mờ, người dùng thấy các lựa chọn:
   | Xem quảng cáo thưởng | +10 | 5 lần/ngày — **chỉ từ Phase 1B** |
 
 - **Thưởng một lần**:
+  - *Quà chào mừng Lữ Khách mới*: `+40` Đốm Lửa ngay khi tạo tài khoản lần đầu (đủ mở khóa 2 truyện tiêu chuẩn, giúp người dùng ở bất kỳ tỉnh/thành nào đều có thể trải nghiệm trọn vẹn ngay phiên đầu).
   - *Mời bạn*: cả hai nhận `+40` khi người được mời đã xác thực SĐT và mở khóa truyện đầu tiên. Mỗi người mời tối đa `10` bạn/tháng. Mã mời phải được nhập trong `7` ngày đầu sau khi tạo tài khoản.
   - *Người Khai Mở*: `+30` khi truyện của bạn là truyện đầu tiên được duyệt trong một ô lưới (H3 cấp 7) chưa có truyện nào.
 - Không thưởng cho bình luận, để không tạo động cơ spam.
@@ -215,7 +216,7 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
    | `REMOVED` | Đã gỡ | Lý do |
 
 5. **Kiểm duyệt**: theo pipeline và ba chế độ vận hành ở tài liệu `11`. Khi ra mắt chạy **chế độ Bóng** — AI chấm điểm, người duyệt quyết định mọi bài.
-6. **Sửa sau khi đăng**: sửa nội dung hoặc vị trí đưa truyện về `PENDING_MODERATION`. Ở Phase 1A truyện **tạm rời bản đồ, bảng tin và Túi Ký Ức của người đọc** cho tới khi bản sửa được duyệt (schema chỉ giữ một bản nội dung). Giữ bản cũ hiển thị song song trong lúc chờ duyệt dời sang Phase 1.5. Truyện được duyệt lại giữ ngày đăng gốc.
+6. **Sửa sau khi đăng**: gửi bản sửa cho truyện `PUBLISHED` sẽ lưu bản chỉnh sửa vào `story_bodies.pending_revision_json` và tạo một việc kiểm duyệt mới; **bản đã duyệt vẫn tiếp tục hiển thị trên bản đồ, bảng tin và Túi Ký Ức của người đọc** cho tới khi bản sửa được duyệt. Khi bản sửa được duyệt, hệ thống ghi đè nội dung/vùng đất mới sang bản chính, xóa `pending_revision_json` và giữ nguyên ngày đăng gốc (`published_at`). Nếu bản sửa bị từ chối hoặc yêu cầu sửa, bản đã duyệt trước đó vẫn giữ nguyên (trừ khi Admin chủ động gỡ vì vi phạm).
 7. **Cam kết thời gian**: kết quả trong 24 giờ.
 
 **Tiêu chí nghiệm thu**
@@ -231,10 +232,10 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
 ### Phân hệ 6: Tài Khoản, Quyền Riêng Tư & An Toàn
 
 1. **Đăng nhập**: Google hoặc Apple. Không có email/mật khẩu.
-2. **Xác thực số điện thoại**: mã OTP gửi tới số di động Việt Nam; một số chỉ gắn với một tài khoản; kèm ô xác nhận đủ 16 tuổi. Giới hạn `3` lần gửi mã/số/ngày.
+2. **Xác thực số điện thoại**: mã OTP gửi tới số di động Việt Nam; một số chỉ gắn với một tài khoản; kèm ô xác nhận đủ 16 tuổi. Giới hạn `3` lần gửi mã/số/ngày. Để chống xóa tài khoản rồi lập nick mới bằng cùng SIM nhằm lách giới hạn ngày hoặc phá hoại: số điện thoại vừa gắn với tài khoản bị xóa phải chờ **`30` ngày** mới được xác thực cho tài khoản mới; nếu tài khoản cũ đang bị khóa quyền đăng/khóa tài khoản hoặc từng có báo cáo khẩn bị bác thì các trạng thái/án phạt đó được kế thừa sang tài khoản mới trong vòng `24` tháng.
 3. **Đồng ý**: Điều khoản và Chính sách quyền riêng tư khi đăng ký; vị trí khi lần đầu quét; thông báo đẩy sau khi mở khóa truyện đầu tiên. Mỗi lần đồng ý hoặc rút lại được ghi kèm phiên bản chính sách.
 4. **Cài đặt quyền riêng tư**: xem và sửa hồ sơ, tắt vị trí, tắt thông báo, danh sách đã chặn.
-5. **Xóa tài khoản** ngay trong app: xóa hồ sơ, SĐT, lịch sử mở khóa, số dư; với truyện đã đăng, người dùng chọn gỡ hoặc giữ lại dưới tên "Người kể ẩn danh".
+5. **Xóa tài khoản** ngay trong app: xóa hồ sơ, SĐT, lịch sử mở khóa, số dư; phần thông tin định danh pháp lý tối thiểu được chuyển sang phân vùng đóng băng 24 tháng theo quy định về mạng xã hội. Với truyện đã xuất bản: nếu **chưa có người dùng khác mở khóa trả phí** (bằng Đốm Lửa hoặc Xu Vàng), người dùng chọn gỡ hẳn hoặc giữ lại dưới tên "Người kể ẩn danh"; nếu **đã có người đọc mở khóa trả phí** (và truyện không vi phạm pháp luật/đời tư), hệ thống bắt buộc chuyển tác giả sang **"Người kể ẩn danh"** để không làm mất nội dung người đọc đã bỏ điểm/tiền mua.
 6. **Quản trị** (web): hàng duyệt truyện, hàng báo cáo, khóa/mở tài khoản, chỉnh vùng mờ, bảng chỉ số, nhật ký thao tác. Đăng nhập quản trị cần xác thực hai lớp.
 
 **Tiêu chí nghiệm thu**
@@ -294,6 +295,9 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
 - Lượt mở bằng Xu và Mời trà: tác giả nhận `50%` doanh thu ròng tương ứng (Người Giữ Lửa sáng lập: `60%` trong 6 tháng đầu của Phase 1B).
 - Doanh thu ròng = tiền thực nhận từ Store sau hoa hồng và thuế Store thu hộ, quy về mỗi Xu theo gói đã mua.
 - Mọi khoản nhuận bút vào trạng thái **chờ 14 ngày** trước khi rút được, để xử lý hoàn tiền trên Store.
+- **Xử lý hoàn tiền Store**:
+  - Với người mua: trừ lại số Xu Vàng đã cấp (nếu đã tiêu bớt khiến số dư hiện tại nhỏ hơn số Xu hoàn thì trừ tối đa về `0` qua `wallet_apply`, **thu hồi các lượt mở khóa `XU_VANG` tương ứng** và gắn cờ cảnh báo tài khoản).
+  - Với tác giả: nếu khoản `royalty_accruals` liên quan vẫn đang `PENDING` thì đảo sang `REVERSED` và trừ `ngoc_ke_pending`; nếu đã quá 14 ngày (đã mở khóa sang `AVAILABLE` hoặc đã rút về ngân hàng) thì trừ vào `ngoc_ke_balance` (nếu còn đủ) hoặc ghi phần thiếu vào trạng thái `CLAWBACK_OWED` (`clawback_remaining_ngoc`) để khấu trừ tự động vào các khoản nhuận bút/kỳ chi trả kế tiếp.
 - **Rút tiền**: số dư khả dụng tối thiểu `2.000 Ngọc` (200.000 đ); chi trả **theo lô, mỗi tháng một lần**, có người duyệt; khấu trừ thuế theo quy định hiện hành (tài liệu `09` mục 7).
 - Tự mở khóa truyện của chính mình, hoặc mở bằng Đốm Lửa, không sinh nhuận bút.
 
@@ -302,7 +306,7 @@ Người dùng chủ động xem một quảng cáo để nhận `+10` Đốm L�
 
 ### 3.6. Tiêu chí nghiệm thu
 - [ ] Mua thử bằng tài khoản sandbox: Xu được cộng đúng một lần kể cả khi Store gửi lặp sự kiện.
-- [ ] Hoàn tiền: Xu bị thu hồi; nhuận bút liên quan đang chờ bị đảo.
+- [ ] Hoàn tiền: Xu bị thu hồi (nếu đã tiêu hết thì thu hồi về 0 và khóa lượt mở khóa `XU_VANG` tương ứng); nhuận bút đang chờ bị đảo, khoản đã qua 14 ngày bị khấu trừ hoặc ghi nhận công nợ `CLAWBACK_OWED`.
 - [ ] 20 yêu cầu mở khóa đồng thời khi ví chỉ đủ 1 lần: đúng 1 thành công, số dư không âm.
 - [ ] Tác giả dùng tài khoản phụ có Đốm Lửa mở truyện của mình: Ngọc Kể không tăng.
 - [ ] Kịch bản quỹ VIP: 2 hội viên, 3 tác giả, số liệu cho trước → kết quả chia khớp bảng tính tay tới từng Ngọc.
@@ -379,6 +383,7 @@ Nguồn duy nhất cho tệp `packages/shared/src/business-rules.ts`. Đổi s�
 | Giá mở khóa bằng Đốm Lửa | 20 | P.hệ 4 |
 | Trần Đốm Lửa | 300 | P.hệ 4 |
 | Thưởng mời bạn / giới hạn | +40 mỗi người / 10 bạn mỗi tháng | P.hệ 4 |
+| Quà chào mừng tài khoản mới | +40 Đốm Lửa | P.hệ 4 |
 | Thời hạn nhập mã mời | 7 ngày kể từ khi tạo tài khoản | P.hệ 4 |
 | Thưởng Người Khai Mở | +30 | P.hệ 4 |
 | Số truyện được gửi mỗi ngày | 3 | P.hệ 5 |
@@ -387,6 +392,7 @@ Nguồn duy nhất cho tệp `packages/shared/src/business-rules.ts`. Đổi s�
 | Báo cáo khẩn "liên quan đến tôi" mỗi ngày / số lần bị bác thì mất quyền tự ẩn | 3 / 2 | P.hệ 3 |
 | Mốc huy hiệu Người Giữ Lửa | 1 / 5 / 20 truyện được duyệt | P.hệ 3 |
 | Lần gửi OTP mỗi số mỗi ngày | 3 | P.hệ 6 |
+| Thời gian chờ dùng lại SĐT sau khi xóa tài khoản | 30 ngày | P.hệ 6 |
 | Tuổi tối thiểu | 16 | P.hệ 6 |
 | Hạn kiểm duyệt / thời gian chờ trước khi dùng model dự phòng | 24 giờ / 30 phút | P.hệ 5 |
 | Chuẩn đọc trọn vẹn | Cuộn hết + ≥ 40% thời gian ước tính, tối thiểu 60 giây | 2.3 |

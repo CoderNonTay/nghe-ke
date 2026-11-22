@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkTier1HardRules, detectSensitiveTopics, findPersonNames } from "../src/index.js";
+import { checkCommentHardRules, checkTier1HardRules, detectSensitiveTopics, findPersonNames } from "../src/index.js";
 
 const rules = (body: string, title = "Một câu chuyện") =>
   checkTier1HardRules({ title, body, locationType: "FUZZY_ZONE" }).map((i) => i.rule);
@@ -64,6 +64,37 @@ describe("Luật cứng Tầng 1 bổ sung 20/11/2026 (docs/11 mục 3.1)", () =
 
   it("hù dọa ép chia sẻ", () => {
     expect(rules("Ai đọc mà không chia sẻ cho năm người thì sẽ gặp vận hạn cả năm.")).toContain("CHAIN_THREAT");
+  });
+
+  it("chặn đường dẫn web ngoài (EXTERNAL_URL) và địa chỉ số + điều tiếng không cần chữ 'số nhà'", () => {
+    const urlIssues = checkTier1HardRules({
+      title: "Chuyện ở góc phố",
+      body: "Muốn xem thêm thì bấm vào https://spam-site.example/khuyen-mai hoặc t.me/nhom_keo nhé.",
+      locationType: "PUBLIC_LANDMARK",
+    });
+    expect(urlIssues.filter((i) => i.rule === "EXTERNAL_URL")).toHaveLength(2);
+    expect(urlIssues[0]?.code).toBe("Q5");
+
+    const addrIssues = checkTier1HardRules({
+      title: "Căn nhà cuối ngõ",
+      body: "Người ta đồn số 14 ngõ 25 có ma ám, chủ nhà trốn nợ biệt tích.",
+      locationType: "FUZZY_ZONE",
+    });
+    expect(addrIssues.some((i) => i.rule === "SPECIFIC_ADDRESS_DEFAMATION" && i.code === "P2" && i.action === "REJECT")).toBe(true);
+  });
+});
+
+describe("Luật cứng bình luận — checkCommentHardRules (docs/11 mục 8)", () => {
+  it("chặn link ngoài, miệt thị vùng miền, chửi thề, kích động, bôi nhọ kèm địa chỉ", () => {
+    expect(checkCommentHardRules("Xem kèo thơm tại www.nhacai-lua.com nha").map((i) => i.rule)).toContain("EXTERNAL_URL");
+    expect(checkCommentHardRules("Dân vùng này toàn lũ gian xảo, kém văn minh.").map((i) => i.code)).toContain("L3");
+    expect(checkCommentHardRules("Truyện viết như cặc, vcl luôn.").map((i) => i.rule)).toContain("COMMENT_ABUSE");
+    expect(checkCommentHardRules("Tập trung thật đông xuống đường trước khi bị xóa bài!").map((i) => i.code)).toContain("L1");
+    expect(checkCommentHardRules("Quán ở ngõ 12 này chuyên bán đồ lừa đảo khách.").map((i) => i.code)).toContain("P2");
+  });
+
+  it("cho qua bình luận cảm nhận bình thường", () => {
+    expect(checkCommentHardRules("Đọc đoạn cuối mà thấy nhớ tiếng rao đêm ở phố cổ ngày xưa quá.")).toEqual([]);
   });
 });
 

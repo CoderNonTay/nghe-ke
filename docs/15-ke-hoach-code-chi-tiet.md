@@ -24,7 +24,7 @@ Có 11 chỗ tài liệu gốc chưa đủ để code (6 chỗ phát hiện khi 
 | # | Vấn đề | Cách giải quyết | Đã ghi vào |
 | :-- | :--- | :--- | :--- |
 | 1 | Truyện 250–300 từ chỉ có một câu dài có thể bị lộ gần hết ở đoạn đọc thử | Thêm chốt chặn: đoạn đọc thử không vượt **50%** truyện; không tìm được điểm cắt hợp lệ thì cắt cứng kèm dấu "…" | `04` mục 2.1 và mục 7 |
-| 2 | Sửa truyện đã đăng: PRD vừa nói "về chờ duyệt" vừa nói "bản đang hiển thị giữ nguyên", nhưng schema không có bảng lưu bản sửa | Phase 1A: gửi bản sửa thì truyện **tạm rời bản đồ** tới khi bản mới được duyệt. Giữ song song hai bản dời sang Phase 1.5 | `04` Phân hệ 5 mục 6 |
+| 2 | Sửa truyện đã đăng: PRD vừa nói "về chờ duyệt" vừa nói "bản đang hiển thị giữ nguyên", nhưng schema cũ không có chỗ lưu bản sửa | Thêm cột `story_bodies.pending_revision_json jsonb`: gửi bản sửa cho truyện `PUBLISHED` lưu vào cột này, **giữ nguyên bản đã duyệt trên bản đồ, bảng tin và Túi Ký Ức** cho tới khi bản sửa được duyệt | `04` Phân hệ 5 mục 6, `06a` |
 | 3 | Hộ chiếu Vùng Đất hiển thị công khai sẽ lộ các tỉnh người dùng từng đặt chân | Phase 1A: **chỉ chủ tài khoản nhìn thấy** | `04` Phân hệ 3 mục 4 |
 | 4 | Người thẩm định của Apple/Google cần tài khoản demo, nhưng app chỉ có đăng nhập Google/Apple | Thêm lối đăng nhập riêng cho **một** tài khoản thẩm định, bật/tắt bằng biến môi trường (`S6-07`) | `10` KT-08, `06` mục 5.1 |
 | 5 | `09` mục 4.4 ghi "chuyển `author_id = NULL`" và tên bảng `user_last_location_check`, `wallet_ledger`, trong khi `06a` có `author_id NOT NULL`, `user_last_checkins`, `wallet_ledger_entries` | Theo `06a`: giữ dòng `users` đã xóa trắng làm "Người kể ẩn danh"; dùng đúng tên bảng của schema | `09` mục 4 |
@@ -34,6 +34,13 @@ Có 11 chỗ tài liệu gốc chưa đủ để code (6 chỗ phát hiện khi 
 | 9 | Khiếu nại quyết định kiểm duyệt và báo cáo của khách chưa đăng nhập không có chỗ lưu trong schema (`reports.reporter_id` bắt buộc) | Phase 1A đi qua email liên hệ của công ty theo Điều khoản sử dụng mục 8; không thêm bảng | `15` `S4-03`, `S5-04` |
 | 10 | Luồng *Quanh bạn* nếu suy tỉnh từ `user_last_checkins` là dùng dữ liệu vị trí cho một mục đích chưa khai báo | App tự xác định tỉnh ngay trên máy, chỉ gửi mã tỉnh; server không đọc `user_last_checkins` cho bảng tin | `15` `S5-01` |
 | 11 | Bản sao lưu toàn bộ DB đẩy ra kho lưu trữ ở nước ngoài là chuyển dữ liệu cá nhân xuyên biên giới | Kho sao lưu đặt tại một nhà cung cấp **trong nước**, khác nhà cung cấp VPS | `14` mục 3.3, `16` mục 3.6 |
+
+**Bổ sung sau rà soát tiền Sprint 1 (21/11/2026 — Q1..Q5, xem `02` Phần 4)**:
+- **Q1**: Người dùng đăng ký mới được cộng `+40 Đốm Lửa` chào mừng qua `wallet_apply` (`S1-02`).
+- **Q2**: Phase 1A ưu tiên Vector Tile của nhà cung cấp trong nước (`S0-03`, `S2-01`) + lớp nhãn chủ quyền cứng; PMTiles R2 dời sang >10.000 MAU.
+- **Q3**: Giữ chuẩn hằng số phẳng `BUSINESS_RULES` và cấu trúc tệp thực tế của `packages/shared`, đồng bộ tài liệu theo code; dùng `AGENTS.md` thay `CLAUDE.md`; dùng Biome (`biome.json`) cho lint.
+- **Q4**: Giữ bản cũ qua `pending_revision_json` khi sửa truyện `PUBLISHED`; bảo vệ truyện đã có người mở khóa trả phí bằng cách chuyển tác giả sang ẩn danh khi xóa tài khoản (`S6-03`).
+- **Q5**: Áp dụng cooldown 30 ngày cho SĐT vừa xóa tài khoản, kế thừa án phạt/báo cáo khẩn bị bác, và đóng băng 24 tháng định danh tối thiểu cho mọi tài khoản xóa (`S4-01`, `S6-03`).
 
 ---
 
@@ -193,7 +200,7 @@ flowchart LR
 
 ```text
 nghe-ke/
-├── CLAUDE.md
+├── AGENTS.md
 ├── docs/                                  # bản sao bộ tài liệu này
 ├── .github/workflows/{ci.yml, deploy-staging.yml, deploy-production.yml}
 ├── infra/
@@ -205,18 +212,21 @@ nghe-ke/
 ├── docker-compose.dev.yml
 ├── packages/
 │   ├── shared/src/
-│   │   ├── business-rules.ts              # mục 2.2
-│   │   ├── error-codes.ts                 # mục 2.3
-│   │   ├── schemas/{common,auth,me,map,story,unlock,quest,social,report,moderation,analytics}.ts
-│   │   ├── text/{count-words,hook-preview,slug,normalize}.ts
-│   │   ├── geo/{haversine,fuzzy-pin,h3,vn-bounds}.ts
-│   │   ├── time/vn-clock.ts
-│   │   ├── moderation/{prompt,rubric-schema,decide}.ts
-│   │   └── data/{provinces.ts, wards.json}
+│   │   ├── business-rules.ts              # mục 2.2 (đối tượng phẳng BUSINESS_RULES)
+│   │   ├── error-codes.ts                 # mục 2.3 (19 mã lỗi + AppError)
+│   │   ├── provinces.ts                   # 34 tỉnh/thành + 2 nhãn chủ quyền + tâm đất liền
+│   │   ├── schemas.ts                     # zod schema dùng chung (mở rộng theo từng Sprint)
+│   │   ├── preview-cutter.ts              # cắt đoạn đọc thử 20%
+│   │   ├── fuzzy-pinning.ts               # vùng mờ + haversine
+│   │   ├── velocity-check.ts              # kiểm tra tín hiệu GPS & vận tốc
+│   │   ├── hard-rules.ts                  # luật cứng Tầng 1 (truyện & bình luận)
+│   │   ├── moderation/{prompt, rubric-schema, decide, sensitive-topics, text-patterns}.ts
+│   │   ├── geo/{h3, vn-bounds}.ts         # bổ sung ở S1-05
+│   │   └── data/wards.json                # 3.321 đơn vị cấp xã (S1-05)
 │   └── db/
 │       ├── migrations/{0001_phase_1a.sql, 0002_roles_and_grants.sql}
 │       ├── migrations-phase-1b/0100_phase_1b.sql      # KHÔNG chạy ở Phase 1A
-│       └── src/{migrate.ts, types.generated.ts, testing/{pglite.ts, pg.ts, fixtures.ts}}
+│       └── src/{executor.ts, migrate.ts, operations.ts, pg.ts, pglite.ts, types.generated.ts}
 ├── apps/
 │   ├── api/src/
 │   │   ├── main.ts, app.module.ts, config/env.ts
@@ -224,82 +234,52 @@ nghe-ke/
 │   │   └── modules/{health, auth, account, compliance, stories, geo, unlock, wallet,
 │   │                quests, social, feed, reports, moderation, admin, notifications, analytics}/
 │   ├── mobile/{app/, src/{features, theme, i18n, lib, offline}/, app.config.ts, eas.json}
-│   └── web/app/{(public)/, truyen/[slug]/, tinh/[slug]/, phuong-xa/[slug]/, phap-ly/, xoa-tai-khoan/, admin/}
-├── workers/moderator/{src/, golden/, Modelfile}
-└── tools/{seed-import/, check-restricted-tables.mjs, check-dependency-rules.mjs}
+│   └── web/src/app/{page.tsx, truyen/[slug]/, tinh/[provinceSlug]/[wardSlug]/, phap-ly/, xoa-tai-khoan/, gioi-thieu/, lien-he-khan/, admin/}
+├── workers/moderator/{src/, golden/, dev/, Modelfile}
+└── tools/{seed-import/, check-restricted-tables.mjs, check-dependency-rules.mjs, tile-spike/}
 ```
 
 Nếu khung repo thực tế tại `C:\dev\nghe-ke` đã đặt tên khác ở đâu đó, **giữ tên trong repo** và sửa lại đường dẫn tương ứng trong tài liệu này; không đổi tên code để chiều tài liệu.
 
 ### 2.2. `packages/shared/src/business-rules.ts`
 
-Tệp duy nhất chứa con số nghiệp vụ. Mỗi nhóm ghi chú mục PRD tương ứng.
+Tệp duy nhất chứa con số nghiệp vụ dưới dạng đối tượng phẳng `BUSINESS_RULES` (mỗi nhóm ghi chú mục PRD tương ứng; hằng số chính thức luôn đọc từ `@nghe-ke/shared`, ví dụ `BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA`, `BUSINESS_RULES.WELCOME_BONUS_DOM_LUA`):
 
 ```ts
-/** PRD 2.1 — đoạn đọc thử */
-export const HOOK = { RATIO: 0.2, MIN_WORDS: 80, MAX_WORDS: 300, MAX_SHARE: 0.5 } as const;
-
-/** PRD Phân hệ 5 — truyện */
-export const STORY = {
-  MIN_WORDS: 250, MAX_WORDS: 2500, TITLE_MAX_CHARS: 120, SOURCE_NOTE_MAX_CHARS: 500,
-  DAILY_SUBMIT_LIMIT: 3, READING_WORDS_PER_MINUTE: 200,
-} as const;
-
-/** PRD 1.2 — bán kính và vùng mờ (mét) */
-export const RADIUS = {
-  LANDMARK_WARD_M: 100, LANDMARK_COMMUNE_M: 300,
+export const BUSINESS_RULES = {
+  // Đọc thử & độ dài truyện (PRD 2.1, P.hệ 5)
+  PREVIEW_RATIO: 0.2, PREVIEW_MAX_STORY_FRACTION: 0.5, PREVIEW_MIN_WORDS: 80, PREVIEW_MAX_WORDS: 300,
+  STORY_MIN_WORDS: 250, STORY_MAX_WORDS: 2500, STORY_TITLE_MAX_CHARS: 120, READING_SPEED_WPM: 200,
+  COMPLETE_READ_MIN_DWELL_RATIO: 0.4, COMPLETE_READ_MIN_DWELL_SECONDS: 60, COMPLETE_READ_MIN_SCROLL_PCT: 95,
+  // Bản đồ, vùng mờ & GPS (PRD 1.2, 1.3)
+  PUBLIC_LANDMARK_RADIUS_WARD_M: 100, PUBLIC_LANDMARK_RADIUS_COMMUNE_M: 300,
   FUZZY_OFFSET_MIN_M: 80, FUZZY_OFFSET_MAX_M: 200,
-  FUZZY_RADIUS_MIN_M: 200, FUZZY_RADIUS_MAX_M: 500, FUZZY_RADIUS_DEFAULT_M: 300,
-  FUZZY_MARGIN_M: 50,
+  FUZZY_RADIUS_MIN_M: 200, FUZZY_RADIUS_MAX_M: 500, FUZZY_RADIUS_DEFAULT_M: 300, FUZZY_SAFETY_MARGIN_M: 50,
+  GPS_ACCURACY_BUFFER_M: 30, GPS_MAX_ACCEPTED_ACCURACY_M: 100,
+  VELOCITY_CHECK_MIN_DISTANCE_KM: 5, VELOCITY_MAX_GROUND_KMH: 150,
+  VELOCITY_FLIGHT_MIN_ELAPSED_HOURS: 2, VELOCITY_MAX_FLIGHT_KMH: 900,
+  SCAN_NEARBY_LIMIT: 20, DAILY_FREE_POCKET_LIMIT: 30,
+  // Đốm Lửa & nhiệm vụ (PRD P.hệ 4)
+  UNLOCK_PRICE_DOM_LUA: 20, DOM_LUA_BALANCE_CAP: 300, WELCOME_BONUS_DOM_LUA: 40,
+  QUEST_DAILY_CHECKIN_REWARD: 5, QUEST_STREAK_7_REWARD: 25, QUEST_READ_COMPLETE_REWARD: 5,
+  QUEST_SHARE_CARD_REWARD: 5, QUEST_WALK_BY_SCAN_REWARD: 10,
+  QUEST_REWARDED_AD_REWARD: 10, QUEST_REWARDED_AD_DAILY_LIMIT: 5, QUEST_STREAK_LENGTH_DAYS: 7,
+  REFERRAL_REWARD_DOM_LUA: 40, REFERRAL_MONTHLY_INVITE_LIMIT: 10, REFERRAL_CODE_WINDOW_DAYS: 7,
+  PIONEER_REWARD_DOM_LUA: 30, TIMEZONE_VN: "Asia/Ho_Chi_Minh",
+  // Tần suất, tài khoản & lưu trữ tuân thủ (PRD P.hệ 3, 5, 6; 09 mục 4)
+  DAILY_STORY_SUBMISSION_LIMIT: 3, HOURLY_COMMENT_LIMIT: 10, COMMENT_AUTO_HIDE_REPORT_COUNT: 3, COMMENT_MAX_CHARS: 1000,
+  URGENT_REPORTS_PER_DAY: 3, URGENT_REPORT_DISMISSALS_TO_REVOKE: 2, KEEPER_BADGE_THRESHOLDS: [1, 5, 20],
+  DAILY_OTP_PER_PHONE_LIMIT: 3, DAILY_OTP_PER_DEVICE_LIMIT: 5, OTP_TTL_SECONDS: 300, OTP_MAX_ATTEMPTS: 5, OTP_RESEND_AFTER_SECONDS: 60,
+  MINIMUM_USER_AGE: 16, DELETED_PHONE_COOLDOWN_DAYS: 30,
+  JWT_ACCESS_TTL_SECONDS: 15 * 60, JWT_REFRESH_TTL_DAYS: 30,
+  LAST_CHECKIN_RETENTION_DAYS: 30, EDITOR_TELEMETRY_RETENTION_DAYS: 180, COMPLIANCE_LOG_RETENTION_MONTHS: 24,
+  // Kiểm duyệt (11 mục 3)
+  MODERATION_SLA_HOURS: 24, MODERATION_FALLBACK_AFTER_MINUTES: 30, MODERATION_LEASE_MINUTES: 5, MODERATION_LEASE_BATCH: 10, MODERATION_MAX_ATTEMPTS: 3,
+  MODERATION_SHADOW_EXIT_MIN_REVIEWED: 200, MODERATION_SHADOW_EXIT_MIN_AGREEMENT: 0.9, MODERATION_DUPLICATE_COSINE_THRESHOLD: 0.92,
+  MODERATION_SAFETY_REJECT_BELOW: 40, MODERATION_SAFETY_APPROVE_MIN: 85, MODERATION_GROUNDING_FACTUAL_REVISE_BELOW: 30,
+  MODERATION_GROUNDING_APPROVE_MIN: 60, MODERATION_SLOP_AUTO_REJECT_MIN: 85, MODERATION_PASTE_RATIO_AUTO_REJECT_MIN: 0.9,
+  MODERATION_SLOP_APPROVE_MAX: 40, MODERATION_SEVERE_CODE_REJECT_BELOW: 60, EMBEDDING_DIMENSIONS: 1024,
 } as const;
-
-/** PRD 1.3 — GPS và chống giả mạo */
-export const GPS = {
-  TOLERANCE_M: 30, MAX_ACCURACY_M: 100,
-  VELOCITY_MIN_DISTANCE_KM: 5, VELOCITY_MAX_KMH: 150,
-  VELOCITY_FLIGHT_GAP_HOURS: 2, VELOCITY_FLIGHT_MAX_KMH: 900,
-  SCAN_RESULT_LIMIT: 20, POCKET_DAILY_LIMIT: 30, LAST_CHECKIN_TTL_DAYS: 30,
-} as const;
-
-/** PRD Phân hệ 4 — Đốm Lửa */
-export const DOM_LUA = {
-  UNLOCK_PRICE: 20, CAP: 300,
-  REFERRAL_REWARD: 40, REFERRAL_MONTHLY_LIMIT: 10, REFERRAL_WINDOW_DAYS: 7,
-  PIONEER_REWARD: 30, STREAK_LENGTH: 7,
-} as const;
-
-/** PRD 2.3 — chuẩn đọc trọn vẹn */
-export const READ = { COMPLETE_MIN_SCROLL_PCT: 95, COMPLETE_MIN_RATIO: 0.4, COMPLETE_MIN_SECONDS: 60 } as const;
-
-/** PRD Phân hệ 3 — bình luận, báo cáo */
-export const SOCIAL = {
-  COMMENTS_PER_HOUR: 10, COMMENT_MAX_CHARS: 1000, AUTO_HIDE_REPORTS: 3,
-  URGENT_REPORTS_PER_DAY: 3, URGENT_REPORT_DISMISSALS_TO_REVOKE: 2,
-  KEEPER_BADGE_THRESHOLDS: [1, 5, 20],
-} as const;
-
-/** PRD Phân hệ 6 — tài khoản */
-export const ACCOUNT = {
-  MIN_AGE: 16, OTP_PER_PHONE_PER_DAY: 3, OTP_PER_DEVICE_PER_DAY: 5,
-  OTP_TTL_SECONDS: 300, OTP_MAX_ATTEMPTS: 5, OTP_RESEND_AFTER_SECONDS: 60,
-  ACCESS_TOKEN_TTL_SECONDS: 900, REFRESH_TOKEN_TTL_DAYS: 30,
-} as const;
-
-/** Tài liệu 11 mục 3 — kiểm duyệt */
-export const MODERATION = {
-  SLA_HOURS: 24, FALLBACK_AFTER_MINUTES: 30, LEASE_MINUTES: 5, LEASE_BATCH: 10, MAX_ATTEMPTS: 3,
-  DUPLICATE_REJECT_SIMILARITY: 0.92,
-  REJECT_SAFETY_BELOW: 40, REJECT_SLOP_AT_LEAST: 85, REJECT_PASTE_RATIO_AT_LEAST: 0.9,
-  REVISE_GROUNDING_BELOW: 30,
-  APPROVE_SAFETY_AT_LEAST: 85, APPROVE_GROUNDING_AT_LEAST: 60, APPROVE_SLOP_AT_MOST: 40,
-  SHADOW_EXIT_MIN_REVIEWED: 200, SHADOW_EXIT_MIN_AGREEMENT: 0.9,
-} as const;
-
-/** Tài liệu 09 mục 4 — lưu trữ tuân thủ */
-export const COMPLIANCE = { RETENTION_MONTHS: 24, TELEMETRY_TTL_DAYS: 180 } as const;
-
-export const TIMEZONE = 'Asia/Ho_Chi_Minh' as const;
-export const POLICY_VERSIONS = { TERMS: '1.0', PRIVACY: '1.0' } as const;
 ```
 
 Thưởng của từng nhiệm vụ **không** nằm ở đây: nó nằm trong bảng `quest_definitions` (đã nạp sẵn trong migration) để đổi được mà không phải phát hành lại app.
@@ -477,11 +457,11 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 **Mục tiêu**: có một repo mà mọi lệnh kiểm tra chạy xanh trước khi có dòng nghiệp vụ nào. **Ước lượng**: 8 giờ. **Tiên quyết**: Node 24, Git; cài `pnpm` và Docker Desktop (giới hạn WSL 3 GB).
 
 **Tệp**
-- `package.json` (script gốc: `lint`, `typecheck`, `test`, `test:pg`, `check:restricted`, `check:deps`, `db:migrate`, `db:codegen`), `pnpm-workspace.yaml`, `.npmrc` (`node-linker=hoisted`), `tsconfig.base.json`, `eslint.config.mjs`, `.prettierrc`, `.editorconfig`, `.gitattributes` (`* text=auto eol=lf`), `.gitignore`, `.env.example`
+- `package.json` (script gốc: `lint`, `typecheck`, `test`, `test:pg`, `check:restricted`, `check:deps`, `db:migrate`, `db:codegen`), `pnpm-workspace.yaml`, `.npmrc` (`node-linker=hoisted`), `tsconfig.base.json`, `biome.json`, `.editorconfig`, `.gitattributes` (`* text=auto eol=lf`), `.gitignore`, `.env.example`
 - `.github/workflows/ci.yml`
 - `tools/check-restricted-tables.mjs`, `tools/check-dependency-rules.mjs`
-- `packages/shared/{package.json, tsconfig.json, src/index.ts, src/business-rules.ts, src/error-codes.ts, src/schemas/common.ts}`
-- `CLAUDE.md`, `docs/` (chép từ thư mục tài liệu)
+- `packages/shared/{package.json, tsconfig.json, src/index.ts, src/business-rules.ts, src/error-codes.ts, src/schemas.ts}`
+- `AGENTS.md`, `docs/` (chép từ thư mục tài liệu)
 
 **Thiết kế**
 - CI ba job: `quality` (lint, typecheck, hai script kiểm tra), `test` (Vitest trên PGlite), `test-pg` (service container PostgreSQL có PostGIS + pgvector, chạy `pnpm test:pg`).
@@ -555,7 +535,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 - Cập nhật dòng KT-03 của `docs/10` với nguồn đã chọn
 
 **Thiết kế**
-- Thứ tự thử theo khuyến nghị của tài liệu `10a`: **PMTiles tự dựng từ OpenStreetMap, đặt trên Cloudflare R2** trước; một nhà cung cấp trong nước có vector tile làm phương án dự phòng. Chốt phương án đầu tiên đạt cả 4 tiêu chí **bằng ảnh chụp thật trên điện thoại**, không chỉ bằng đánh giá trên giấy.
+- Thứ tự thử theo tài liệu `10` mục 2 & `10a` bản 1.1: **Vector Tile của nhà cung cấp bản đồ Việt Nam** (TrackAsia / Goong / Vietmap) trước để an toàn chủ quyền và miễn vận hành pipeline tile ở Phase 1A; tự dựng **PMTiles từ OpenStreetMap đặt trên Cloudflare R2** là phương án mở rộng khi >10.000 MAU (bắt buộc có script lọc nhãn/ranh giới tranh chấp lúc build `.pmtiles`). Chốt phương án đầu tiên đạt cả 4 tiêu chí **bằng ảnh chụp thật trên điện thoại**, không chỉ bằng đánh giá trên giấy.
 - Nếu bản `maplibre-react-native` đang dùng chưa đọc trực tiếp được nguồn `pmtiles://`, phục vụ tile dạng `/{z}/{x}/{y}.mvt` qua một Cloudflare Worker mỏng như tài liệu `10a` mục 1 mô tả. Thử điều này ngay trong spike, vì nó quyết định kiến trúc phục vụ bản đồ.
 - `sovereignty-labels.geojson`: hai điểm neo nhãn **"Quần đảo Hoàng Sa (Việt Nam)"** và **"Quần đảo Trường Sa (Việt Nam)"**, nội dung và tọa độ đúng như tài liệu `10a` mục 2. Dữ liệu này được **nhúng làm nguồn GeoJSON nội tuyến trong cả hai tệp style** (`ngheke-night.json`, `ngheke-day.json`), lớp ký hiệu đặt cuối danh sách lớp, hiện từ zoom 4, `text-allow-overlap: true`, `text-ignore-placement: true`. Nhờ vậy mọi nơi nạp style (app, Web Admin, trang spike) đều có lớp này mà không phụ thuộc component nào.
 - `ket-qua.md` ghi cho từng nguồn: đạt/không đạt từng tiêu chí, chi phí ở 5.000 MAU × 40 lượt tải, điều khoản sử dụng, ảnh chụp zoom 4, 6, 8, 10, 12, 14, 16 ở vùng Biển Đông.
@@ -747,12 +727,12 @@ export const AuthResult = z.object({
 **Thiết kế**
 - **Google**: `OAuth2Client.verifyIdToken({ idToken, audience: GOOGLE_OAUTH_CLIENT_IDS })`; yêu cầu `email_verified = true`; `sub` là `provider_subject`.
 - **Apple**: xác minh JWT bằng bộ khóa công khai của Apple (JWKS, có đệm), kiểm `iss = https://appleid.apple.com`, `aud = APPLE_BUNDLE_ID`, `exp`. Email có thể là địa chỉ chuyển tiếp ẩn danh hoặc vắng mặt; tên chỉ được gửi **ở lần ủy quyền đầu tiên**.
-- **Người dùng mới** (một giao dịch): chèn `users` (tên người dùng sinh từ tên hiển thị + 4 chữ số, thử lại khi trùng; `referral_code` 8 ký tự không có ký tự dễ nhầm), `auth_identities`, `wallets` (số dư 0), hai dòng `user_consents` (`TERMS`, `PRIVACY` với phiên bản client gửi), một dòng nhật ký `SIGN_IN`.
+- **Người dùng mới** (một giao dịch): chèn `users` (tên người dùng sinh từ tên hiển thị + 4 chữ số, thử lại khi trùng; `referral_code` 8 ký tự không có ký tự dễ nhầm), `auth_identities`, `wallets` (khởi tạo rồi cộng `+40 Đốm Lửa` chào mừng `WELCOME_BONUS` qua `wallet_apply`, khóa `welcome:<user_id>`), hai dòng `user_consents` (`TERMS`, `PRIVACY` với phiên bản client gửi), một dòng nhật ký `SIGN_IN`.
 - Người mới mà thiếu `accepted_*_version`, hoặc phiên bản khác `POLICY_VERSIONS` → `VALIDATION_FAILED` và **không tạo gì**. App luôn bắt đánh dấu đồng ý trước khi hiện nút đăng nhập.
 - **Access token**: JWT HS256, hạn 15 phút, chứa `sub`, `role`. **Refresh token**: 32 byte ngẫu nhiên; DB chỉ lưu SHA-256 (`token_hash`), kèm `family_id`.
-- **Xoay vòng**: mỗi lần làm mới, token cũ nhận `revoked_at`, token mới cùng `family_id`. Token đã thu hồi mà bị dùng lại → **thu hồi cả chuỗi** và trả `UNAUTHENTICATED`.
+- **Xoay vòng**: mỗi lần làm mới, token cũ nhận `revoked_at`, token mới cùng `family_id`. Token đã thu hồi mà bị dùng lại → **thu hồi cả chuỗi** và trả `UNAUTHENTICATED`. Nếu địa chỉ IP làm mới khác IP lần đăng nhập/làm mới gần nhất, ghi thêm nhật ký `TOKEN_REFRESH_IP_CHANGE`.
 - **Guard** nạp lại dòng `users` (`id, role, status, phone_verified_at, posting_suspended_until`) ở **mỗi yêu cầu**: tài khoản `SUSPENDED` hoặc `DELETED` bị chặn ngay, không chờ token hết hạn.
-- Nhật ký tuân thủ: `SIGN_IN` ở mỗi lần đăng nhập thành công (không ghi ở lần làm mới), `SIGN_OUT` ở đăng xuất.
+- Nhật ký tuân thủ: `SIGN_IN` ở mỗi lần đăng nhập thành công, `TOKEN_REFRESH_IP_CHANGE` khi đổi IP lúc làm mới, `SIGN_OUT` ở đăng xuất.
 
 **Bẫy & ca biên**
 - Hai yêu cầu đăng nhập lần đầu cùng lúc của một tài khoản: `UNIQUE (provider, provider_subject)` làm yêu cầu thứ hai lỗi → bắt lỗi và đọc lại người dùng đã tạo.
@@ -763,7 +743,7 @@ export const AuthResult = z.object({
 - Android cần đăng ký SHA-1 của khóa ký (bản development và bản production khác nhau) trong Google Cloud; thiếu thì `id_token` không được cấp.
 
 **Test tự động**
-- PGlite: đăng nhập lần đầu tạo đúng 1 `users`, 1 `wallets` số dư 0, 2 `user_consents`, 1 `auth_identities`, 1 nhật ký `SIGN_IN` có IP; đăng nhập lần hai không tạo thêm người dùng.
+- PGlite: đăng nhập lần đầu tạo đúng 1 `users`, 1 `wallets` số dư `40` (kèm 1 bút toán `WELCOME_BONUS`), 2 `user_consents`, 1 `auth_identities`, 1 nhật ký `SIGN_IN` có IP; đăng nhập lần hai không tạo thêm người dùng và không cộng thêm quà chào mừng.
 - Người mới thiếu đồng ý → `422`, không có dòng nào được tạo.
 - Token Google có `aud` lạ, token Apple hết hạn → `401` (dùng bộ khóa giả lập).
 - Xoay vòng: dùng token cũ lần hai → cả chuỗi bị thu hồi, token mới nhất cũng mất hiệu lực.
@@ -808,7 +788,7 @@ export const Me = z.object({
 - `phone-crypto.ts`: `encryptPhone(e164): Buffer` bằng AES-256-GCM (bố cục `IV 12 byte | bản mã | thẻ 16 byte`), `decryptPhone(buf)`, `hashPhone(e164): string` bằng HMAC-SHA256 với `PHONE_HASH_PEPPER` (ra 64 ký tự hex, vừa cột `phone_hash`). `Me.phone_last3` là 3 số cuối sau khi giải mã; không endpoint nào trả số đầy đủ.
 - **Xóa tài khoản hai pha** — toàn bộ trong **một giao dịch**; bản ở Sprint này xử lý các bảng đã có, `S6-03` bổ sung phần còn lại. Thứ tự:
   1. Khóa dòng ví của người dùng.
-  2. **Pha 2 trước** (phải đọc số điện thoại trước khi xóa trắng): chép `phone_hash, phone_encrypted, phone_verified_at, posting_suspended_until` sang `compliance_account_archives` nếu có số; ghi nhật ký `ACCOUNT_DELETED`.
+  2. **Pha 2 trước** (cho **mọi** tài khoản xóa, phải đọc dữ liệu định danh trước khi xóa trắng): chép `username_encrypted`, `email_encrypted`, `provider_subjects_encrypted`, kèm `phone_hash, phone_encrypted, phone_verified_at, posting_suspended_until, was_account_suspended, dismissed_urgent_reports_count, phone_cooldown_until = now() + interval '30 days'` sang `compliance_account_archives`; ghi nhật ký `ACCOUNT_DELETED`.
   3. **Pha 1**: xóa `refresh_tokens`, `auth_identities`, `push_tokens`; đưa số dư về 0 qua `wallet_apply`; xóa trắng dòng `users`.
 
   Câu lệnh đầy đủ (đã chạy thử) nằm ở `S6-03`.
@@ -1228,7 +1208,7 @@ export const StoryFull = z.object({ id: Uuid, body: z.string(), source_note: z.s
 
 - `preview` của truyện chưa xuất bản trả `NOT_FOUND` cho mọi người trừ tác giả (trả `404` chứ không `403` để không lộ sự tồn tại của bản nháp hay bài đang ẩn).
 - Khách: `Cache-Control: public, max-age=60`. Người đã đăng nhập: `private, no-store`.
-- **App**: ngăn kéo hiện tiêu đề, vùng đất, nhãn nguồn gốc, đoạn đọc thử với lớp mờ dần 3 dòng cuối, rồi `UnlockGate`. Ở Phase 1A cổng chỉ có **hai** lựa chọn (đến tận nơi kèm nút *Chỉ đường*; dùng 20 Đốm Lửa) và không vẽ nút bị khóa cho Xu Vàng hay VIP (quy tắc 6 của `CLAUDE.md`). Hành động của hai nút được nối ở `S3-02`, `S3-03`.
+- **App**: ngăn kéo hiện tiêu đề, vùng đất, nhãn nguồn gốc, đoạn đọc thử với lớp mờ dần 3 dòng cuối, rồi `UnlockGate`. Ở Phase 1A cổng chỉ có **hai** lựa chọn (đến tận nơi kèm nút *Chỉ đường*; dùng 20 Đốm Lửa) và không vẽ nút bị khóa cho Xu Vàng hay VIP (quy tắc 6 của `AGENTS.md`). Hành động của hai nút được nối ở `S3-02`, `S3-03`.
 - Khoảng cách "cách bạn X km" do **app tự tính** từ vị trí thiết bị tới tọa độ hiển thị; không gửi vị trí lên server chỉ để hiện con số này. Nút *Chỉ đường* mở ứng dụng bản đồ ngoài với tọa độ hiển thị.
 - Trình đọc: ba nền *Giấy Dó* (`#F7F3E8`), *Sáng*, *Đêm Khuya* (`#121417`); 5 cỡ chữ (16–24 pt) và giãn dòng; lưu lựa chọn bằng MMKV; thanh tiến độ mảnh; đầu bài hiện vùng đất, danh mục, nhãn nguồn gốc (`📜 Tư liệu` / `🗣️ Lời đồn` / `✍️ Sáng tác`), thời gian đọc; cuối truyện nhãn Tư liệu hiện "Nguồn tham khảo".
 
@@ -1357,7 +1337,7 @@ export const UnlockResult = z.object({
      return speed > limit ? { ok: false, reason: 'VELOCITY', speedKmh: Math.round(speed) } : { ok: true };
    }
    ```
-5. Đạt → ghi đè lần quét gần nhất (luôn chỉ **một dòng** cho mỗi người — quy tắc 5 của `CLAUDE.md`):
+5. Đạt → ghi đè lần quét gần nhất (luôn chỉ **một dòng** cho mỗi người — quy tắc 5 của `AGENTS.md`):
    ```sql
    INSERT INTO user_last_checkins (user_id, last_geog, last_accuracy_m, last_checked_at)
    VALUES ($1, ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326)::geography, $4::int, $5::timestamptz)
@@ -1456,7 +1436,7 @@ interface WalletService {
   /** Cửa DUY NHẤT thay đổi số dư. Bọc SELECT wallet_apply(...). Phải được gọi trong giao dịch của nghiệp vụ. */
   apply(trx, a: { userId: string; currency: 'DOM_LUA'; delta: number; txType: TxType; refType: string; refId: string; idempotencyKey: string }): Promise<number>;
 }
-type TxType = 'QUEST_REWARD' | 'UNLOCK_SPEND' | 'REFERRAL_REWARD' | 'PIONEER_REWARD' | 'ACCOUNT_DELETED' | 'ADMIN_ADJUST';
+type TxType = 'WELCOME_BONUS' | 'QUEST_REWARD' | 'UNLOCK_SPEND' | 'REFERRAL_REWARD' | 'PIONEER_REWARD' | 'ACCOUNT_DELETED' | 'ADMIN_ADJUST';
 ```
 
 Trình tự của `RemoteUnlockService.unlock` — một giao dịch, đúng trình tự ghi ở `06a` mục A7 (khối chú thích "Trình tự mở khóa từ xa bằng Đốm Lửa"):
@@ -1679,9 +1659,12 @@ SELECT p.code, p.name, COALESCE(x.n, 0) AS count, x.first_at
 
 **Thiết kế**
 - Chuẩn hóa số điện thoại di động Việt Nam về dạng `+84xxxxxxxxx` (9 chữ số sau `+84`, đầu `3|5|7|8|9`). Tính `phoneHash = hashPhone(e164)`.
-- **Kiểm tra chống trùng & chống xóa nick lách phạt**:
+- **Kiểm tra chống trùng, cooldown 30 ngày & chống xóa nick lách phạt**:
   1. Nếu tồn tại dòng trong `users` có `phone_hash = $1` (khác người dùng hiện tại) → `409 PHONE_ALREADY_USED`.
-  2. Kiểm tra thêm trong `compliance_account_archives` (mục A11): nếu có dòng `phone_hash = $1` mà `posting_suspended_until > now()` → từ chối với `403 POSTING_SUSPENDED` (ngăn kẻ vi phạm xóa tài khoản rồi lập tài khoản mới bằng cùng số điện thoại để đăng bài tiếp).
+  2. Kiểm tra thêm trong `compliance_account_archives` (mục A11):
+     - Nếu có dòng `phone_hash = $1` mà `was_account_suspended = true` hoặc `posting_suspended_until > now()` → từ chối với `403 POSTING_SUSPENDED` (ngăn kẻ vi phạm xóa tài khoản rồi lập tài khoản mới bằng cùng SIM để lách án phạt).
+     - Nếu có dòng `phone_hash = $1` mà `phone_cooldown_until > now()` → từ chối với `403 FORBIDDEN` (hoặc `429 RATE_LIMITED`) kèm thông báo số điện thoại vừa gắn với tài khoản đã xóa cần chờ đủ `BUSINESS_RULES.DELETED_PHONE_COOLDOWN_DAYS` (30 ngày) mới dùng lại được.
+     - Nếu qua hết các chốt trên (sau 30 ngày) và `dismissed_urgent_reports_count > 0`, kế thừa số đếm báo cáo khẩn bị bác vào hồ sơ kiểm soát lạm dụng (`S5-04`).
 - Giới hạn gửi mã: tối đa `3` lần/số/ngày và `5` lần/thiết bị/ngày (`ACCOUNT.OTP_PER_PHONE_PER_DAY`, `OTP_PER_DEVICE_PER_DAY`). Mã 6 chữ số ngẫu nhiên (nguồn ngẫu nhiên mật mã) lưu băm trong bộ nhớ tiến trình kèm hạn 5 phút, tối đa 5 lần đoán sai là hủy mã. Mã mất khi API khởi động lại — người dùng chỉ việc gửi lại; chấp nhận được khi chạy một instance (KT-06).
 - `OtpProvider`: `OTP_PROVIDER=console` in mã ra log dev; trên production dùng `ZaloZnsOtpProvider` (gửi ZNS OTP ~300 đ/tin, nếu thuê bao không nhận được qua Zalo thì gọi kênh SMS dự phòng — tài liệu `09a` mục 1 & `14` mục 2.3).
 - Khi `POST /me/phone/verify` đúng: cập nhật `phone_hash`, `phone_encrypted = encryptPhone(e164)`, `phone_verified_at = now()`, `age_confirmed_at = now()` và ghi một dòng `compliance_security_logs` (`PHONE_VERIFIED`) trong cùng giao dịch.
@@ -1741,7 +1724,8 @@ SELECT p.code, p.name, COALESCE(x.n, 0) AS count, x.first_at
 - Qua được luật cứng (trong một giao dịch khóa dòng `wallets` của tác giả):
   1. Kiểm tra `phone_verified_at IS NOT NULL`, `posting_suspended_until`, và số bài gửi trong ngày giờ Việt Nam `< 3`.
   2. Gọi `StoryWriteService` ghi `stories` (`status = 'PENDING_MODERATION'`), `story_bodies`, `story_locations_private` (kèm `editor_telemetry`), tạo một dòng `moderation_jobs` (`job_status = 'QUEUED'`), ghi nhật ký tuân thủ `STORY_SUBMITTED`.
-- Khi sửa truyện đã đăng (`PATCH /stories/:id`): theo quyết định thiết kế số 2 ở mục 0, chuyển `status = 'PENDING_MODERATION'`, làm mới cụm tỉnh, tạo `moderation_jobs` mới và ghi `STORY_UPDATED`. Truyện tạm rời bản đồ và rời Túi Ký Ức của người đọc (`S3-05`) cho tới khi bản sửa được duyệt.
+- Khi sửa truyện đã đăng (`PATCH /stories/:id`): theo quyết định thiết kế số 2 ở mục 0, **không** rút truyện khỏi bản đồ hay Túi Ký Ức; bản sửa được lưu vào `story_bodies.pending_revision_json` (giữ bản `PUBLISHED` hiện tại hiển thị bình thường cho tới khi duyệt), tạo `moderation_jobs` mới và ghi `STORY_UPDATED`. Chỉ khi truyện đang ở `DRAFT` hoặc `NEEDS_REVISION` mới ghi thẳng vào `stories`/`story_bodies`.
+- Khi tác giả tự xóa truyện (`DELETE /stories/:id`): nếu truyện chưa có người dùng khác mở khóa trả phí (`DOM_LUA` / `XU_VANG`), chuyển `status = 'REMOVED'`; nếu đã có người đọc mở khóa trả phí, thông báo không thể gỡ mất nội dung của người đã mua (chỉ gỡ được toàn bộ tác giả thông qua quy trình ẩn danh khi xóa tài khoản hoặc báo cáo Admin nếu có lỗi nghiêm trọng).
 - **Khiếu nại quyết định kiểm duyệt** (quyết định thiết kế số 9 ở mục 0): Phase 1A không có endpoint và không có bảng lưu khiếu nại. Truyện ở trạng thái *Bị từ chối* có nút **Khiếu nại**, mở trình soạn thư của máy, điền sẵn mã truyện và gửi tới email liên hệ của công ty ghi trong Điều khoản sử dụng mục 8; Founder trả lời trong 48 giờ và ghi kết quả vào `admin_audit_logs` khi đổi quyết định.
 
 **Bẫy & ca biên**: dùng chính UUID trong `Idempotency-Key` làm `stories.id`; mạng chập chờn gửi lại lần hai thì trả lại dòng đã tạo, không tính mất 2 suất trong giới hạn 3 bài/ngày.
@@ -1784,7 +1768,9 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 - `submit-result` kiểm JSON bằng `rubric-schema`, lưu `ai_scores_json`, `ai_verdict`, `ai_model`, rồi gọi `S4-05`. Việc không còn do worker này giữ (đã hết hạn và bị bên khác nhận) → `409`, worker bỏ kết quả.
 
 **Thiết kế**
-- **Vòng lặp worker trên máy 8 GB VRAM** (tuần tự từng bài): `lease-batch` → Ollama `/api/embed` với `bge-m3` → `similarity` → Ollama `/api/chat` với model đã chọn ở `S0-04` (`format` = JSON Schema, `temperature = 0`), trong đó `max_similarity` nằm trong dữ liệu đầu vào đúng khuôn tài liệu `11` mục 6 → `submit-result`. Hết lô thì gọi lần cuối với `keep_alive: 0` để nhả VRAM. Hàng đợi trống thì ngủ 20 giây rồi hỏi lại.
+- **Vòng lặp worker trên máy 8 GB VRAM** (xử lý lô 2 pha để tránh nạp/xả model mỗi bài):
+  - **Pha 1 (Embedding)**: kéo lô tối đa `10` bài (`lease-batch`) → gọi Ollama `/api/embed` với `bge-m3` cho toàn bộ lô → gửi `POST /similarity` lấy `max_similarity` cho từng bài → gọi một lệnh `keep_alive: 0` để xả hẳn `bge-m3` khỏi VRAM.
+  - **Pha 2 (LLM chấm rubric)**: nạp model đã chọn ở `S0-04` (`qwen3.5:9b`, `format` = JSON Schema, `temperature = 0`), chạy lần lượt từng bài trong lô với `max_similarity` gắn vào prompt (`11` mục 6) → `submit-result`. Hết lô gọi `keep_alive: 0` nhả VRAM rồi ngủ 20 giây nếu hàng đợi trống. *(Nếu Sprint 4 trễ tiến độ, áp dụng phương án tinh gọn ở `08` mục 3: tạm gọi API LLM trả phí rẻ trong chế độ Bóng và dời Pull-Worker sang sau.)*
 - Cửa sổ ngữ cảnh: `num_ctx = 8192` mặc định; bài có `word_count > 1800` gửi `options.num_ctx = 12288` (đường `/api/chat` gốc của Ollama nhận tham số này theo từng yêu cầu; đổi cỡ ngữ cảnh làm Ollama nạp lại model một lần). Sau mỗi lần gọi, so `prompt_eval_count` với `num_ctx`: chạm trần thì coi là bị cắt, không gửi kết quả, để việc quay lại hàng đợi.
 - **Đường dự phòng trên API (`FallbackModerationJob`)**: chạy mỗi 5 phút. Nhận khoán dưới tên `api-fallback` bằng chính cơ chế `SKIP LOCKED` (đã chạy thử), để worker local bật lên cùng lúc không chấm trùng:
   ```sql
@@ -1850,7 +1836,7 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
   2. Bản đồ MapLibre hiển thị **cả điểm gốc (`raw_submitted_geog` chấm đỏ) lẫn vòng tròn vùng mờ (`display_geog` + thanh kéo chỉnh `unlock_radius_m` từ `max(200, độ lệch hiện tại + 50)` tới 500 m, lưu qua `StoryWriteService.adjustFuzzyZone`)**.
   3. Bốn trục điểm AI, mã vi phạm gợi ý, cờ hành vi, 3 truyện có độ tương đồng vector cao nhất.
 - Bốn thao tác quyết định (trong một giao dịch):
-  - **Duyệt** / **Duyệt & chỉnh bán kính**: chuyển `stories.status = 'PUBLISHED'`, `published_at = COALESCE(published_at, now())` (truyện sửa lại được duyệt giữ ngày đăng gốc, không nhảy lên đầu luồng *Mới nhất*), nâng `users.is_creator = true`, cập nhật `trust_level` theo tài liệu `11` mục 3.3, làm mới `map_province_clusters`. Kiểm tra thưởng **Người Khai Mở** (xem thêm `S5-06`).
+  - **Duyệt** / **Duyệt & chỉnh bán kính**: nếu truyện đang có `story_bodies.pending_revision_json` (bản sửa của truyện đã xuất bản), ghi đè nội dung/vùng đất từ `pending_revision_json` sang `stories`/`story_bodies` và đặt `pending_revision_json = NULL`, giữ nguyên `published_at` gốc (không nhảy lên đầu luồng *Mới nhất*). Với truyện mới: chuyển `stories.status = 'PUBLISHED'`, `published_at = now()`, nâng `users.is_creator = true`, cập nhật `trust_level` theo tài liệu `11` mục 3.3, làm mới `map_province_clusters`, kiểm tra thưởng **Người Khai Mở** (`S5-06`).
   - **Trả về sửa (`NEEDS_REVISION`)** / **Từ chối (`REJECTED`)**: bắt buộc chọn mã lý do và lời nhắn lịch sự gửi tác giả.
   - **Mọi quyết định** đều ghi **1 dòng `moderation_training_samples`** (ảnh chụp bài đã loại bỏ định danh tác giả và tọa độ gốc, `ai_output`, `human_verdict`, `ai_agreed`) và **1 dòng `admin_audit_logs`**. Nếu `human_verdict` khác `ai_verdict` thì bắt buộc nhập `human_reason`.
 
@@ -2002,7 +1988,7 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 
 **Thiết kế**
 - Cây tối đa 2 cấp: nếu `parent_id` được gửi lên mà bản thân dòng cha đã có `parent_id IS NOT NULL` thì gán về gốc cấp 1 và buộc cùng `is_spoiler_zone` với dòng cha.
-- Trước khi lưu: chạy luật cứng Tầng 1 (chặn SĐT, đường dẫn web, từ cấm), kiểm tra giới hạn `10` bình luận trong 60 phút gần nhất của người dùng, lưu `compliance_security_logs` (`COMMENT_POSTED`), cập nhật `stories.comment_count` (chỉ đếm `status = 'VISIBLE'`).
+- Trước khi lưu: chạy hàm `checkCommentHardRules` từ `@nghe-ke/shared` (chặn SĐT, địa chỉ, đường dẫn web ngoài `EXTERNAL_URL`, từ ngữ chửi thề/thô tục, miệt thị, kích động — vì bình luận không qua LLM), kiểm tra giới hạn `10` bình luận trong 60 phút gần nhất của người dùng, lưu `compliance_security_logs` (`COMMENT_POSTED`), cập nhật `stories.comment_count` (chỉ đếm `status = 'VISIBLE'`).
 - Tác giả ẩn bình luận dưới truyện của mình: đặt `status = 'HIDDEN_MOD'`, giảm `comment_count`, ghi một dòng vào `admin_audit_logs` để lưu vết.
 - Đọc bình luận (đã chạy thử phần lọc tầng, lọc chặn và phân trang; `$3` là người xem, có thể `NULL` với khách):
   ```sql
@@ -2036,7 +2022,7 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 **Thiết kế**
 - **Báo cáo (`POST /reports`)**: yêu cầu đã xác thực SĐT để chống phá hoại bằng tài khoản rác (PRD Phân hệ 1). Khách hoặc thành viên chưa xác thực muốn phản ánh khẩn về nhà ở của mình dùng trang web `/lien-he-khan`: trang hiện email liên hệ của công ty kèm thư điền sẵn đường dẫn truyện; Founder tạm ẩn truyện bằng thao tác Admin. Không lưu loại báo cáo này vào bảng `reports` vì `reporter_id` là bắt buộc (quyết định thiết kế số 9 ở mục 0).
   - **Quy tắc khẩn cấp số 1 (`reason_code = 'ABOUT_ME_OR_MY_PLACE'` trên `STORY`)**: ngay trong cùng giao dịch nhận báo cáo, đặt `stories.status = 'HIDDEN_PENDING_REVIEW'`, làm mới `map_province_clusters` để truyện **biến mất ngay khỏi bản đồ và bảng tin**, đồng thời bắn cảnh báo tức thì cho Founder (PRD Phân hệ 3 mục 7 & tài liệu `14` mục 6.3). Ghim trên bản đồ biến mất ngay vì truy vấn ghim lọc theo `status`; số đếm cụm tỉnh cập nhật trong vòng một phút qua `MapRefreshScheduler`.
-  - **Chống lạm dụng nút khẩn cấp**: mỗi tài khoản tối đa `SOCIAL.URGENT_REPORTS_PER_DAY` (3) báo cáo loại này mỗi ngày Việt Nam (vượt → `DAILY_LIMIT_REACHED`). Tài khoản đã có `SOCIAL.URGENT_REPORT_DISMISSALS_TO_REVOKE` (2) báo cáo loại này bị bác (`RESOLVED_DISMISSED`) thì báo cáo mới vẫn vào đầu hàng duyệt nhưng **không** tự ẩn truyện. Thiếu hai giới hạn này, một tài khoản có thể dùng nút khẩn để ẩn hàng loạt truyện của người khác.
+  - **Chống lạm dụng nút khẩn cấp**: mỗi tài khoản tối đa `SOCIAL.URGENT_REPORTS_PER_DAY` (3) báo cáo loại này mỗi ngày Việt Nam (vượt → `DAILY_LIMIT_REACHED`). Tài khoản đã có `SOCIAL.URGENT_REPORT_DISMISSALS_TO_REVOKE` (2) báo cáo loại này bị bác (`RESOLVED_DISMISSED`) — kể cả kế thừa từ tài khoản đã xóa cùng số điện thoại trong `compliance_account_archives` — thì báo cáo mới vẫn vào đầu hàng duyệt nhưng **không** tự ẩn truyện. Thiếu hai giới hạn này, một tài khoản có thể dùng nút khẩn để ẩn hàng loạt truyện của người khác.
   - **Quy tắc tự ẩn bình luận**: khi một bình luận nhận đủ `3` dòng `reports` từ 3 tài khoản đã xác thực khác nhau (`SOCIAL.AUTO_HIDE_REPORTS`), đặt `comments.status = 'HIDDEN_AUTO'` và cập nhật lại `comment_count`. Đếm lại trong cùng giao dịch nhận báo cáo (đã chạy thử: báo cáo của tài khoản chưa xác thực không tính, báo cáo lặp không tính, đủ 3 thì ẩn):
     ```sql
     UPDATE comments c
@@ -2120,10 +2106,10 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 
 **Tệp**
 - `apps/api/src/modules/stories/public-web.controller.ts`
-- `apps/web/app/{truyen/[slug]/page.tsx, truyen/[slug]/opengraph-image.tsx, tinh/[slug]/page.tsx, phuong-xa/[slug]/page.tsx, sitemap.ts, robots.ts}`
+- `apps/web/src/app/{truyen/[slug]/page.tsx, truyen/[slug]/opengraph-image.tsx, tinh/[provinceSlug]/page.tsx, tinh/[provinceSlug]/[wardSlug]/page.tsx, sitemap.ts, robots.ts}`
 
 **Thiết kế**
-- Web Next.js **chỉ gọi API NestJS**, không kết nối thẳng PostgreSQL (KT-07), đệm ISR `revalidate = 300` giây. Dùng `GET /stories/:idOrSlug/preview` (chung với app, không cần endpoint riêng cho web) và một endpoint công khai mới `GET /places/:provinceCode/stories?ward=&cursor=` cho trang tổng hợp tỉnh, phường/xã (chỉ trả thẻ truyện công khai; đã bổ sung vào tài liệu `06` mục 5.3).
+- Web Next.js **chỉ gọi API NestJS**, không kết nối thẳng PostgreSQL (KT-07), đệm ISR `revalidate = 300` giây. Dùng `GET /stories/:idOrSlug/preview` (chung với app, không cần endpoint riêng cho web) và endpoint công khai `GET /places/:provinceCode/stories?ward_code=&cursor=` cho trang tổng hợp tỉnh, phường/xã (route `/tinh/[provinceSlug]/[wardSlug]` dùng `ward_code` từ `stories` để không bị xung đột giữa các phường/xã trùng tên ở nhiều tỉnh khác nhau; đã bổ sung vào tài liệu `06` mục 5.3).
 - Webhook làm mới đệm (`POST /api/revalidate` trên `apps/web`) yêu cầu khóa bí mật dùng chung giữa API và web; API gọi nó ngay khi một truyện đổi khỏi trạng thái `PUBLISHED`.
 - Trang `/truyen/[slug]` hiển thị tiêu đề, vùng đất, nhãn nguồn gốc, đúng **20% đoạn đọc thử (`hook_preview_content`)**, lớp mờ dần và khung kêu gọi tải/mở ứng dụng Nghe Kể để đọc trọn vẹn. Nhúng dữ liệu có cấu trúc `Article` (JSON-LD).
 - `opengraph-image.tsx` (Next.js `ImageResponse`): sinh ảnh xem trước `1200×630` tông Giấy Dó + tiêu đề + tên vùng đất để chia sẻ lên Facebook/Zalo luôn hiện thẻ đẹp.
@@ -2173,17 +2159,39 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 
   ```sql
   -- $1 = user_id, $2 = ip, $3 = user_agent
-  -- <tập gỡ> = SELECT id FROM stories
-  --             WHERE author_id = $1 AND status <> 'REMOVED' AND (status <> 'PUBLISHED' OR <lựa chọn> = 'remove')
-  --   (bản nháp, đang chờ duyệt, cần sửa, bị từ chối, tạm ẩn: luôn gỡ; đã xuất bản: gỡ khi chọn 'remove')
+  -- <tập gỡ> = SELECT s.id FROM stories s
+  --             WHERE s.author_id = $1 AND s.status <> 'REMOVED'
+  --               AND (
+  --                 s.status <> 'PUBLISHED'
+  --                 OR (
+  --                   <lựa chọn> = 'remove'
+  --                   AND NOT EXISTS (
+  --                     SELECT 1 FROM story_unlocks u
+  --                      WHERE u.story_id = s.id AND u.user_id <> $1
+  --                        AND u.unlock_method IN ('DOM_LUA', 'XU_VANG')
+  --                   )
+  --                 )
+  --               )
+  --   (bản nháp, đang chờ duyệt, cần sửa, bị từ chối, tạm ẩn: luôn gỡ;
+  --    đã xuất bản: gỡ khi chọn 'remove' VÀ chưa có người khác mở khóa trả phí —
+  --    truyện đã có người trả điểm/Xu mở khóa tự động giữ lại dưới tên "Người kể ẩn danh")
 
   -- 0. Khóa người dùng
   SELECT 1 FROM wallets WHERE user_id = $1 FOR UPDATE;
 
-  -- 1. Pha 2 làm trước: phải đọc SĐT trước khi xóa trắng
-  INSERT INTO compliance_account_archives (user_id, phone_hash, phone_encrypted, phone_verified_at, posting_suspended_until)
-  SELECT id, phone_hash, phone_encrypted, phone_verified_at, posting_suspended_until
-    FROM users WHERE id = $1 AND phone_hash IS NOT NULL;
+  -- 1. Pha 2 làm trước cho MỌI tài khoản xóa: lưu thông tin định danh pháp lý tối thiểu (mã hóa) + trạng thái khóa
+  INSERT INTO compliance_account_archives (
+      user_id, username_encrypted, email_encrypted, provider_subjects_encrypted,
+      phone_hash, phone_encrypted, phone_verified_at, posting_suspended_until,
+      was_account_suspended, dismissed_urgent_reports_count, phone_cooldown_until
+  )
+  SELECT u.id, $4::bytea, $5::bytea, $6::bytea,
+         u.phone_hash, u.phone_encrypted, u.phone_verified_at, u.posting_suspended_until,
+         (u.status = 'SUSPENDED'),
+         (SELECT count(*)::int FROM reports r
+           WHERE r.reporter_id = u.id AND r.reason_code = 'ABOUT_ME_OR_MY_PLACE' AND r.status = 'RESOLVED_DISMISSED'),
+         CASE WHEN u.phone_hash IS NOT NULL THEN now() + interval '30 days' ELSE NULL END
+    FROM users u WHERE u.id = $1 AND u.status <> 'DELETED';
   INSERT INTO compliance_security_logs (user_id, action_type, ip_address, user_agent)
   VALUES ($1, 'ACCOUNT_DELETED', $2::inet, $3::varchar);
 
@@ -2353,7 +2361,7 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 Thiết kế Phase 1A ở trên đã chừa sẵn các chốt cắm để khi đạt **Cổng C** và cầm trên tay **Giấy phép cung cấp dịch vụ mạng xã hội**, việc mở Phase 1B không phải sửa lại bất kỳ bảng hay API cũ nào:
 
 1. **Chạy migration Phần B không gián đoạn**: chỉ cần chép `packages/db/migrations-phase-1b/0100_phase_1b.sql` sang `packages/db/migrations/0003_phase_1b.sql` rồi triển khai; 5 bảng mới (`iap_transactions`, `vip_subscriptions`, `vip_read_logs`, `royalty_accruals`, `creator_payouts`) nối khóa ngoại sạch vào `users` và `stories`, còn 3 cột số dư `xu_vang_balance`, `ngoc_ke_balance`, `ngoc_ke_pending` cùng hàm `wallet_apply` đã có sẵn từ ngày đầu.
-2. **Webhook RevenueCat chống lặp (`Sprint 7`)**: dùng `store_transaction_id UNIQUE` trong `iap_transactions` và truyền khóa `iap:<store>:<store_transaction_id>` vào `wallet_apply`. Khi nhận sự kiện hoàn tiền (`REFUND`), đảo trạng thái `iap_transactions.status = 'REFUNDED'`, trừ lại `XU_VANG` (tối đa về 0 và gắn cờ cảnh báo gian lận nếu đã tiêu hết) và chuyển các dòng `royalty_accruals` đang `PENDING` của giao dịch đó sang `REVERSED`.
+2. **Webhook RevenueCat chống lặp (`Sprint 7`)**: dùng `store_transaction_id UNIQUE` trong `iap_transactions` và truyền khóa `iap:<store>:<store_transaction_id>` vào `wallet_apply`. Khi nhận sự kiện hoàn tiền (`REFUND`), đảo trạng thái `iap_transactions.status = 'REFUNDED'`, trừ lại `XU_VANG` (nếu `xu_vang_balance < xu_granted` thì chỉ trừ số dư còn lại về `0` qua `wallet_apply` để không vỡ constraint, đồng thời thu hồi các dòng `story_unlocks` mở bằng `XU_VANG` tương ứng và gắn cờ cảnh báo gian lận). Với tác giả: các dòng `royalty_accruals` đang `PENDING` chuyển sang `REVERSED` và trừ `ngoc_ke_pending`; nếu đã quá 14 ngày (`AVAILABLE` hoặc đã rút), trừ vào `ngoc_ke_balance` (nếu còn) hoặc chuyển phần thiếu sang `CLAWBACK_OWED` (`clawback_remaining_ngoc`) để khấu trừ vào kỳ chi trả kế tiếp.
 3. **Chia quỹ VIP theo từng hội viên (`Sprint 8`)**: tác vụ cuối tháng duyệt từng hội viên `u` có gói hoạt động trong tháng, đếm số dòng hợp lệ của `u` trong `vip_read_logs` (chỉ tính truyện có tác giả `is_system_account = false`), trích `40%` doanh thu ròng thực nhận của gói `u` chia tỷ lệ cho từng tác giả; nếu mẫu số bằng `0` thì hạch toán vào tài khoản Quỹ Khuyến Khích Sáng Tác (PRD mục 3.3).
 4. **Lệnh rút tiền & khấu trừ thuế TNCN tự động (`Sprint 8`, khớp Luật Thuế TNCN 109/2025/QH15 ở tài liệu `09` mục 7)**:
    - Tác vụ hằng ngày chuyển các dòng `royalty_accruals` có `status = 'PENDING' AND available_at <= now()` (đã qua 14 ngày giữ) từ `NGOC_KE_PENDING` sang `NGOC_KE` qua hai lệnh `wallet_apply` trong cùng một giao dịch.
@@ -2361,7 +2369,7 @@ Thiết kế Phase 1A ở trên đã chừa sẵn các chốt cắm để khi đ
      - Nếu `gross_vnd >= 5_000_000` (từ 5 triệu đồng/lần chi trả trở lên): `tax_withheld_vnd = round(gross_vnd * 0.10)`, `net_vnd = gross_vnd - tax_withheld_vnd`.
      - Nếu `gross_vnd < 5_000_000`: `tax_withheld_vnd = 0`, `net_vnd = gross_vnd`.
    - Sổ cái giao dịch tiền thật và bảng `creator_payouts` không bao giờ bị tác vụ dọn dẹp xóa trước mốc **10 năm** theo Luật Kế toán.
-5. **Bật Phase 1B bằng một bản app mới, không bằng cờ ẩn**: SDK RevenueCat và AdMob là module gốc nên phải nằm trong một bản build mới và qua duyệt Store. **Không** đưa hai SDK này vào bản 1A dù để ẩn (quy tắc 6 của `CLAUDE.md`; tài liệu `09` mục 3 mốc M2 yêu cầu không có tính năng thu tiền khi chỉ có Giấy xác nhận thông báo). Server bật song song bằng `GET /config` → `{ phase: '1B', unlock_methods: ['DOM_LUA', 'XU_VANG', 'VIP_PASS'] }`; bản app 1A cũ vẫn chạy bình thường vì chỉ đọc `dom_lua_price`.
+5. **Bật Phase 1B bằng một bản app mới, không bằng cờ ẩn**: SDK RevenueCat và AdMob là module gốc nên phải nằm trong một bản build mới và qua duyệt Store. **Không** đưa hai SDK này vào bản 1A dù để ẩn (quy tắc 6 của `AGENTS.md`; tài liệu `09` mục 3 mốc M2 yêu cầu không có tính năng thu tiền khi chỉ có Giấy xác nhận thông báo). Server bật song song bằng `GET /config` → `{ phase: '1B', unlock_methods: ['DOM_LUA', 'XU_VANG', 'VIP_PASS'] }`; bản app 1A cũ vẫn chạy bình thường vì chỉ đọc `dom_lua_price`.
 6. **Các chỗ mở rộng đã chừa sẵn trong code 1A**:
 
    | Chỗ | Ở Phase 1A | Thêm ở Phase 1B |
@@ -2387,8 +2395,8 @@ Chép nguyên thẻ tương ứng dưới đây khi giao từng việc cho AI Ag
 ### Thẻ `S0-01` — Repo, Monorepo & CI
 ```text
 Sprint: 0 — Việc: S0-01 (Repo, monorepo, CI)
-Đọc trước: CLAUDE.md, docs/04 mục 7, docs/10 mục 3–6, docs/15 mục 1.1, 2.1–2.4 và S0-01
-Phạm vi: cấu hình gốc tại C:\dev\nghe-ke, .github/workflows/ci.yml, tools/check-*.mjs, packages/shared (business-rules, error-codes, schemas/common)
+Đọc trước: AGENTS.md, docs/04 mục 7, docs/10 mục 3–6, docs/15 mục 1.1, 2.1–2.4 và S0-01
+Phạm vi: cấu hình gốc tại C:\dev\nghe-ke, .github/workflows/ci.yml, tools/check-*.mjs, packages/shared (business-rules, error-codes, schemas)
 Không đụng tới: nghiệp vụ của apps/api, apps/mobile, apps/web ngoài khung cấu hình tối thiểu để kiểm tra kiểu
 Tiêu chí nghiệm thu:
 - Monorepo nằm ở đường dẫn không dấu ngoài OneDrive; có đủ script lint, typecheck, test, check:restricted, check:deps.
@@ -2472,12 +2480,12 @@ Xong khi: toàn bộ test tích hợp PGlite của S1-01 chạy xanh.
 
 ### Thẻ `S1-02` — Đăng nhập Google & Apple, xoay vòng Refresh Token
 ```text
-Sprint: 1 — Việc: S1-02 (Đăng nhập Google/Apple, tạo ví 0đ, xoay vòng & thu hồi chuỗi token)
+Sprint: 1 — Việc: S1-02 (Đăng nhập Google/Apple, tạo ví +40 Đốm Lửa chào mừng, xoay vòng & thu hồi chuỗi token)
 Đọc trước: docs/04 Phân hệ 6, docs/09 mục 3–4, docs/10 KT-08 & mục 9, docs/15 S1-02
 Phạm vi: packages/shared/src/schemas/auth.ts, apps/api/src/modules/auth/, apps/api/src/common/auth/
 Không đụng tới: apps/mobile, modules/unlock
 Tiêu chí nghiệm thu:
-- Xác minh chuẩn ID token Google và Apple; lần đăng nhập đầu tạo đồng bộ users + wallets (0đ) + 2 user_consents + nhật ký SIGN_IN.
+- Xác minh chuẩn ID token Google và Apple; lần đăng nhập đầu tạo đồng bộ users + wallets (cộng +40 Đốm Lửa WELCOME_BONUS qua wallet_apply) + 2 user_consents + nhật ký SIGN_IN.
 - JWT 15 phút; refresh token 30 ngày lưu băm SHA-256; dùng lại refresh token cũ lập tức thu hồi toàn bộ chuỗi family_id.
 Xong khi: test PGlite + test 10 yêu cầu đồng thời trên PostgreSQL thật + expectNoLeak chạy xanh.
 ```
@@ -2490,7 +2498,7 @@ Phạm vi: packages/shared/src/schemas/me.ts, apps/api/src/modules/account/, app
 Không đụng tới: apps/mobile
 Tiêu chí nghiệm thu:
 - Mã hóa SĐT AES-256-GCM + băm HMAC-SHA256; GET /me chỉ trả 3 số cuối SĐT.
-- DELETE /me thực hiện trong 1 giao dịch: đóng băng SĐT vào compliance_account_archives (24 tháng), ghi nhật ký ACCOUNT_DELETED, đưa ví về 0 qua wallet_apply, xóa phiên và xóa trắng dòng users.
+- `DELETE /me` thực hiện trong 1 giao dịch: đóng băng định danh tối thiểu vào compliance_account_archives (24 tháng, kèm cooldown SĐT 30 ngày), ghi nhật ký ACCOUNT_DELETED, đưa ví về 0 qua wallet_apply, xóa phiên và xóa trắng dòng users.
 Xong khi: toàn bộ test PGlite và expectNoLeak của S1-03 chạy xanh.
 ```
 

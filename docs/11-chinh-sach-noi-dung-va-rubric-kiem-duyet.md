@@ -48,7 +48,7 @@
 | Tầng | Chạy ở đâu | Kiểm tra gì | Kết quả |
 | :--- | :--- | :--- | :--- |
 | **0 — Điều kiện tài khoản** | API, tức thì | Đã xác thực SĐT; tối đa 3 truyện/ngày; tài khoản không bị khóa quyền đăng | Chặn kèm lý do |
-| **1 — Luật cứng** | API, tức thì, **trước khi nhận bài** | Regex SĐT (cả SĐT viết bằng chữ), CCCD, biển số; số nhà + từ khóa tiêu cực trong truyện vùng mờ; họ tên người + địa chỉ dạng "số 12 hẻm 4"; tên gọi nước ngoài của Hoàng Sa, Trường Sa, Biển Đông; phát biểu quy quần đảo cho nước khác hoặc vô chủ; mời gọi mê tín kèm cách liên hệ/thanh toán; hù dọa ép chia sẻ; danh sách từ cấm | Báo ngay trên màn hình soạn thảo, chưa tạo việc kiểm duyệt. Phần lớn luật là `REVISE` (sửa chi tiết là gửi lại được); ba luật **phát biểu sai chủ quyền, mê tín thu tiền, hù dọa ép chia sẻ** là `REJECT` (nội dung tự thân vi phạm) |
+| **1 — Luật cứng** | API, tức thì, **trước khi nhận bài** | Regex SĐT (cả SĐT viết bằng chữ), CCCD, biển số; số nhà + từ khóa tiêu cực trong truyện vùng mờ; họ tên người + địa chỉ dạng "số 12 hẻm 4" (hoặc địa chỉ số kèm điều tiếng); đường dẫn web ngoài (`EXTERNAL_URL`); tên gọi nước ngoài của Hoàng Sa, Trường Sa, Biển Đông; phát biểu quy quần đảo cho nước khác hoặc vô chủ; mời gọi mê tín kèm cách liên hệ/thanh toán; hù dọa ép chia sẻ; danh sách từ cấm | Báo ngay trên màn hình soạn thảo, chưa tạo việc kiểm duyệt. Phần lớn luật là `REVISE` (sửa chi tiết là gửi lại được); ba luật **phát biểu sai chủ quyền, mê tín thu tiền, hù dọa ép chia sẻ** và **số nhà/địa chỉ cụ thể kèm điều tiếng** là `REJECT` (nội dung tự thân vi phạm) |
 | **1b — Cờ chủ đề nhạy cảm** | API/worker, tức thì | Nhắc biển đảo, chủ quyền; danh nhân/sự kiện lịch sử **kèm** từ ngữ phủ nhận ("thực chất", "bịa", "tô vẽ"…); họ tên người có thể đang sống; tên + lớp của trẻ em; điều tiếng gắn với cửa hàng/hộ gọi được tên; tự tử; trèo, lẻn vào nơi nguy hiểm; máu me; kêu gọi tụ tập; miệt thị vùng miền, dân tộc | **Không chặn tác giả** (nhắc tới chủ đề không phải vi phạm). Bài có cờ không bao giờ được tự `APPROVE`. Cờ hiện cho người duyệt; **không** gửi cho model (thử ngày 20/11: gửi gợi ý làm model REJECT nhầm bài nhắc Trường Sa đúng chủ quyền) |
 | **2 — Hành vi & trùng lặp** | Worker | `paste_ratio`, thời gian soạn, tần suất đăng, số tỉnh khác nhau trong 24 giờ; độ tương đồng vector với kho truyện | Sinh cờ `tier_flags` |
 | **3 — LLM chấm rubric** | Worker | 4 trục điểm ở mục 4 | JSON theo mục 5 |
@@ -244,7 +244,7 @@ Mỗi tháng thay 1–2 ví dụ bằng ca thật mà AI từng chấm sai.
 
 Bình luận nhiều và ngắn nên dùng cơ chế nhẹ, không qua LLM:
 
-1. **Trước khi đăng**: luật cứng tầng 1 (SĐT, đường dẫn, từ cấm); giới hạn 10 bình luận/giờ; tài khoản phải xác thực SĐT.
+1. **Trước khi đăng**: chạy hàm riêng `checkCommentHardRules` (gồm toàn bộ luật cứng Tầng 1 như SĐT, CCCD, địa chỉ, đường dẫn web ngoài `EXTERNAL_URL`, chủ quyền, mê tín **cộng thêm** chặn từ ngữ chửi thề/thô tục, miệt thị vùng miền và kích động chính trị vì bình luận không qua LLM); giới hạn 10 bình luận/giờ; tài khoản phải xác thực SĐT.
 2. **Sau khi đăng**: bình luận nhận báo cáo từ **3 tài khoản đã xác thực khác nhau** thì tự ẩn và vào hàng duyệt tay.
 3. Tác giả truyện được ẩn bình luận dưới truyện của mình; việc ẩn có ghi nhật ký.
 4. Không thưởng Đốm Lửa cho bình luận, để không tạo động cơ spam.

@@ -1,22 +1,22 @@
 # ĐÁNH GIÁ NGUỒN TILE BẢN ĐỒ & THIẾT KẾ LỚP NHÃN CHỦ QUYỀN (S0-03) — DỰ ÁN "NGHE KỂ"
 
-- **Phiên bản**: 1.0 (17/11/2026)
-- **Mục đích**: Đánh giá kỹ thuật, pháp lý chủ quyền và chi phí giữa các phương án bản đồ cho `@maplibre/maplibre-react-native` và MapLibre GL JS (Web Admin), chốt kiến trúc **Tự chủ PMTiles trên Cloudflare R2 kết hợp Nhà cung cấp trong nước** để chi phí ở 5.000–50.000 MAU gần bằng **0 đồng** và chủ quyền biển đảo kiểm soát **100% nội bộ**.
+- **Phiên bản**: 1.1 (21/11/2026) — cập nhật thứ tự ưu tiên Phase 1A
+- **Mục đích**: Đánh giá kỹ thuật, pháp lý chủ quyền và chi phí giữa các phương án bản đồ cho `@maplibre/maplibre-react-native` và MapLibre GL JS (Web Admin), chốt kiến trúc **Ưu tiên Vector Tile nhà cung cấp Việt Nam ở Phase 1A** để an toàn chủ quyền và ra mắt nhanh, kết hợp phương án mở rộng **PMTiles trên Cloudflare R2** khi vượt >10.000 MAU.
 
 ---
 
 ## 1. Bảng Đối Chiếu 4 Phương Án Theo Tiêu Chí Của Tài Liệu `10` Mục 2
 
-| Tiêu chí | Phương án A: **Tự dựng PMTiles Việt Nam & Biển Đông đặt trên Cloudflare R2** *(Khuyến nghị số 1)* | Phương án B: **TrackAsia / Goong / Vietmap Vector Tiles** *(Dự phòng / Địa chỉ tìm kiếm)* | Phương án C: **Mapbox / Google Maps SDK** |
+| Tiêu chí | Phương án A *(Ưu tiên số 1 cho Phase 1A)*: **TrackAsia / Goong / Vietmap Vector Tiles** | Phương án B *(Mở rộng > 10.000 MAU)*: **Tự dựng PMTiles Việt Nam & Biển Đông đặt trên Cloudflare R2** | Phương án C: **Mapbox / Google Maps SDK** |
 | :--- | :--- | :--- | :--- |
-| **1. Chủ quyền Hoàng Sa, Trường Sa (zoom 4–16)** | ✅ **Tuyệt đối chủ động**: xuất trực tiếp từ dữ liệu OSM đã lọc kiểm duyệt + phủ cứng lớp `sovereignty-labels.geojson` của riêng Nghe Kể; không bên thứ ba nào tự ý đổi dữ liệu nền được. | ✅ Đạt chuẩn bản đồ trong nước (nhưng vẫn phải phủ thêm lớp nhãn riêng của Nghe Kể theo `docs/10` mục 2). | ❌ **Loại bỏ**: có nguy cơ hiển thị nhãn/đường ranh giới quốc tế sai quy định pháp luật Việt Nam theo ngôn ngữ máy. |
-| **2. Không có đường ranh giới biển trái phép** | ✅ Kiểm soát 100% lúc xuất tệp `.pmtiles` (loại bỏ mọi relation ranh giới biển sai quy định ở Biển Đông). | ✅ Nhà cung cấp Việt Nam tuân thủ pháp luật trong nước. | ❌ Rủi ro pháp lý rất cao. |
-| **3. Chi phí ở 5.000 MAU** *(~200.000 phiên bản đồ/tháng)* | **0 đồng/tháng** *(Cloudflare R2 miễn phí 10 GB lưu trữ + 10 triệu yêu cầu đọc Class B/tháng + miễn phí băng thông ra `egress = 0 đ`; tệp PMTiles toàn Việt Nam & Biển Đông chỉ nặng ~650–900 MB)*. | ~0 – 500.000 đ/tháng ở gói đầu; tăng mạnh khi lên 20.000–50.000 MAU. | Đắt khi vượt ngưỡng miễn phí; khóa thẻ tín dụng quốc tế. |
-| **4. Tùy biến tông màu *"Hoài Cổ Đương Đại"*** | ✅ Toàn quyền chỉnh từng lớp đường, sông, công viên theo tông *Giấy Dó* (`#F7F3E8`) và *Đêm Phố Cổ* (`#121417`). | ✅ Hỗ trợ custom style JSON với gói vector tile. | Hạn chế / phụ thuộc SDK độc quyền. |
+| **1. Chủ quyền Hoàng Sa, Trường Sa (zoom 4–16)** | ✅ **Đạt chuẩn pháp luật trong nước sẵn từ đầu** + vẫn phủ cứng lớp `sovereignty-labels.geojson` của riêng Nghe Kể ở trên cùng. | ⚠️ Chủ động hoàn toàn **chỉ khi** có pipeline lọc xóa nhãn/đường ranh giới ngoại lai ngay từ bước build `.pmtiles` (không chỉ dựa vào filter phía client). | ❌ **Loại bỏ**: có nguy cơ hiển thị nhãn/đường ranh giới quốc tế sai quy định pháp luật Việt Nam theo ngôn ngữ máy. |
+| **2. Không có đường ranh giới biển trái phép** | ✅ Nhà cung cấp Việt Nam tuân thủ pháp luật đo đạc bản đồ trong nước. | ✅ Kiểm soát 100% lúc xuất tệp `.pmtiles` (loại bỏ mọi relation ranh giới biển sai quy định ở Biển Đông). | ❌ Rủi ro pháp lý rất cao. |
+| **3. Chi phí ở 5.000 MAU** *(~200.000 phiên bản đồ/tháng)* | ~0 – 500.000 đ/tháng ở gói đầu; theo dõi lượng tải trước khi lên 20.000+ MAU. | **0 đồng/tháng** *(Cloudflare R2 miễn phí 10 GB lưu trữ + 10 triệu yêu cầu đọc Class B/tháng + `egress = 0 đ`)*. | Đắt khi vượt ngưỡng miễn phí; khóa thẻ tín dụng quốc tế. |
+| **4. Tùy biến tông màu *"Hoài Cổ Đương Đại"*** | ✅ Hỗ trợ custom style JSON với gói vector tile. | ✅ Toàn quyền chỉnh từng lớp đường, sông, công viên theo tông *Giấy Dó* (`#F7F3E8`) và *Đêm Phố Cổ* (`#121417`). | Hạn chế / phụ thuộc SDK độc quyền. |
 
 ### Kết luận kiến trúc bản đồ (`KT-03` chi tiết hóa)
-1. **Hiển thị bản đồ nền (`MapLibre`)**: Dùng **PMTiles tự chủ đặt trên Cloudflare R2** (phục vụ qua HTTP Range Requests hoặc Cloudflare Worker mỏng 20 dòng giải nén tile `/{z}/{x}/{y}.mvt`), kết hợp bộ phông PBF `Be Vietnam Pro` đặt cùng bucket R2.
-   - **Ưu điểm sống còn cho Solo Founder**: Không bao giờ lo hóa đơn bản đồ tăng đột biến khi có một video TikTok lên xu hướng kéo 100.000 lượt mở bản đồ trong 1 ngày (`egress R2 = 0 đ`), và dữ liệu nền không bao giờ tự thay đổi ngoài ý muốn.
+1. **Hiển thị bản đồ nền (`MapLibre`) ở Phase 1A**: Ưu tiên thử và dùng **Vector Tile của nhà cung cấp bản đồ trong nước** (TrackAsia / Goong / Vietmap), phủ cứng lớp `sovereignty-labels.geojson` ở trên cùng và giữ bộ lọc vùng Biển Đông. Nếu vượt 10.000 MAU hoặc chi phí vượt ngân sách `14` mục 2.2, chuyển sang **PMTiles tự chủ đặt trên Cloudflare R2** kèm script lọc chủ quyền ngay từ bước build `.pmtiles`.
+   - **Lý do thực tế cho Solo Founder**: Không phải tự xây và bảo trì pipeline Planetiler/OSM + build bộ glyph PBF tiếng Việt ở MVP, đồng thời giữ dữ liệu bản đồ và IP xem bản đồ trong nước ở Phase 1A.
 2. **Tìm kiếm địa danh lúc đăng truyện**: Gộp tìm kiếm nội bộ `34 tỉnh/thành + 3.321 phường/xã/đặc khu` (`wards.json`, tốn 0 đ) cho 90% thao tác; chỉ khi tác giả gõ tìm tên di tích cụ thể mới gọi API Geocoding của nhà cung cấp bản đồ trong nước (giới hạn tần suất chặt).
 
 ---

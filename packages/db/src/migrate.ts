@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
  * Trình chạy migration SQL thuần (docs/10 KT-05, docs/15 S0-02).
  * - Mỗi tệp *.sql chạy trong MỘT giao dịch; lỗi thì tự rollback, tệp sau không chạy.
  * - Ghi lại phiên bản + checksum vào schema_migrations; tệp đã chạy mà bị sửa nội dung → từ chối chạy.
- * - Phase 1B nằm ở thư mục riêng và chỉ chạy khi được gọi tường minh (CLAUDE.md quy tắc 6).
+ * - Phase 1B nằm ở thư mục riêng và chỉ chạy khi được gọi tường minh (AGENTS.md quy tắc 6).
  */
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
