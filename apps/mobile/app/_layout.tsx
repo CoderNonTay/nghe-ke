@@ -5,10 +5,22 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
+import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 import { THEME_TOKENS } from "../src/theme/tokens";
 
 // Giữ màn hình chờ tới khi phông sẵn sàng, tránh chữ nhảy phông lúc mở app (docs/15 S0-05)
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+function RootNavigator() {
+  const { colors, statusBarStyle } = useTheme();
+
+  return (
+    <>
+      <StatusBar style={statusBarStyle} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -26,9 +38,8 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME_TOKENS.night.background } }} />
-    </>
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
   );
 }
