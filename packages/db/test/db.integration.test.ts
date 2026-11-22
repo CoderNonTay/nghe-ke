@@ -6,6 +6,7 @@ import {
   applyWalletDelta,
   createEmbeddedTestDb,
 } from "../src/index.js";
+import { makeStory, makeUser } from "./fixtures.js";
 
 async function readStoryBodyIfAuthorizedForTest(
   db: SqlExecutor,
@@ -198,12 +199,7 @@ describe("@nghe-ke/db — Kiểm thử tích hợp PostgreSQL + PostGIS + pgvect
   });
 
   it("wallet_apply đảm bảo chống trùng idempotency, trần 300 Đốm Lửa, không âm, sổ cái chỉ-ghi-thêm", async () => {
-    const uRes = await db.query<{ id: string }>(
-      `INSERT INTO users (username, display_name, referral_code)
-       VALUES ('wanderer1', 'Lữ Khách Một', 'REF00001') RETURNING id`,
-    );
-    const userId = uRes.rows[0]!.id;
-    await db.query(`INSERT INTO wallets (user_id, dom_lua_balance) VALUES ($1::uuid, 0)`, [userId]);
+    const userId = await makeUser(db);
 
     // 1. Cộng vượt trần 300 → tự chặn ở 300
     const bal1 = await applyWalletDelta(db, {
@@ -259,47 +255,15 @@ describe("@nghe-ke/db — Kiểm thử tích hợp PostgreSQL + PostGIS + pgvect
   });
 
   it("mở khóa truyện nguyên tử, chặn đọc trái phép (403 STORY_LOCKED) và không lộ tọa độ gốc", async () => {
-    const authorRes = await db.query<{ id: string }>(
-      `INSERT INTO users (username, display_name, referral_code)
-       VALUES ('author_hn', 'Người Giữ Lửa Hà Nội', 'REFAUTH1') RETURNING id`,
-    );
-    const readerRes = await db.query<{ id: string }>(
-      `INSERT INTO users (username, display_name, referral_code)
-       VALUES ('reader_sg', 'Độc Giả Phương Xa', 'REFREAD1') RETURNING id`,
-    );
-    const authorId = authorRes.rows[0]!.id;
-    const readerId = readerRes.rows[0]!.id;
-
-    await db.query(`INSERT INTO wallets (user_id, dom_lua_balance) VALUES ($1::uuid, 25)`, [readerId]);
-
-    const storyRes = await db.query<{ id: string }>(
-      `INSERT INTO stories (
-         author_id, slug, title, category, origin_declaration, location_type,
-         display_geog, unlock_radius_m, h3_res7, h3_res9, province_code,
-         ward_display_name, place_label, hook_preview_content, word_count,
-         reading_time_sec, price_dom_lua, status, published_at
-       ) VALUES (
-         $1::uuid, 'tieng-chuong-ho-guom', 'Tiếng Chuông Đêm Hồ Gươm',
-         'LEGEND_MYSTERY', 'ORAL_FOLKLORE', 'FUZZY_ZONE',
-         ST_SetSRID(ST_MakePoint(105.8535, 21.0292), 4326)::geography,
-         300, '876526369ffffff', '89652636903ffff', '01',
-         'Phường Hoàn Kiếm', 'Khu vực quanh Hồ Gươm',
-         'Đoạn mở đầu 20% gây tò mò...', 450, 135, 20, 'PUBLISHED', now()
-       ) RETURNING id`,
-      [authorId],
-    );
-    const storyId = storyRes.rows[0]!.id;
-
-    await db.query(
-      `INSERT INTO story_bodies (story_id, full_body_content)
-       VALUES ($1::uuid, 'Toàn văn câu chuyện bí mật chỉ hiển thị sau khi mở khóa.')`,
-      [storyId],
-    );
-    await db.query(
-      `INSERT INTO story_locations_private (story_id, raw_submitted_geog)
-       VALUES ($1::uuid, ST_SetSRID(ST_MakePoint(105.8522, 21.0285), 4326)::geography)`,
-      [storyId],
-    );
+    const authorId = await makeUser(db);
+    const readerId = await makeUser(db, { domLua: 25 });
+    const storyId = await makeStory(db, {
+      author: authorId,
+      lat: 21.0285,
+      lng: 105.8522,
+      locationType: "FUZZY_ZONE",
+      body: "Toàn văn câu chuyện bí mật chỉ hiển thị sau khi mở khóa.",
+    });
 
     // 1. Chưa mở khóa → đọc toàn văn bị chặn STORY_LOCKED
     await expect(
@@ -345,18 +309,15 @@ describe("@nghe-ke/db — Kiểm thử tích hợp PostgreSQL + PostGIS + pgvect
   });
 
   it("xóa tài khoản 2 pha: tẩy sạch PII trên users và lưu lưu trữ tuân thủ + cooldown SĐT 30 ngày", async () => {
-    const uRes = await db.query<{ id: string }>(
-      `INSERT INTO users (
-         username, display_name, email, phone_hash, phone_encrypted, phone_verified_at,
-         posting_suspended_until, referral_code
-       ) VALUES (
-         'todelete', 'Người Dùng Thử', 'test@ngheke.vn', 'hash_phone_0988', $1::bytea, now(),
-         now() + interval '7 days', 'REFDEL01'
-       ) RETURNING id`,
-      [Buffer.from("enc:0988000001", "utf8")],
+    const userId = await makeUser(db, { verified: true, domLua: 40 });
+    // Thông tin cá nhân cần tẩy: fixture không có các trường này, test tự gán
+    await db.query(
+      `UPDATE users
+          SET email = 'test@ngheke.vn', phone_hash = 'hash_phone_0988', phone_encrypted = $2::bytea,
+              posting_suspended_until = now() + interval '7 days'
+        WHERE id = $1::uuid`,
+      [userId, Buffer.from("enc:0988000001", "utf8")],
     );
-    const userId = uRes.rows[0]!.id;
-    await db.query(`INSERT INTO wallets (user_id, dom_lua_balance) VALUES ($1::uuid, 40)`, [userId]);
     await db.query(
       `INSERT INTO auth_identities (user_id, provider, provider_subject) VALUES ($1::uuid, 'GOOGLE', 'sub-123')`,
       [userId],

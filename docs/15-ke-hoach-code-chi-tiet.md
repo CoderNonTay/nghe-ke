@@ -489,7 +489,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 - `packages/db/migrations/0001_phase_1a.sql` — **chép nguyên Phần A của `06a`** (từ đầu tệp tới hết mục A11)
 - `packages/db/migrations/0002_roles_and_grants.sql`
 - `packages/db/migrations-phase-1b/0100_phase_1b.sql` — Phần B của `06a`, **không** nằm trong thư mục được chạy
-- `packages/db/src/{migrate.ts, types.generated.ts, testing/pglite.ts, testing/pg.ts, testing/fixtures.ts}`
+- `packages/db/src/{migrate.ts, types.generated.ts, testing/pglite.ts, testing/pg.ts}`, `packages/db/test/fixtures.ts`
 - `packages/db/test/{schema.test.ts, wallet-apply.test.ts, wallet-apply.concurrency.pg.test.ts}`
 
 **Thiết kế**
@@ -506,7 +506,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 
   và vai trò `ngheke_audit` chỉ `SELECT` trên hai bảng `compliance_*`, dùng khi trích xuất theo yêu cầu pháp lý.
 - `types.generated.ts`: sinh bằng `kysely-codegen` trên PostgreSQL thật (`pnpm db:codegen`), đưa vào Git.
-- `fixtures.ts`: `makeUser({ verified?, system?, domLua? })`, `makeStory({ author, lat, lng, status?, locationType?, words? })` — dùng lại ở mọi test.
+- `fixtures.ts`: `makeUser({ verified?, system?, domLua? })`, `makeStory({ author, lat, lng, status?, locationType?, words? })` — dùng lại ở mọi test. Đặt trong `test/`, không trong `src/`: hàm này ghi vào `story_bodies` và `story_locations_private` nên không được nằm trong code xuất ra của package (Quy tắc 2, `check:restricted`), và thư mục test mới được import `@nghe-ke/shared` để lấy hằng số nghiệp vụ (luật phụ thuộc mục 1.1).
 
 **Bẫy & ca biên**
 - `CREATE EXTENSION` cần superuser: đặt trong `init/00-extensions.sql` của image, chạy một lần lúc khởi tạo cụm DB; migration giữ `IF NOT EXISTS` để chạy được trên PGlite.
