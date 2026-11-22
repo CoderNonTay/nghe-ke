@@ -198,7 +198,7 @@ note_for_moderator: điều bạn còn phân vân, có thể để trống.
 Chỉ trả về JSON đúng cấu trúc đã cho.
 ```
 
-*Dòng `<canh_bao_tu_dong>` được giữ để prompt khớp từng byte với bản đã đo; worker hiện **không** gửi khối này (xem Tầng 1b ở mục 3.1).*
+*Bản 1.2 (22/11/2026) bỏ dòng nhắc khối `<canh_bao_tu_dong>`: worker không gửi khối này (xem Tầng 1b ở mục 3.1), và thẻ cấu trúc người dùng tự gõ vào truyện bị vô hiệu trước khi ghép prompt.*
 
 **Khuôn dữ liệu đầu vào** (worker ghép vào tin nhắn người dùng):
 

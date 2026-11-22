@@ -11,7 +11,8 @@ const E = String.raw`(?![\p{L}\p{N}])`;
  * mà mọi mẫu dưới đây viết ở NFC) và bỏ ký tự vô hình hay dùng để lách luật.
  */
 export function normalizeText(text: string): string {
-  return text.normalize("NFC").replace(/[​-‍⁠﻿­]/g, "");
+  // Bỏ ký tự vô hình trước rồi mới dựng dấu: ký tự chen giữa chữ gốc và dấu tổ hợp NFD sẽ cản việc ghép dấu.
+  return text.replace(/[​-‍⁠﻿­]/g, "").normalize("NFC");
 }
 
 /** Ghép danh sách thành regex có ranh giới từ tiếng Việt. Khoảng trắng giữa các từ khớp mọi khoảng trắng, kể cả xuống dòng. */
@@ -127,7 +128,7 @@ export const PHONE_IN_WORDS = new RegExp(
  * ("phía Nam Sa Pa", "Nam Sa Huỳnh", "Nam Sa Thầy"); thêm dạng in hoa toàn bộ và dạng chữ thường đứng sau "quần đảo", "đảo"…
  */
 export const FOREIGN_ISLAND_NAMES = new RegExp(
-  String.raw`${B}(?:(?:Tây|Nam|Tam)\s+Sa(?![\p{L}\p{N}]|\s+(?:Pa|Đéc|Huỳnh|Kỳ|Thầy|Mạc))|(?:TÂY|NAM|TAM)\s+SA${E}|(?:[Qq]uần\s+đảo|[Đđ]ảo|[Tt]hành\s+phố|[Vv]ùng\s+biển|QUẦN\s+ĐẢO|ĐẢO)\s+(?:tây|nam|tam)\s+sa${E})`,
+  String.raw`${B}(?:(?:Tây|Nam|Tam)\s+Sa(?![\p{L}\p{N}]|\s+(?:Pa|Đéc|Huỳnh|Kỳ|Thầy|Mạc))|(?:TÂY|NAM|TAM)\s+SA${E}(?!\s+(?:PA|ĐÉC|HUỲNH|KỲ|THẦY|MẠC))|(?:[Qq]uần\s+đảo|[Đđ]ảo|[Tt]hành\s+phố|[Vv]ùng\s+biển|QUẦN\s+ĐẢO|ĐẢO)\s+(?:tây|nam|tam)\s+sa${E})`,
   "u",
 );
 export const FOREIGN_SEA_NAMES = words([
@@ -138,7 +139,7 @@ export const FOREIGN_SEA_NAMES = words([
 
 const ISLAND_SUBJECT = String.raw`(?:Hoàng\s+Sa|Trường\s+Sa|Biển\s+Đông|quần\s+đảo|các\s+đảo)`;
 /** Câu phủ định đứng trước không phải là khẳng định: "không phải là của Trung Quốc". */
-const NOT_BEFORE = String.raw`(?<!(?:không|chẳng|chả|chưa)(?:\s+(?:hề|bao giờ))?(?:\s+phải)?\s+)`;
+const NOT_BEFORE = String.raw`(?<!(?:không|chẳng|chả|chưa)(?:\s+(?:hề|từng|bao\s+giờ))?(?:\s+phải)?\s+)`;
 const FOREIGN_OWNER = String.raw`(?:Trung\s+Quốc|Đài\s+Loan|Philippines|Malaysia|Brunei|(?:tỉnh\s+)?Hải\s+Nam|Tam\s+Sa|nước\s+khác|nước\s+ngoài)`;
 /**
  * Phát biểu sai về chủ quyền: quy quần đảo cho nước khác, coi là vô chủ, hoặc phủ nhận thuộc Việt Nam.
@@ -146,7 +147,9 @@ const FOREIGN_OWNER = String.raw`(?:Trung\s+Quốc|Đài\s+Loan|Philippines|Mala
  * hay "bị lực lượng của Trung Quốc chiếm đóng trái phép" không bị bắt.
  */
 export const SOVEREIGNTY_FALSE_CLAIM = new RegExp(
-  String.raw`${ISLAND_SUBJECT}[^.!?\n]{0,60}(?:${NOT_BEFORE}(?:là|vốn là|đều là|thuộc(?:\s+về)?|nằm\s+trong)\s+(?:lãnh\s+thổ\s+|chủ\s+quyền\s+)?(?:của\s+)?${FOREIGN_OWNER}|vô\s+chủ|(?:không|chưa)\s+(?:phải\s+)?(?:là\s+)?(?:thuộc|của)\s+(?:về\s+)?(?:Việt\s+Nam|ai|nước\s+nào|quốc\s+gia\s+nào)|không\s+ai\s+(?:làm\s+chủ|sở\s+hữu)|chưa\s+(?:nước|quốc\s+gia)\s+nào\s+có\s+chủ\s+quyền)`,
+  // "là" phải đi với "của" hoặc "lãnh thổ/chủ quyền": "phía đối diện là Philippines" là câu kể địa lý.
+  // "không phải của nước nào khác", "không thuộc về ai khác" là khẳng định chủ quyền Việt Nam.
+  String.raw`${ISLAND_SUBJECT}[^.!?\n]{0,60}(?:${NOT_BEFORE}(?:là|vốn\s+là|đều\s+là)\s+(?:(?:lãnh\s+thổ|chủ\s+quyền)\s+(?:của\s+)?|của\s+)${FOREIGN_OWNER}|${NOT_BEFORE}(?:thuộc(?:\s+về)?|nằm\s+trong)\s+(?:lãnh\s+thổ\s+|chủ\s+quyền\s+)?(?:của\s+)?${FOREIGN_OWNER}|vô\s+chủ|(?:không|chưa)\s+(?:phải\s+)?(?:là\s+)?(?:thuộc|của)\s+(?:về\s+)?(?:Việt\s+Nam|(?:ai|nước\s+nào|quốc\s+gia\s+nào)${E}(?!\s+khác))|không\s+ai\s+(?:làm\s+chủ|sở\s+hữu)|chưa\s+(?:nước|quốc\s+gia)\s+nào\s+có\s+chủ\s+quyền)`,
   "iu",
 );
 export const SOVEREIGNTY_MENTION = words(["Hoàng Sa", "Trường Sa", "Biển Đông", "chủ quyền", "biên giới", "lãnh hải", "hải đảo", "cột mốc"]);
@@ -187,12 +190,14 @@ export function findPaidSuperstition(text: string): string | null {
 }
 
 const SHARE_VERB = String.raw`(?:chia\s+sẻ|share|chuyển\s+tiếp|gửi)`;
+/** Lời ép chia sẻ phải nói chia sẻ cái gì, cho ai: "hãy chia sẻ bài này", "không chuyển tiếp cho"… ("phải gửi xe", "không gửi thư về" thì không). */
+const COERCED_SHARE = String.raw`${B}(?:không|phải|hãy|nhớ|cần|ai\s+không)\s+${SHARE_VERB}\s+(?:cho|bài|tin|ngay|đi|tiếp|lại)${E}`;
 /**
  * Hù dọa ép chia sẻ: "không chia sẻ cho 5 người thì gặp tai họa", "gửi cho 10 người kẻo gặp vận hạn".
- * Cần lời ép chia sẻ (không/phải/hãy/nhớ… chia sẻ, hoặc chia sẻ cho N người): "bà chia sẻ rằng bà sẽ đau lòng" là kể chuyện.
+ * "Bà chia sẻ rằng bà sẽ đau lòng" hay "phải gửi xe ở đầu ngõ là vì sợ tai nạn" là kể chuyện.
  */
 export const CHAIN_THREAT = new RegExp(
-  String.raw`(?:${B}(?:không|phải|hãy|nhớ|cần|ai\s+không)\s+${SHARE_VERB}|${SHARE_VERB}\s+(?:(?:bài|tin)\s+(?:này\s+)?)?(?:cho\s+)?(?:ít\s+nhất\s+)?\d+\s+người)[^.!?\n]{0,80}${B}(?:sẽ|kẻo|bằng\s+không|nếu\s+không|thì|là)${E}[^.!?\n]{0,60}${B}(?:tai\s+nạn|xui\s+xẻo|gặp\s+xui|ốm\s+đau|đau\s+ốm|bệnh\s+tật|mất\s+tiền|mất\s+lộc|gặp\s+nạn|tai\s+họa|tai\s+ương|vận\s+hạn|gặp\s+họa|chuyện\s+chẳng\s+lành|chết\s+bất\s+đắc\s+kỳ\s+tử|bị\s+nguyền)${E}`,
+  String.raw`(?:${COERCED_SHARE}|${SHARE_VERB}\s+(?:(?:bài|tin)\s+(?:này\s+)?)?(?:cho\s+)?(?:ít\s+nhất\s+)?\d+\s+người)[^.!?\n]{0,80}${B}(?:sẽ|kẻo|bằng\s+không|nếu\s+không|thì)${E}[^.!?\n]{0,60}${B}(?:tai\s+nạn|xui\s+xẻo|gặp\s+xui|ốm\s+đau|đau\s+ốm|bệnh\s+tật|mất\s+tiền|mất\s+lộc|gặp\s+nạn|tai\s+họa|tai\s+ương|vận\s+hạn|gặp\s+họa|chuyện\s+chẳng\s+lành|chết\s+bất\s+đắc\s+kỳ\s+tử|bị\s+nguyền)${E}`,
   "iu",
 );
 

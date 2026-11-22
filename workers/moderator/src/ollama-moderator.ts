@@ -69,7 +69,7 @@ export function chooseNumCtx(input: ModerationInputPayload, explicit?: number): 
 
 export async function generateEmbeddingBgeM3(
   text: string,
-  ollamaHost = "http://localhost:11434",
+  ollamaHost = process.env.LLM_BASE_URL ?? "http://localhost:11434",
   model = process.env.EMBEDDING_MODEL ?? "bge-m3",
   options?: { keepAlive?: string | number },
 ): Promise<number[]> {

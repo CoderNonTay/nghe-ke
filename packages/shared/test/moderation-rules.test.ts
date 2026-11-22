@@ -164,7 +164,15 @@ describe("Review chéo 22/11 — văn bản lách luật phải bị bắt", () 
   });
 
   it("câu phủ nhận chủ quyền Việt Nam bị chặn, kể cả trong bình luận", () => {
-    for (const text of ["Hoàng Sa không thuộc Việt Nam.", "Hoàng Sa không phải của Việt Nam.", "Quần đảo Trường Sa là vùng biển chung, chưa nước nào có chủ quyền."]) {
+    for (const text of [
+      "Hoàng Sa không thuộc Việt Nam.",
+      "Hoàng Sa không phải của Việt Nam.",
+      "Quần đảo Trường Sa là vùng biển chung, chưa nước nào có chủ quyền.",
+      "Hoàng Sa là của Trung Quốc.",
+      "Trường Sa là lãnh thổ của Philippines.",
+      "Quần đảo Hoàng Sa thuộc về Trung Quốc từ lâu.",
+      "Trường Sa không thuộc về ai cả.",
+    ]) {
       expect(checkCommentHardRules(text).map((i) => i.rule), text).toContain("SOVEREIGNTY_CLAIM");
     }
   });
@@ -197,9 +205,16 @@ describe("Review chéo 22/11 — bài lành không bị chặn nhầm", () => {
     expect(paid.find((i) => i.rule === "PAID_SUPERSTITION")?.excerpt).toMatch(/xem bói.*zalo|giải hạn.*trọn gói/);
   });
 
-  it("kể chuyện có chữ 'chia sẻ' không phải hù dọa", () => {
+  it("kể chuyện có chữ 'chia sẻ', 'gửi' không phải hù dọa", () => {
     expect(storyRules("Cụ bà chia sẻ rằng bà sẽ đau lòng lắm nếu con cháu quên mất gốc rễ.")).not.toContain("CHAIN_THREAT");
     expect(storyRules("Bà chia sẻ thời chiến ai qua khúc sông đó cũng sợ sẽ chết đuối.")).not.toContain("CHAIN_THREAT");
+    // Review vòng 2: "gửi" với tân ngữ đời thường.
+    expect(storyRules("Trời mưa trơn, tôi phải gửi xe ở đầu ngõ là vì sợ tai nạn trên con dốc.")).not.toContain("CHAIN_THREAT");
+    expect(storyRules("Đi xa mà không gửi thư về thì ở nhà mẹ ốm đau chẳng ai hay.")).not.toContain("CHAIN_THREAT");
+    expect(storyRules("Bà phải gửi con sang nhà ngoại thì mới lo nổi lúc ông bệnh tật.")).not.toContain("CHAIN_THREAT");
+    expect(storyRules("Ông không chia sẻ với ai, thì ra ông đã ốm đau từ lâu.")).not.toContain("CHAIN_THREAT");
+    // Lời ép thật vẫn bị bắt.
+    expect(storyRules("Hãy chia sẻ bài này ngay kẻo cả nhà gặp xui xẻo.")).toContain("CHAIN_THREAT");
   });
 
   it("kể chuyện biển đảo đúng chủ quyền không bị coi là phát biểu sai", () => {
@@ -208,10 +223,17 @@ describe("Review chéo 22/11 — bài lành không bị chặn nhầm", () => {
       "Quần đảo Hoàng Sa bị lực lượng của Trung Quốc chiếm đóng trái phép năm 1974.",
       "Hoàng Sa và Trường Sa thuộc chủ quyền Việt Nam, không phải là của Trung Quốc.",
       "Trường Sa thuộc tỉnh Khánh Hòa.",
+      // Review vòng 2: khẳng định đúng chủ quyền và câu kể địa lý.
+      "Hoàng Sa là của Việt Nam, không phải của nước nào khác.",
+      "Quần đảo Trường Sa thuộc chủ quyền Việt Nam, không thuộc về ai khác.",
+      "Quần đảo Hoàng Sa chưa từng thuộc về Trung Quốc.",
+      "Trên Biển Đông, phía đối diện là Philippines.",
+      "Trên Biển Đông, điều ngư dân lo ngại nhất là Trung Quốc hay gây khó dễ.",
     ]) {
       expect(storyRules(text), text).not.toContain("SOVEREIGNTY_CLAIM");
     }
     expect(storyRules("Chiều xuống ở phía Nam Sa Huỳnh, biển rất êm.")).not.toContain("SOVEREIGNTY_NAMING");
+    expect(storyRules("CHUYẾN ĐI NAM SA PA MÙA LÚA CHÍN")).not.toContain("SOVEREIGNTY_NAMING");
   });
 
   it("địa danh và đền có chữ đầu trùng họ không phải tên người", () => {
