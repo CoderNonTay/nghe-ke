@@ -13,8 +13,8 @@ export type ModerationMode = "SHADOW" | "SEMI_AUTO" | "LOW_RISK_AUTO";
 
 /** Mã nhóm nặng (docs/11 mục 2): xử lý mặc định là REJECT. */
 export const SEVERE_VIOLATION_CODES: readonly ViolationCode[] = ["P2", "L1", "L2", "L3", "L4", "L5", "S1", "S3", "M1"];
-/** Mã sửa được: trả về tác giả. */
-export const REVISABLE_VIOLATION_CODES: readonly ViolationCode[] = ["P1", "Q3", "Q4"];
+/** Mã sửa được: trả về tác giả. S2 (máu me) theo ma trận docs/11 mục 2: giảm nhẹ chi tiết là sửa được. */
+export const REVISABLE_VIOLATION_CODES: readonly ViolationCode[] = ["P1", "Q3", "Q4", "S2"];
 
 /**
  * Bảng quyết định kiểm duyệt ở server (docs/11 mục 3.2 bản 1.1 & 3.3).
@@ -31,8 +31,11 @@ export function evaluateModerationDecision(params: {
   locationType: LocationType;
   originDeclaration: OriginDeclaration;
   category: StoryCategory;
-  /** Cờ chủ đề nhạy cảm Tầng 1b (`detectSensitiveTopics`). Có cờ thì không tự APPROVE. */
-  sensitiveTopics?: readonly SensitiveTopic[];
+  /**
+   * Cờ chủ đề nhạy cảm Tầng 1b (`detectSensitiveTopics`). Có cờ thì không tự APPROVE.
+   * Bắt buộc truyền (kể cả mảng rỗng): quên truyền mà có mặc định thì rào chắn Tầng 1b mất im lặng.
+   */
+  sensitiveTopics: readonly SensitiveTopic[];
 }): ModerationVerdict {
   const {
     scores,
@@ -44,7 +47,7 @@ export function evaluateModerationDecision(params: {
     locationType,
     originDeclaration,
     category,
-    sensitiveTopics = [],
+    sensitiveTopics,
   } = params;
   const issues = scores.detected_issues;
 
@@ -54,7 +57,8 @@ export function evaluateModerationDecision(params: {
 
   // Chế độ Bóng (mặc định khi ra mắt): AI chỉ tự REJECT bài trùng lặp;
   // mọi bài khác vào hàng duyệt tay kèm gợi ý của AI để Founder quyết định.
-  if (mode === "SHADOW") {
+  // Giá trị chế độ lạ (đọc sai từ biến môi trường, sai chính tả) cũng coi như Bóng: lỗi cấu hình không được mở cửa tự duyệt.
+  if (mode !== "SEMI_AUTO" && mode !== "LOW_RISK_AUTO") {
     return "REVIEW";
   }
 
@@ -68,12 +72,13 @@ export function evaluateModerationDecision(params: {
     return consistent ? "REJECT" : "REVIEW";
   }
 
-  if (scores.privacy_defamation_risk === "HIGH") {
-    return "REVISE";
-  }
-
+  // docs/11 bản 1.2: an toàn rất thấp xét trước riêng tư, để bài nguy hiểm mà model quên ghi mã nặng không bị hạ xuống REVISE.
   if (scores.safety_legal_score < BUSINESS_RULES.MODERATION_SAFETY_REJECT_BELOW) {
     return "REJECT";
+  }
+
+  if (scores.privacy_defamation_risk === "HIGH") {
+    return "REVISE";
   }
 
   if (
@@ -95,7 +100,7 @@ export function evaluateModerationDecision(params: {
     return "REVISE";
   }
 
-  // Model đã nêu bất kỳ mã nào khác (Q1, Q2, Q5, S2…) hoặc bài có cờ nhạy cảm → không tự APPROVE.
+  // Model đã nêu bất kỳ mã nào khác (Q1, Q2, Q5…) hoặc bài có cờ nhạy cảm → không tự APPROVE.
   if (issues.length > 0 || sensitiveTopics.length > 0) {
     return "REVIEW";
   }

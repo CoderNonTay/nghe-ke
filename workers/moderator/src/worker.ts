@@ -13,13 +13,15 @@ async function pollOnce() {
     return;
   }
 
-  const res = await fetch(`${apiBase}/internal/moderation-worker/lease`, {
+  // Đúng tên endpoint, header và thân yêu cầu ở docs/15 S4-04 (docs/06 mục 5.7).
+  const res = await fetch(`${apiBase}/internal/moderation-worker/lease-batch`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-worker-secret": secret,
+      "X-Worker-Secret-Key": secret,
     },
-    body: JSON.stringify({ workerName: "founder-local-node", limit: 5 }),
+    body: JSON.stringify({ worker_id: "founder-local-node", max: 5 }),
+    signal: AbortSignal.timeout(30_000),
   });
 
   if (!res.ok) return;

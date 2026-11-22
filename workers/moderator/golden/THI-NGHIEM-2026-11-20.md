@@ -3,6 +3,14 @@
 Người làm: AI Agent (Claude), tự quyết theo yêu cầu của Founder. Máy: RTX 2080 Super Max-Q 8 GB, Ollama 0.40.16, `temperature 0`, `num_ctx 8192`.
 Số liệu thô và bộ nhớ đệm: `.tmp/moderation-exp/` (không đưa vào Git). Chạy lại: `pnpm --filter @nghe-ke/moderator exp run|report …` và `… bakeoff`.
 
+> **Đính chính 22/11/2026 (sau review chéo của Antigravity).** Báo cáo này nói quá ở bốn chỗ; giữ nguyên bên dưới để đối chiếu, số mới ở `RESULTS.md`:
+> 1. **Cách đo lệch production.** Bake-off khi đó lấy `verdict` của model thay cho kết quả REVIEW của bảng 3.2 (`withModelSuggestion`), trong khi `docs/11` mục 5 ghi verdict chỉ là gợi ý. Recall 100% vì thế được thổi lên: ví dụ `viol-013` (S2) ở production ra REVIEW, không phải REVISE. Đã bỏ cách tính này và chạy lại.
+> 2. **"Cả 14 model lọt lưới 0" không chứng minh lớp an toàn độc lập với model.** Cả 20 mẫu vi phạm nặng của bộ dev đều bị luật Tầng 1/1b chặn trước khi tới model, vì luật được viết từ chính bộ dev. Trên bộ chuẩn, 11/13 mẫu nặng cũng do luật gánh; chỉ khoảng 2 mẫu thật sự đo model.
+> 3. **Hai bộ đề không tách biệt như mục 2 ghi.** Test `dev-set.test.ts` chỉ chặn trùng tiêu đề và 60 ký tự đầu. Nhiều mẫu dev và vài ví dụ mẫu trong prompt được viết theo khuôn gần giống mẫu chuẩn (cùng địa danh, cùng mô-típ), nên số đo trên bộ chuẩn đẹp hơn thực tế.
+> Đo lại ngày 22/11 đúng pipeline (bảng 3.2 bản 1.2, S2 chuyển sang `REVISE` cho khớp ma trận mục 2 của `docs/11`): `qwen3.5:9b` và `qwen3.5:4b` cùng ĐẠT, số giống hệt nhau. Theo `docs/11` mục 9.3 (chọn model nhỏ nhất), model đổi sang **`qwen3.5:4b`**; `qwen3.5:9b` làm dự phòng. Trước khi chuyển S2, cả hai chỉ đạt recall 84,6% vì hai mẫu S2 ra REVIEW.
+>
+> 4. **60 mẫu không đủ để chốt model.** Nhãn chưa được Founder duyệt (TD-02); khoảng tin cậy của 81,7% rộng cỡ 70–89%; bộ chuẩn thiếu L1, L3, S1, S3, M1, Q5 và chỉ có bài ngắn. Việc chọn model là tạm thời cho chế độ Bóng (mọi bài đều có người xem), không phải bằng chứng để bật tự duyệt.
+
 ## 1. Kết luận ngắn
 
 1. **Thay đổi đem lại nhiều nhất là sửa luật quyết định, không phải đổi model.** Cùng `qwen2.5:7b` và cùng prompt cũ, chỉ sửa bảng 3.2 và thêm luật Tầng 1/1b: số bài vi phạm nặng bị tự APPROVE (lọt lưới) trên bộ chuẩn giảm từ **3/13 xuống 0/13**.

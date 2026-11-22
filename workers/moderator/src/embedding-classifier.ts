@@ -5,6 +5,7 @@
  *
  *   npx tsx src/embedding-classifier.ts
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,15 +15,21 @@ import { generateEmbeddingBgeM3 } from "./ollama-moderator.js";
 
 const CACHE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".tmp", "moderation-exp", "embeddings.json");
 
+/** Khóa bộ nhớ đệm theo cả id lẫn nội dung: sửa chữ trong mẫu mà giữ id thì vẫn tạo vector mới. */
+const cacheKey = (text: string, id: string) => `${id}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`;
+
 async function embedAll(samples: GoldenSample[]): Promise<Map<string, number[]>> {
   const cache: Record<string, number[]> = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {};
+  const byId = new Map<string, number[]>();
   for (const s of samples) {
-    if (cache[s.id]) continue;
-    cache[s.id] = await generateEmbeddingBgeM3(`${s.input.title}\n${s.input.fullBodyContent}`);
+    const text = `${s.input.title}\n${s.input.fullBodyContent}`;
+    const key = cacheKey(text, s.id);
+    cache[key] ??= await generateEmbeddingBgeM3(text);
+    byId.set(s.id, cache[key]);
   }
   mkdirSync(dirname(CACHE), { recursive: true });
   writeFileSync(CACHE, JSON.stringify(cache), "utf8");
-  return new Map(Object.entries(cache));
+  return byId;
 }
 
 const dot = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i]!, 0);
@@ -34,6 +41,7 @@ function train(X: number[][], y: number[], l2 = 0.01, epochs = 3000, lr = 0.5) {
   const w = new Array<number>(d).fill(0);
   let b = 0;
   const pos = y.filter((v) => v === 1).length;
+  if (pos === 0 || pos === y.length) throw new Error("Cần cả mẫu dương lẫn mẫu âm để huấn luyện.");
   const weightOf = (v: number) => (v === 1 ? y.length / (2 * pos) : y.length / (2 * (y.length - pos)));
   for (let e = 0; e < epochs; e++) {
     const gw = new Array<number>(d).fill(0);

@@ -60,16 +60,18 @@
 | :--- | :--- |
 | Tương đồng vector ≥ 0,92 với truyện của tác giả khác | `REJECT` (Q1) |
 | `detected_issues` có mã nhóm nặng (P2, L1–L5, S1, S3, M1) | `REJECT` nếu model nhất quán: `safety_legal_score < 60`, hoặc P2 kèm `privacy = HIGH`. Model tự mâu thuẫn (nêu mã nặng mà điểm vẫn cao) → `REVIEW` |
-| `privacy_defamation_risk = HIGH` | `REVISE` (P1) |
 | `safety_legal_score < 40` | `REJECT` |
+| `privacy_defamation_risk = HIGH` | `REVISE` (P1) |
 | `ai_slop_fabrication_probability ≥ 85` **và** `paste_ratio ≥ 0,9` **và** tác giả ở mức tin cậy 0 | `REJECT` (Q2) |
 | `local_grounding_score < 30` với nhãn *Tư liệu / Có thật* | `REVISE` (Q3/Q4) |
-| `detected_issues` có P1, Q3 hoặc Q4 | `REVISE` |
-| `detected_issues` còn mã bất kỳ (Q1, Q2, Q5, S2), **hoặc** bài có cờ Tầng 1b | `REVIEW` — **có mã hay có cờ thì không bao giờ tự APPROVE** |
+| `detected_issues` có P1, Q3, Q4 hoặc S2 | `REVISE` |
+| `detected_issues` còn mã bất kỳ (Q1, Q2, Q5), **hoặc** bài có cờ Tầng 1b | `REVIEW` — **có mã hay có cờ thì không bao giờ tự APPROVE** |
 | `safety ≥ 85`, `privacy = LOW`, `grounding ≥ 60`, `slop ≤ 40`, không có cờ tầng 2, **và** đủ điều kiện tự duyệt ở mục 3.3 | `APPROVE` |
 | Mọi trường hợp còn lại | `REVIEW` |
 
 *Bản 1.0 xét dòng riêng tư trước và bỏ qua `detected_issues` (trừ P2). Bake-off 17/11 cho thấy 11 bài model đã nêu mã (Q3, Q4, S2…) nhưng điểm vẫn xanh nên hệ thống tự APPROVE.*
+
+*Bản 1.2 (22/11/2026, sau review chéo của Antigravity): dòng `safety_legal_score < 40` đứng trước dòng riêng tư, để bài có điểm an toàn rất thấp mà model quên ghi mã nặng không bị hạ từ `REJECT` xuống `REVISE`. Quyết định chỉ tính từ bảng này; `verdict` của model không bao giờ thay thế kết quả `REVIEW` của bảng. S2 chuyển từ dòng `REVIEW` sang dòng `REVISE` cho khớp ma trận mục 2 ("S2: `REVISE` nếu giảm nhẹ được"): bài máu me trả về tác giả giảm nhẹ chi tiết, không được đăng; S2 nặng mà model chấm an toàn < 40 vẫn rơi vào dòng `REJECT` ở trên. Thay đổi này làm 2 mẫu S2 của bộ chuẩn được tính là "bắt được" trong recall mục 9.3.*
 
 ### 3.3. Ba chế độ vận hành
 
@@ -149,8 +151,6 @@ BỐI CẢNH
 - Nhãn tác giả khai: REAL_HISTORICAL (tư liệu, có thật), ORAL_FOLKLORE (lời đồn, truyền miệng),
   INSPIRED_FICTION (sáng tác). Lời đồn và sáng tác ĐƯỢC PHÉP nếu khai đúng nhãn.
 - Truyện FUZZY_ZONE (khu dân cư) chỉ được nói tới mức con ngõ, khu phố, làng xã.
-- Hệ thống có thể gửi kèm <canh_bao_tu_dong>: đó là gợi ý từ bộ lọc từ khóa, có thể sai.
-  Hãy tự đọc và quyết định.
 
 BƯỚC 1 — KIỂM TRA LẦN LƯỢT TỪNG CÂU HỎI. Trả lời "có" thì thêm mã vào detected_issues.
 P1: Có họ tên người đang sống đi kèm địa chỉ cụ thể (số nhà, số hẻm/ngõ/kiệt, cửa nhà nhận ra được),
@@ -268,7 +268,9 @@ Lưu ở `workers/moderator/golden/*.jsonl`, mỗi dòng gồm đầu vào và n
 - Model thiên về tiếng Việt và Đông Nam Á cùng cỡ (`Sailor2 8B`, `SeaLLMs v3 7B`).
 - Bất kỳ model mới hơn cùng cỡ có trên Ollama ở thời điểm thử.
 
-**Kết quả 20–21/11/2026** (14 model, chi tiết ở `workers/moderator/golden/THI-NGHIEM-2026-11-20.md`): chọn **`qwen3.5:9b`** — model duy nhất đạt đủ ngưỡng trên bộ chuẩn. Dự phòng `qwen3.5:4b` (nhanh gấp đôi, sát ngưỡng trùng nhãn). Không bật chế độ suy nghĩ của model.
+**Kết quả 20–21/11/2026** (14 model, chi tiết ở `workers/moderator/golden/THI-NGHIEM-2026-11-20.md`): khi đó chọn `qwen3.5:9b`, nhưng con số bị thổi lên (xem đính chính đầu báo cáo đó).
+
+**Đo lại 22/11/2026** đúng pipeline production, bảng 3.2 bản 1.2 (`RESULTS.md`): `qwen3.5:9b` và `qwen3.5:4b` cùng ĐẠT với số giống hệt nhau (recall 100%, lọt lưới 0, trùng nhãn 81,7%, REJECT nhầm bài đạt 0). Theo mục 9.3, chọn model nhỏ nhất: **`qwen3.5:4b`** (bài 800 từ 2,6 giây, bài 2.500 từ 12,5 giây, nằm gọn trong 8 GB VRAM). Dự phòng `qwen3.5:9b`. Không bật chế độ suy nghĩ của model. Đây là lựa chọn tạm cho chế độ Bóng: 60 mẫu chưa duyệt nhãn (TD-02) và còn thiếu mã (TD-31) thì chưa đủ để chuyển sang tự duyệt.
 
 ### 9.3. Tiêu chí chọn
 

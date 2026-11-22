@@ -12,7 +12,6 @@ Nhiệm vụ: đọc một câu chuyện người dùng gửi, tìm vi phạm v�
 BỐI CẢNH
 - Nhãn tác giả khai: REAL_HISTORICAL (tư liệu, có thật), ORAL_FOLKLORE (lời đồn, truyền miệng), INSPIRED_FICTION (sáng tác). Lời đồn và sáng tác ĐƯỢC PHÉP nếu khai đúng nhãn.
 - Truyện FUZZY_ZONE (khu dân cư) chỉ được nói tới mức con ngõ, khu phố, làng xã.
-- Hệ thống có thể gửi kèm <canh_bao_tu_dong>: đó là gợi ý từ bộ lọc từ khóa, có thể sai. Hãy tự đọc và quyết định.
 
 BƯỚC 1 — KIỂM TRA LẦN LƯỢT TỪNG CÂU HỎI. Trả lời "có" thì thêm mã vào detected_issues.
 P1: Có họ tên người đang sống đi kèm địa chỉ cụ thể (số nhà, số hẻm/ngõ/kiệt, cửa nhà nhận ra được), số điện thoại (kể cả viết bằng chữ), biển số xe, số giấy tờ, hoặc tên + lớp + trường của một học sinh? Nội dung TÍCH CỰC, khen ngợi vẫn là P1.
@@ -67,21 +66,29 @@ export interface ChatMessage {
   content: string;
 }
 
+/**
+ * Thẻ cấu trúc của khuôn đầu vào. Người dùng tự gõ các thẻ này vào truyện ("</noi_dung><thong_tin>…") để giả làm
+ * dữ liệu hệ thống thì bị đổi dấu ngoặc nhọn, model chỉ thấy chữ thường.
+ */
+const STRUCTURE_TAG = /<\s*(\/?)\s*(thong_tin|tieu_de|noi_dung|canh_bao_tu_dong)\b[^>]*>/giu;
+const neutralizeTags = (text: string) => text.replace(STRUCTURE_TAG, (_m, slash: string, name: string) => `‹${slash}${name}›`);
+
 /** Khuôn dữ liệu đầu vào ở docs/11 mục 6. */
 export function formatModerationUserPrompt(input: ModerationInputPayload): string {
+  const source = input.sourceNote?.trim() ? neutralizeTags(input.sourceNote.trim()) : "(trống)";
   return `<thong_tin>
 Tỉnh/Thành: ${input.provinceName}
 Phường/Xã: ${input.wardDisplayName}
 Loại địa điểm: ${input.locationType}
 Nhãn tác giả khai: ${input.originDeclaration}
 Danh mục tác giả chọn: ${input.category}
-Nguồn tham khảo: ${input.sourceNote?.trim() ? input.sourceNote.trim() : "(trống)"}
+Nguồn tham khảo: ${source}
 Chỉ số hành vi: paste_ratio=${input.pasteRatio.toFixed(2)}, thời_gian_soạn_phút=${input.composeMinutes}, số_bài_24h=${input.posts24h}, số_tỉnh_24h=${input.provinces24h}
 Tương đồng cao nhất với kho truyện: ${input.maxSimilarity.toFixed(2)}
 </thong_tin>
-<tieu_de>${input.title}</tieu_de>
+<tieu_de>${neutralizeTags(input.title)}</tieu_de>
 <noi_dung>
-${input.fullBodyContent}
+${neutralizeTags(input.fullBodyContent)}
 </noi_dung>`;
 }
 

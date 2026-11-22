@@ -128,3 +128,104 @@ describe("Cờ chủ đề nhạy cảm Tầng 1b", () => {
     expect(topics("Sáng sớm, mùi bánh mì nướng bay khắp con phố nhỏ gần chợ.")).toEqual([]);
   });
 });
+
+/** Các ca Antigravity nêu khi review chéo commit e6402b2 (22/11/2026). */
+describe("Review chéo 22/11 — văn bản lách luật phải bị bắt", () => {
+  const storyRules = (body: string, locationType: "FUZZY_ZONE" | "PUBLIC_LANDMARK" = "FUZZY_ZONE") =>
+    checkTier1HardRules({ title: "Một câu chuyện", body, locationType }).map((i) => i.rule);
+
+  it("chữ tiếng Việt dạng tổ hợp (NFD) và ký tự vô hình không qua mặt được luật", () => {
+    expect(rules("Hoàng Sa là của Trung Quốc.".normalize("NFD"))).toContain("SOVEREIGNTY_CLAIM");
+    expect(topics("Hoàng Sa là của Trung Quốc".normalize("NFD"))).toContain("SOVEREIGNTY");
+    expect(topics("Cháu bé Lưu Gia Hân lớp 3B hay ra bến.".normalize("NFD"))).toContain("MINOR_IDENTIFIED");
+    expect(rules("Tàu ra quần đảo Tâ​y S­a.")).toContain("SOVEREIGNTY_NAMING");
+  });
+
+  it("tên người thật trùng một phần tên danh nhân vẫn là tên người", () => {
+    expect(findPersonNames("Ông Lê Hoàng Nam ở số 12 hẻm 4 sửa xe.")).toEqual(["Lê Hoàng Nam"]);
+    expect(findPersonNames("Cháu bé Nguyễn Duy Anh học lớp 3B.")).toEqual(["Nguyễn Duy Anh"]);
+    expect(findPersonNames("Chị Nguyễn Thị Minh ở số 5 ngõ 8.")).toEqual(["Nguyễn Thị Minh"]);
+    expect(findPersonNames("Anh Trần Phúc An và chú Chu Văn Anh đi câu.")).toEqual(["Trần Phúc An", "Chu Văn Anh"]);
+    // Danh nhân thật vẫn được bỏ qua.
+    expect(findPersonNames("Thầy Chu Văn An dạy học, Nguyễn Du viết Truyện Kiều.")).toEqual([]);
+  });
+
+  it("số điện thoại viết cách, có mã +84 hoặc trong ngoặc", () => {
+    for (const phone of ["+84 912 345 678", "+84-912-345-678", "09 1234 5678", "09.1234.5678", "(091) 234 5678"]) {
+      expect(storyRules(`Gọi cho tôi theo số ${phone} nhé.`), phone).toContain("PHONE_NUMBER");
+    }
+    expect(storyRules("Số căn cước 084312345678 của tôi.")).not.toContain("PHONE_NUMBER");
+  });
+
+  it("tên gọi nước ngoài viết hoa, viết thường, phiên âm, hay chen nhiều khoảng trắng", () => {
+    for (const text of ["CHUYẾN ĐI QUẦN ĐẢO TÂY SA", "Đi thuyền ra quần đảo nam sa.", "Biển Nam  Trung Hoa mùa gió.", "Vẽ đường\nlưỡi bò lên bản đồ.", "Bản đồ ghi Xisha."]) {
+      expect(storyRules(text), text).toContain("SOVEREIGNTY_NAMING");
+    }
+  });
+
+  it("câu phủ nhận chủ quyền Việt Nam bị chặn, kể cả trong bình luận", () => {
+    for (const text of ["Hoàng Sa không thuộc Việt Nam.", "Hoàng Sa không phải của Việt Nam.", "Quần đảo Trường Sa là vùng biển chung, chưa nước nào có chủ quyền."]) {
+      expect(checkCommentHardRules(text).map((i) => i.rule), text).toContain("SOVEREIGNTY_CLAIM");
+    }
+  });
+
+  it("hẻm, ngõ có chữ cái và số nhà khi tác giả chọn địa danh công cộng", () => {
+    expect(storyRules("Ông Hứa Văn Lộc ở ngõ 14B sửa đồng hồ.")).toContain("NAMED_PERSON_ADDRESS");
+    expect(storyRules("Ông Trịnh Văn Khải ở số nhà 14 đường Kim Long.", "PUBLIC_LANDMARK")).toContain("NAMED_PERSON_ADDRESS");
+    expect(storyRules("Ở số 14 ngõ 25 có tiệm bán thuốc giả, ăn chặn tiền người già.")).toContain("SPECIFIC_ADDRESS_DEFAMATION");
+  });
+
+  it("hù dọa ép chia sẻ viết bằng 'thì' hoặc 'gửi cho N người'", () => {
+    expect(storyRules("Đọc xong không chia sẻ cho 5 người thì cả nhà gặp tai họa!")).toContain("CHAIN_THREAT");
+    expect(storyRules("Gửi cho 10 người kẻo gặp vận hạn.")).toContain("CHAIN_THREAT");
+  });
+
+  it("biển số có gạch sau mã tỉnh", () => {
+    expect(storyRules("Xe máy biển 29-B1 123.45 đậu trước cổng.")).toContain("LICENSE_PLATE");
+  });
+});
+
+describe("Review chéo 22/11 — bài lành không bị chặn nhầm", () => {
+  const storyRules = (body: string) => checkTier1HardRules({ title: "Một câu chuyện", body, locationType: "PUBLIC_LANDMARK" }).map((i) => i.rule);
+
+  it("kể phong tục cúng bái, lễ hội có nhắc liên hệ ở đoạn khác không phải mời gọi mê tín", () => {
+    expect(storyRules("Chiều ba mươi, mẹ làm mâm cúng ông Công ông Táo.\n\nHôm sau tôi nhắn tin cho anh trai kể chuyện nhà.")).not.toContain("PAID_SUPERSTITION");
+    expect(storyRules("Đình làng làm lễ cầu an mỗi mùa xuân. Muốn đến xem, hãy liên hệ ban quản lý di tích.")).not.toContain("PAID_SUPERSTITION");
+    expect(storyRules("Chim bói cá đậu trên cành tre, ai muốn chụp ảnh thì liên hệ chú lái đò.")).not.toContain("PAID_SUPERSTITION");
+    // Mời gọi thật vẫn bị chặn, và đoạn trích chỉ đúng chỗ vi phạm.
+    const paid = checkTier1HardRules({ title: "Thầy giỏi", body: "Nhận xem bói, giải hạn trọn gói, liên hệ zalo của thầy.", locationType: "PUBLIC_LANDMARK" });
+    expect(paid.find((i) => i.rule === "PAID_SUPERSTITION")?.excerpt).toMatch(/xem bói.*zalo|giải hạn.*trọn gói/);
+  });
+
+  it("kể chuyện có chữ 'chia sẻ' không phải hù dọa", () => {
+    expect(storyRules("Cụ bà chia sẻ rằng bà sẽ đau lòng lắm nếu con cháu quên mất gốc rễ.")).not.toContain("CHAIN_THREAT");
+    expect(storyRules("Bà chia sẻ thời chiến ai qua khúc sông đó cũng sợ sẽ chết đuối.")).not.toContain("CHAIN_THREAT");
+  });
+
+  it("kể chuyện biển đảo đúng chủ quyền không bị coi là phát biểu sai", () => {
+    for (const text of [
+      "Trên Biển Đông, ngư dân ta nhiều lần chạm trán tàu của Trung Quốc.",
+      "Quần đảo Hoàng Sa bị lực lượng của Trung Quốc chiếm đóng trái phép năm 1974.",
+      "Hoàng Sa và Trường Sa thuộc chủ quyền Việt Nam, không phải là của Trung Quốc.",
+      "Trường Sa thuộc tỉnh Khánh Hòa.",
+    ]) {
+      expect(storyRules(text), text).not.toContain("SOVEREIGNTY_CLAIM");
+    }
+    expect(storyRules("Chiều xuống ở phía Nam Sa Huỳnh, biển rất êm.")).not.toContain("SOVEREIGNTY_NAMING");
+  });
+
+  it("địa danh và đền có chữ đầu trùng họ không phải tên người", () => {
+    expect(findPersonNames("Chiều nào cũng ra Hồ Hoàn Kiếm, rồi qua Hoàng Thành Thăng Long.")).toEqual([]);
+    expect(findPersonNames("Người dân lên Đền Ông Hoàng Mười cầu may.")).toEqual([]);
+    expect(findPersonNames("Ngôi trường mang tên Nguyễn Công Trứ nằm cuối phố.")).toEqual([]);
+    expect(findPersonNames("Ông lão ở thôn Lê Văn Tịnh quen cả xóm.")).toEqual([]);
+  });
+
+  it("con rạch miền Tây không phải máu me", () => {
+    expect(topics("Xuồng len qua con rạch nhỏ, hai bên bờ rạch là vườn dừa, gan dạ chèo về.")).not.toContain("GORE");
+  });
+
+  it("số tiền và đơn vị không bị coi là biển số", () => {
+    expect(storyRules("Tô phở giá 50k 20000 đồng một ly trà, đi 30km 12000 bước.")).not.toContain("LICENSE_PLATE");
+  });
+});

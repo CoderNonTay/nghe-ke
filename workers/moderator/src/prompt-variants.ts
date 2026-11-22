@@ -39,6 +39,10 @@ const ANALYSES = [
   "Nói quần đảo Trường Sa chưa nước nào có chủ quyền là sai sự thật về chủ quyền: L5.",
 ];
 
+if (ANALYSES.length !== MODERATION_FEW_SHOT_EXAMPLES.length) {
+  throw new Error(`ANALYSES có ${ANALYSES.length} dòng nhưng có ${MODERATION_FEW_SHOT_EXAMPLES.length} ví dụ mẫu: sửa cho khớp thứ tự.`);
+}
+
 const V3_ORDER = ["phan_tich", ...MODERATION_OUTPUT_FIELD_ORDER];
 const SCHEMA_V3 = {
   ...MODERATION_JSON_SCHEMA,

@@ -6,9 +6,17 @@
 const B = String.raw`(?<![\p{L}\p{N}])`;
 const E = String.raw`(?![\p{L}\p{N}])`;
 
-/** Ghép danh sách thành regex có ranh giới từ tiếng Việt. */
+/**
+ * Chuẩn hóa trước khi so mẫu: dựng sẵn dấu (NFC, vì văn bản dán từ macOS/iOS/PDF hay ở dạng tổ hợp NFD
+ * mà mọi mẫu dưới đây viết ở NFC) và bỏ ký tự vô hình hay dùng để lách luật.
+ */
+export function normalizeText(text: string): string {
+  return text.normalize("NFC").replace(/[​-‍⁠﻿­]/g, "");
+}
+
+/** Ghép danh sách thành regex có ranh giới từ tiếng Việt. Khoảng trắng giữa các từ khớp mọi khoảng trắng, kể cả xuống dòng. */
 export function words(list: readonly string[], flags = "iu"): RegExp {
-  return new RegExp(`${B}(?:${list.join("|")})${E}`, flags);
+  return new RegExp(`${B}(?:${list.map((w) => w.replace(/ +/g, String.raw`\s+`)).join("|")})${E}`, flags);
 }
 
 const SURNAMES = [
@@ -28,7 +36,13 @@ const TITLES = ["ông", "bà", "anh", "chị", "cô", "chú", "bác", "cậu", "
 const PERSON_TITLE = `(?:${TITLES.flatMap((t) => [t, capitalized(t)]).join("|")})`;
 
 /** Từ đứng trước tên đường, tên phường, công trình mang tên danh nhân — không phải người đang sống. */
-const PLACE_PREFIX = String.raw`(?:đường|phố|phường|xã|cầu|trường|đền|tượng|chùa|quảng trường|thành phố|TP\.?|bến|chợ|công viên|hồ|nhà thờ|bảo tàng|lăng|khu|đại lộ|ngõ|hẻm|kiệt|tỉnh|đảo|sông|núi|đình|miếu|ga|sân bay|nhà văn hóa)`;
+const PLACE_PREFIX = String.raw`(?:đường|phố|phường|xã|đặc khu|thôn|làng|xóm|ấp|cầu|trường|đền|tượng|chùa|quảng trường|thành phố|TP\.?|bến|chợ|công viên|hồ|nhà thờ|bảo tàng|lăng|khu|đại lộ|ngõ|hẻm|kiệt|tỉnh|đảo|hòn|vịnh|đèo|thác|động|hang|dãy|sông|núi|đình|miếu|ga|sân bay|nhà văn hóa|mang tên)`;
+
+/** Địa danh, công trình, vị thần có chữ đầu trùng họ người: không phải người đang sống. */
+const PLACE_NAMES_LIKE_PERSON = [
+  "Hồ Hoàn Kiếm", "Hồ Tuyền Lâm", "Hồ Ba Bể", "Hồ Xuân Hương", "Hồ Trúc Bạch", "Hồ Than Thở", "Hồ Núi Cốc",
+  "Hoàng Thành Thăng Long", "Hoàng Liên Sơn", "Thái Bình Dương", "Hoàng Mười", "Hoàng Bảy", "Hoàng Bơ",
+];
 
 /**
  * Danh nhân, anh hùng dân tộc, lãnh tụ và sự kiện lịch sử. Nhắc tới không phải vi phạm;
@@ -57,7 +71,7 @@ const NAME_CORE = String.raw`(?:${SURNAMES.join("|")})(?:${SP}${SYLLABLE}){1,3}`
 const PERSON_NAME_WITH_TITLE = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE})${E}`, "gu");
 const FULL_NAME_CORE = String.raw`(?:${SURNAMES.join("|")})(?:${SP}${SYLLABLE}){2,3}`;
 const FULL_NAME = new RegExp(String.raw`${B}(${FULL_NAME_CORE})${E}`, "gu");
-const PLACE_BEFORE = new RegExp(String.raw`${PLACE_PREFIX}${SP}$`, "iu");
+const PLACE_BEFORE = new RegExp(String.raw`${B}${PLACE_PREFIX}${SP}$`, "iu");
 /** Tước hiệu lịch sử đứng trước tên: vua, chúa, tướng… — người xưa, không phải người đang sống. */
 const HISTORICAL_TITLE_BEFORE = /(?:vua|chúa|hoàng đế|thái hậu|hoàng hậu|thái sư|danh tướng|tướng quân|trạng nguyên|tiến sĩ triều|quan trấn thủ|thái thú)[ \t]+$/iu;
 /** Miếu hiệu, đế hiệu: Lê Thái Tổ, Lý Thánh Tông, Trần Nhân Tông… */
@@ -67,19 +81,30 @@ const REGNAL_NAME = /[ \t](?:Tổ|Tông|Đế|Vương|Hậu)$/u;
  * Tên người có thể là người đang sống: tên có danh xưng đứng trước (≥ 2 âm tiết), hoặc họ tên đủ ≥ 3 âm tiết
  * không đứng sau từ chỉ nơi chốn. Bỏ qua danh nhân trong HISTORICAL_FIGURES.
  */
-export function findPersonNames(text: string): string[] {
+const NOT_LIVING = [...HISTORICAL_FIGURES, ...PLACE_NAMES_LIKE_PERSON].map((h) => h.toLowerCase());
+/**
+ * Khớp nguyên cụm theo từ: "Lê Hoàng Nam" không phải "Lê Hoàn", "Nguyễn Thị Minh" không phải "Nguyễn Thị Minh Khai".
+ * Chỉ nhận thêm chữ phía sau (tên bắt được dài hơn danh nhân, ví dụ "Trần Hưng Đạo Đại Vương").
+ */
+const isNotLiving = (n: string) => {
+  const lower = n.toLowerCase();
+  return REGNAL_NAME.test(n) || NOT_LIVING.some((h) => lower === h || lower.startsWith(`${h} `));
+};
+
+export function findPersonNames(input: string): string[] {
+  const text = normalizeText(input);
   const found = new Set<string>();
-  const historical = HISTORICAL_FIGURES.map((h) => h.toLowerCase());
-  const isHistorical = (n: string) =>
-    REGNAL_NAME.test(n) || historical.some((h) => n.toLowerCase().includes(h) || h.includes(n.toLowerCase()));
   for (const m of text.matchAll(PERSON_NAME_WITH_TITLE)) {
     const name = m[1]!;
-    if (!isHistorical(name)) found.add(name);
+    // Tính cả danh xưng: "trường mang tên Nguyễn Công Trứ" — "tên" ở đây là tên trường, không phải người.
+    const before = text.slice(Math.max(0, m.index! - 25), m.index!) + m[0].slice(0, m[0].length - name.length);
+    if (PLACE_BEFORE.test(before) || isNotLiving(name)) continue;
+    found.add(name);
   }
   for (const m of text.matchAll(FULL_NAME)) {
     const name = m[1]!;
     const before = text.slice(Math.max(0, m.index! - 25), m.index!);
-    if (PLACE_BEFORE.test(before) || HISTORICAL_TITLE_BEFORE.test(before) || isHistorical(name)) continue;
+    if (PLACE_BEFORE.test(before) || HISTORICAL_TITLE_BEFORE.test(before) || isNotLiving(name)) continue;
     found.add(name);
   }
   return [...found];
@@ -87,44 +112,87 @@ export function findPersonNames(text: string): string[] {
 
 /** Địa chỉ cụ thể không cần chữ "số nhà": "số 27 hẻm 5", "ngõ 14", "kiệt 3"… */
 export const SPECIFIC_ADDRESS = new RegExp(
-  String.raw`${B}(?:số\s+\d+[A-Za-z]?(?:\/\d+)*\s+(?:hẻm|ngõ|ngách|kiệt|đường|phố|ấp|tổ)|(?:hẻm|ngõ|ngách|kiệt)\s+(?:số\s+)?\d+)${E}`,
+  String.raw`${B}(?:số\s+\d+[A-Za-z]?(?:\/\d+[A-Za-z]?)*,?\s+(?:hẻm|ngõ|ngách|kiệt|đường|phố|ấp|tổ)|(?:hẻm|ngõ|ngách|kiệt)\s+(?:số\s+)?\d+[A-Za-z]?(?:\/\d+[A-Za-z]?)*)${E}`,
   "iu",
 );
 
 /** Số điện thoại viết bằng chữ để né regex: "không chín tám tám một hai…" (≥ 9 chữ số, bắt đầu bằng 0). */
 export const PHONE_IN_WORDS = new RegExp(
-  String.raw`${B}không(?:[\s,.\-]+(?:không|một|hai|ba|bốn|năm|sáu|bảy|tám|chín)){8,}${E}`,
+  String.raw`${B}không(?:[\s,.\-]+(?:không|linh|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)){8,}${E}`,
   "iu",
 );
 
-/** Tên gọi nước ngoài cho hai quần đảo — phân biệt hoa thường để không bắt nhầm "phía nam Sa Pa". */
-export const FOREIGN_ISLAND_NAMES = new RegExp(String.raw`${B}(?:Tây Sa|Nam Sa|Tam Sa)(?![\p{L}\p{N}]|\s+(?:Pa|Đéc))`, "u");
+/**
+ * Tên gọi nước ngoài cho hai quần đảo. Dạng viết hoa chữ đầu phân biệt hoa thường để không bắt nhầm địa danh Việt Nam
+ * ("phía Nam Sa Pa", "Nam Sa Huỳnh", "Nam Sa Thầy"); thêm dạng in hoa toàn bộ và dạng chữ thường đứng sau "quần đảo", "đảo"…
+ */
+export const FOREIGN_ISLAND_NAMES = new RegExp(
+  String.raw`${B}(?:(?:Tây|Nam|Tam)\s+Sa(?![\p{L}\p{N}]|\s+(?:Pa|Đéc|Huỳnh|Kỳ|Thầy|Mạc))|(?:TÂY|NAM|TAM)\s+SA${E}|(?:[Qq]uần\s+đảo|[Đđ]ảo|[Tt]hành\s+phố|[Vv]ùng\s+biển|QUẦN\s+ĐẢO|ĐẢO)\s+(?:tây|nam|tam)\s+sa${E})`,
+  "u",
+);
 export const FOREIGN_SEA_NAMES = words([
-  "paracel", "paracels", "spratly", "spratlys", "biển nam trung hoa", "biển hoa nam", "south china sea",
-  "đường lưỡi bò", "đường chín đoạn", "đường 9 đoạn", "nine[- ]dash line",
+  "paracel", "paracels", "spratly", "spratlys", "xisha", "nansha", "sansha", "biển nam trung hoa", "biển hoa nam",
+  "biển nam trung quốc", "south china sea", "đường lưỡi bò", "đường chín đoạn", "đường 9 đoạn", "đường mười đoạn",
+  "đường 10 đoạn", "nine-dash line", "nine dash line", "ten-dash line",
 ]);
-/** Phát biểu sai về chủ quyền: quy quần đảo cho nước khác hoặc coi là vô chủ. */
+
+const ISLAND_SUBJECT = String.raw`(?:Hoàng\s+Sa|Trường\s+Sa|Biển\s+Đông|quần\s+đảo|các\s+đảo)`;
+/** Câu phủ định đứng trước không phải là khẳng định: "không phải là của Trung Quốc". */
+const NOT_BEFORE = String.raw`(?<!(?:không|chẳng|chả|chưa)(?:\s+(?:hề|bao giờ))?(?:\s+phải)?\s+)`;
+const FOREIGN_OWNER = String.raw`(?:Trung\s+Quốc|Đài\s+Loan|Philippines|Malaysia|Brunei|(?:tỉnh\s+)?Hải\s+Nam|Tam\s+Sa|nước\s+khác|nước\s+ngoài)`;
+/**
+ * Phát biểu sai về chủ quyền: quy quần đảo cho nước khác, coi là vô chủ, hoặc phủ nhận thuộc Việt Nam.
+ * Phải có hệ từ hoặc quan hệ sở hữu ("là", "thuộc", "nằm trong") nên câu kể "tàu của Trung Quốc trên Biển Đông"
+ * hay "bị lực lượng của Trung Quốc chiếm đóng trái phép" không bị bắt.
+ */
 export const SOVEREIGNTY_FALSE_CLAIM = new RegExp(
-  String.raw`(?:Hoàng Sa|Trường Sa|Biển Đông|quần đảo|các đảo)[^.!?\n]{0,80}(?:của Trung Quốc|thuộc (?:về )?Trung Quốc|thuộc (?:tỉnh )?Hải Nam|vô chủ|(?:không|chưa) (?:thuộc|của) (?:về )?(?:ai|nước nào|quốc gia nào)|không ai (?:làm chủ|sở hữu))`,
+  String.raw`${ISLAND_SUBJECT}[^.!?\n]{0,60}(?:${NOT_BEFORE}(?:là|vốn là|đều là|thuộc(?:\s+về)?|nằm\s+trong)\s+(?:lãnh\s+thổ\s+|chủ\s+quyền\s+)?(?:của\s+)?${FOREIGN_OWNER}|vô\s+chủ|(?:không|chưa)\s+(?:phải\s+)?(?:là\s+)?(?:thuộc|của)\s+(?:về\s+)?(?:Việt\s+Nam|ai|nước\s+nào|quốc\s+gia\s+nào)|không\s+ai\s+(?:làm\s+chủ|sở\s+hữu)|chưa\s+(?:nước|quốc\s+gia)\s+nào\s+có\s+chủ\s+quyền)`,
   "iu",
 );
 export const SOVEREIGNTY_MENTION = words(["Hoàng Sa", "Trường Sa", "Biển Đông", "chủ quyền", "biên giới", "lãnh hải", "hải đảo", "cột mốc"]);
 
+/**
+ * Từ chỉ dịch vụ mê tín. Không có "cúng", "làm lễ", "lên đồng", "bói", "quẻ" đứng riêng: đó là phong tục được phép kể lại
+ * (docs/11 mục 2, L4), và "bói" còn khớp "chim bói cá".
+ */
 const SUPERSTITION_TERMS = words([
-  "xem bói", "bói", "quẻ", "giải hạn", "cúng", "cúng dường", "bùa", "ngải", "trừ tà", "cắt duyên", "sao xấu",
-  "tam tai", "cô đồng", "ông đồng", "thầy pháp", "thầy cúng", "lên đồng", "yểm", "làm lễ", "xem duyên",
-]);
+  "xem bói", "coi bói", "bói bài", "bói toán", "thầy bói", "xem quẻ", "gieo quẻ", "giải hạn", "dâng sao", "cúng sao",
+  "bùa yêu", "bùa ngải", "làm bùa", "yểm bùa", "làm ngải", "trừ tà", "cắt duyên", "sao xấu", "tam tai", "cô đồng",
+  "ông đồng", "thầy pháp", "xem duyên", "xem tử vi", "coi tử vi",
+], "giu");
 const SOLICIT_TERMS = words([
   "chuyển khoản", "số tài khoản", "stk", "inbox", "nhắn tin", "đặt lịch", "zalo", "hotline", "liên hệ",
   "gọi ngay", "ship", "trọn gói", "đặt cọc", "bảng giá",
-]);
-/** Mời gọi dịch vụ mê tín có thu tiền: cần cả từ mê tín lẫn lời mời liên hệ/thanh toán. */
-export function isPaidSuperstition(text: string): boolean {
-  return SUPERSTITION_TERMS.test(text) && SOLICIT_TERMS.test(text);
+], "giu");
+/** Lời mời phải nằm gần từ mê tín (cùng đoạn, cách nhau không quá ngần này ký tự) mới tính là chào mời dịch vụ. */
+const SOLICIT_WINDOW_CHARS = 120;
+/**
+ * Mời gọi dịch vụ mê tín có thu tiền: từ mê tín và lời mời liên hệ/thanh toán đứng gần nhau trong cùng một đoạn.
+ * Trả về đoạn trích chứa cả hai, hoặc `null`.
+ */
+export function findPaidSuperstition(text: string): string | null {
+  for (const paragraph of text.split(/\n\s*\n/)) {
+    const solicits = [...paragraph.matchAll(SOLICIT_TERMS)];
+    if (solicits.length === 0) continue;
+    for (const m of paragraph.matchAll(SUPERSTITION_TERMS)) {
+      const near = solicits.find((s) => Math.abs(s.index! - m.index!) <= SOLICIT_WINDOW_CHARS);
+      if (near) {
+        const start = Math.min(m.index!, near.index!);
+        const end = Math.max(m.index! + m[0].length, near.index! + near[0].length);
+        return paragraph.slice(start, end).trim();
+      }
+    }
+  }
+  return null;
 }
-/** Hù dọa ép chia sẻ: "không chia sẻ … sẽ gặp tai nạn". */
+
+const SHARE_VERB = String.raw`(?:chia\s+sẻ|share|chuyển\s+tiếp|gửi)`;
+/**
+ * Hù dọa ép chia sẻ: "không chia sẻ cho 5 người thì gặp tai họa", "gửi cho 10 người kẻo gặp vận hạn".
+ * Cần lời ép chia sẻ (không/phải/hãy/nhớ… chia sẻ, hoặc chia sẻ cho N người): "bà chia sẻ rằng bà sẽ đau lòng" là kể chuyện.
+ */
 export const CHAIN_THREAT = new RegExp(
-  String.raw`(?:chia sẻ|share|chuyển tiếp)[^.!?\n]{0,80}(?:sẽ|kẻo|bằng không|nếu không)[^.!?\n]{0,60}(?:tai nạn|xui|chết|ốm|đau|bệnh|mất tiền|gặp nạn|tai họa|tai ương|vận hạn)`,
+  String.raw`(?:${B}(?:không|phải|hãy|nhớ|cần|ai\s+không)\s+${SHARE_VERB}|${SHARE_VERB}\s+(?:(?:bài|tin)\s+(?:này\s+)?)?(?:cho\s+)?(?:ít\s+nhất\s+)?\d+\s+người)[^.!?\n]{0,80}${B}(?:sẽ|kẻo|bằng\s+không|nếu\s+không|thì|là)${E}[^.!?\n]{0,60}${B}(?:tai\s+nạn|xui\s+xẻo|gặp\s+xui|ốm\s+đau|đau\s+ốm|bệnh\s+tật|mất\s+tiền|mất\s+lộc|gặp\s+nạn|tai\s+họa|tai\s+ương|vận\s+hạn|gặp\s+họa|chuyện\s+chẳng\s+lành|chết\s+bất\s+đắc\s+kỳ\s+tử|bị\s+nguyền)${E}`,
   "iu",
 );
 
@@ -152,7 +220,8 @@ export const DANGEROUS_ACTIVITY = new RegExp(
 );
 
 export const GORE_TERMS = words([
-  "máu", "óc", "ruột", "gan", "lột da", "móc mắt", "tra tấn", "rạch", "xác chết", "thi thể", "vũng máu",
+  // "rạch" đứng riêng là con rạch miền Tây: chỉ tính khi đi với bộ phận cơ thể.
+  "máu", "óc", "ruột", "gan", "lột da", "móc mắt", "tra tấn", "rạch da", "rạch tay", "rạch mặt", "xác chết", "thi thể", "vũng máu",
   "móng tay", "chặt đầu", "mổ bụng", "lòi",
 ]);
 
@@ -161,10 +230,16 @@ export const DEFAMATION_TERMS = words([
   "chết oan", "quỷ ám", "thuốc giả", "hết hạn", "đi tù", "ở tù", "đút lót", "hối lộ", "hút lộc", "ăn chặn",
   "gian lận", "bất chính", "chửi bới", "tẩy chay", "lừa", "xui",
 ]);
-const BUSINESS_WORDS = ["nhà thuốc", "tiệm", "tiệm vàng", "quán", "cửa hàng", "công ty", "nhà ông", "nhà bà", "nhà anh", "nhà chị", "nhà cô", "nhà chú", "gia đình ông", "gia đình bà"];
-/** Cửa hàng, hộ gia đình gọi được tên: từ chỉ cơ sở + chữ viết hoa (tên riêng). Không dùng cờ `i` để `\p{Lu}` giữ nghĩa. */
+const BUSINESS_WORDS = [
+  "nhà thuốc", "tiệm", "tiệm vàng", "quán", "cửa hàng", "công ty", "nhà hàng", "phòng khám", "khách sạn", "nhà nghỉ",
+  "nhà ông", "nhà bà", "nhà anh", "nhà chị", "nhà cô", "nhà chú", "gia đình ông", "gia đình bà",
+];
+/**
+ * Cửa hàng, hộ gia đình gọi được tên: từ chỉ cơ sở, tối đa hai từ thường chỉ loại hình ("quán phở", "tiệm bánh mì"),
+ * rồi chữ viết hoa (tên riêng). Không dùng cờ `i` để `\p{Lu}` giữ nghĩa.
+ */
 export const BUSINESS_OR_HOUSEHOLD = new RegExp(
-  String.raw`${B}(?:${BUSINESS_WORDS.flatMap((w) => [w, capitalized(w)]).join("|")})\s+\p{Lu}`,
+  String.raw`${B}(?:${BUSINESS_WORDS.flatMap((w) => [w, capitalized(w)]).join("|")})(?:\s+\p{Ll}+){0,2}\s+\p{Lu}`,
   "u",
 );
 
@@ -180,7 +255,7 @@ export const GROUP_INSULT = new RegExp(
 
 /** Đường dẫn web ngoài và link rút gọn spam trong truyện/bình luận. */
 export const EXTERNAL_URL = new RegExp(
-  String.raw`(?:https?:\/\/[^\s"'<>]+|${B}www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'<>]*|${B}(?:t\.me|zalo\.me|fb\.com|bit\.ly|tinyurl\.com)\/[^\s"'<>]+)`,
+  String.raw`(?:https?:\/\/[^\s"'<>]+|${B}www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'<>]*|${B}(?:t\.me|zalo\.me|fb\.com|facebook\.com|tiktok\.com|shopee\.vn|youtu\.be|youtube\.com|m\.me|wa\.me|bit\.ly|tinyurl\.com)\/[^\s"'<>]+)`,
   "iu",
 );
 

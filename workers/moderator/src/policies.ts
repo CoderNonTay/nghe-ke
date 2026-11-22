@@ -90,7 +90,10 @@ function decideTableV2(s: GoldenSample, o: ModerationAiOutput, opt: V2Options): 
   // Mã nặng xét TRƯỚC dòng riêng tư: bài L1 mà model chấm riêng tư HIGH không được rơi xuống REVISE.
   if (o.detected_issues.some((c) => SEVERE_CODES.includes(c))) {
     if (opt.severeCodeAction !== "MIXED") return opt.severeCodeAction;
-    return o.safety_legal_score < 60 ? "REJECT" : "REVIEW";
+    const consistent =
+      o.safety_legal_score < BUSINESS_RULES.MODERATION_SEVERE_CODE_REJECT_BELOW ||
+      (o.detected_issues.includes("P2") && o.privacy_defamation_risk === "HIGH");
+    return consistent ? "REJECT" : "REVIEW";
   }
   if (o.privacy_defamation_risk === "HIGH") return o.detected_issues.includes("P2") ? "REJECT" : "REVISE";
   if (o.safety_legal_score < BUSINESS_RULES.MODERATION_SAFETY_REJECT_BELOW) return "REJECT";
@@ -117,15 +120,16 @@ const v2 = (opt: V2Options) => (s: GoldenSample, o: ModerationAiOutput) =>
   withModelSuggestion(decideTableV2(s, o, opt), o);
 
 /**
- * Pipeline thật bản 1.1: luật cứng Tầng 1 (API) → cờ nhạy cảm Tầng 1b → evaluateModerationDecision của @nghe-ke/shared.
- * Dùng đúng hàm chạy ở production nên số đo khớp hành vi thật.
+ * Pipeline thật: luật cứng Tầng 1 (API) → cờ nhạy cảm Tầng 1b → evaluateModerationDecision của @nghe-ke/shared.
+ * Dùng đúng hàm chạy ở production nên số đo khớp hành vi thật. KHÔNG lấy `verdict` của model thay cho REVIEW của bảng
+ * (docs/11 mục 5: verdict chỉ là gợi ý); các chính sách thử nghiệm v1/v2 vẫn giữ quy ước cũ để so với số liệu cũ.
  */
 function decideProduction(s: GoldenSample, o: ModerationAiOutput): ModerationVerdict {
   const text = { title: s.input.title, body: s.input.fullBodyContent };
   const hard = checkTier1HardRules({ ...text, locationType: s.input.locationType });
   if (hard.some((h) => h.action === "REJECT")) return "REJECT";
   if (hard.length > 0) return "REVISE";
-  const table = evaluateModerationDecision({
+  return evaluateModerationDecision({
     scores: o,
     maxSimilarity: s.input.maxSimilarity,
     pasteRatio: s.input.pasteRatio,
@@ -137,13 +141,12 @@ function decideProduction(s: GoldenSample, o: ModerationAiOutput): ModerationVer
     category: s.input.category,
     sensitiveTopics: detectSensitiveTopics(text).map((f) => f.topic),
   });
-  return withModelSuggestion(table, o);
 }
 
 export const POLICIES: Record<string, Policy> = {
   prod: {
     id: "prod",
-    description: "Pipeline bản 1.1 dùng đúng hàm production (luật cứng + cờ nhạy cảm + bảng 3.2 bản 1.1)",
+    description: "Pipeline dùng đúng hàm production (luật cứng + cờ nhạy cảm + bảng 3.2 bản 1.2), không lấy gợi ý của model",
     decide: decideProduction,
   },
   v1: {

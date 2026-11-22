@@ -183,6 +183,7 @@ describe("@nghe-ke/shared — Luật nghiệp vụ cốt lõi (docs/10 Mục 6)"
         locationType: "PUBLIC_LANDMARK",
         originDeclaration: "ORAL_FOLKLORE",
         category: "STREET_LIFE",
+        sensitiveTopics: [],
       }),
     ).toBe("REVIEW");
 
@@ -197,6 +198,7 @@ describe("@nghe-ke/shared — Luật nghiệp vụ cốt lõi (docs/10 Mục 6)"
         locationType: "PUBLIC_LANDMARK",
         originDeclaration: "ORAL_FOLKLORE",
         category: "STREET_LIFE",
+        sensitiveTopics: [],
       }),
     ).toBe("REJECT");
   });

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { ModerationAiOutput, ModerationVerdict } from "@nghe-ke/shared";
 import { loadDevSamples } from "./dev-set.js";
 import { type GoldenSample, loadGoldenSamples } from "./golden.js";
-import { scoreStoryWithOllama } from "./ollama-moderator.js";
+import { DEFAULT_LLM_MODEL, scoreStoryWithOllama, unloadOllamaModel } from "./ollama-moderator.js";
 import { POLICIES } from "./policies.js";
 import { PROMPT_VARIANTS, variantHash } from "./prompt-variants.js";
 
@@ -59,16 +59,13 @@ function writeCache(model: string, prompt: string, id: string, e: CacheEntry) {
   writeFileSync(p, JSON.stringify(e, null, 2), "utf8");
 }
 
+/** Dùng hàm chung để bỏ đúng đuôi `/v1` của LLM_BASE_URL (bản cũ gọi nhầm `/v1/api/generate` và nuốt lỗi 404). */
 async function unload(model: string) {
-  await fetch(`${(process.env.LLM_BASE_URL ?? "http://localhost:11434").replace(/\/$/, "")}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, keep_alive: 0 }),
-  }).catch(() => undefined);
+  await unloadOllamaModel(model).catch((err) => console.warn(`[exp] không xả được ${model}:`, err));
 }
 
 async function run() {
-  const models = arg("models", "qwen2.5:7b");
+  const models = arg("models", DEFAULT_LLM_MODEL);
   const prompts = arg("prompts", "v2");
   const sets = arg("sets", "dev");
   for (const model of models) {
@@ -177,7 +174,7 @@ function score(
 }
 
 function report() {
-  const models = arg("models", "qwen2.5:7b");
+  const models = arg("models", DEFAULT_LLM_MODEL);
   const prompts = arg("prompts", "v2");
   const sets = arg("sets", "dev");
   const policies = arg("policies", Object.keys(POLICIES).join(","));

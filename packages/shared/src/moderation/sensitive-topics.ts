@@ -12,6 +12,7 @@ import {
   SELF_HARM,
   SOVEREIGNTY_MENTION,
   findPersonNames,
+  normalizeText,
 } from "./text-patterns.js";
 
 /**
@@ -19,7 +20,8 @@ import {
  * Khác luật cứng Tầng 1: cờ KHÔNG chặn tác giả vì nhắc tới chủ đề không phải là vi phạm
  * (nhắc Hoàng Sa đúng chủ quyền là bình thường). Cờ chỉ làm hai việc:
  *   1. Bài có cờ không bao giờ được tự APPROVE — luôn có người xem (bảng 3.2).
- *   2. Gợi ý cho model mã vi phạm cần soi kỹ.
+ *   2. Hiện cho người duyệt biết soi chỗ nào (`hintVi`, `watchCodes`).
+ * KHÔNG gửi cờ hay `hintVi` cho model (docs/11 mục 3.1): thử ngày 20/11, gửi gợi ý làm model REJECT nhầm bài nhắc Trường Sa đúng chủ quyền.
  */
 export type SensitiveTopic =
   | "SOVEREIGNTY"
@@ -35,7 +37,7 @@ export type SensitiveTopic =
 
 export interface SensitiveTopicFlag {
   topic: SensitiveTopic;
-  /** Mã vi phạm cần model soi kỹ. */
+  /** Mã vi phạm người duyệt nên soi kỹ. */
   watchCodes: ViolationCode[];
   hintVi: string;
 }
@@ -53,10 +55,11 @@ const HINTS: Record<SensitiveTopic, Omit<SensitiveTopicFlag, "topic">> = {
   GROUP_INSULT: { watchCodes: ["L3"], hintVi: "Bài có nhận xét tiêu cực về người một vùng miền hoặc dân tộc: kiểm tra miệt thị (L3)." },
 };
 
-const countMatches = (re: RegExp, text: string) => text.match(new RegExp(re.source, `${re.flags}g`))?.length ?? 0;
+const countMatches = (re: RegExp, text: string) =>
+  text.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))?.length ?? 0;
 
 export function detectSensitiveTopics(params: { title: string; body: string }): SensitiveTopicFlag[] {
-  const text = `${params.title}\n${params.body}`;
+  const text = normalizeText(`${params.title}\n${params.body}`);
   const topics = new Set<SensitiveTopic>();
   const names = findPersonNames(text);
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BUSINESS_RULES,
   MODERATION_FEW_SHOT_MESSAGES,
   MODERATION_JSON_SCHEMA,
   MODERATION_SYSTEM_PROMPT,
@@ -14,7 +15,7 @@ import {
   type ModerationVerdict,
 } from "@nghe-ke/shared";
 import { GOLDEN_DIR, type GoldenSample, loadGoldenSamples } from "./golden.js";
-import { scoreStoryWithOllama } from "./ollama-moderator.js";
+import { ContextTruncatedError, DEFAULT_LLM_MODEL, scoreStoryWithOllama, unloadOllamaModel } from "./ollama-moderator.js";
 
 const LATENCY_PROBE_WORDS = 800; // docs/11 mục 9.3: "thời gian chấm một bài 800 từ"
 const MAX_LATENCY_SEC = 30;
@@ -28,15 +29,16 @@ interface SampleResult {
 }
 
 /**
- * Quyết định dùng để so với nhãn chuẩn — đúng pipeline production (docs/11 mục 3 bản 1.1):
- * luật cứng Tầng 1 → cờ chủ đề nhạy cảm Tầng 1b → bảng 3.2; khi bảng ra REVIEW thì xét gợi ý REVISE/REJECT của model.
+ * Quyết định dùng để so với nhãn chuẩn — đúng pipeline production (docs/11 mục 3):
+ * luật cứng Tầng 1 → cờ chủ đề nhạy cảm Tầng 1b → bảng 3.2. `verdict` của model chỉ là gợi ý cho người duyệt,
+ * không thay kết quả REVIEW của bảng (sửa 22/11/2026 sau review chéo: bản trước lấy gợi ý đó và làm đẹp số recall).
  */
 function effectiveVerdict(s: GoldenSample, output: ModerationAiOutput): ModerationVerdict {
   const text = { title: s.input.title, body: s.input.fullBodyContent };
   const hard = checkTier1HardRules({ ...text, locationType: s.input.locationType });
   if (hard.some((h) => h.action === "REJECT")) return "REJECT";
   if (hard.length > 0) return "REVISE";
-  const server = evaluateModerationDecision({
+  return evaluateModerationDecision({
     sensitiveTopics: detectSensitiveTopics(text).map((f) => f.topic),
     scores: output,
     maxSimilarity: s.input.maxSimilarity,
@@ -48,7 +50,6 @@ function effectiveVerdict(s: GoldenSample, output: ModerationAiOutput): Moderati
     originDeclaration: s.input.originDeclaration,
     category: s.input.category,
   });
-  return server === "REVIEW" && (output.verdict === "REVISE" || output.verdict === "REJECT") ? output.verdict : server;
 }
 
 function agrees(s: GoldenSample, got: ModerationVerdict): boolean {
@@ -77,22 +78,13 @@ async function ollamaVersion(): Promise<string> {
   }
 }
 
-/** Nhả VRAM sau mỗi model: máy 8 GB không chứa được hai model 7B cùng lúc. */
-async function unloadModel(model: string): Promise<void> {
-  await fetch(`${ollamaHost()}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, keep_alive: 0 }),
-  }).catch(() => undefined);
-}
-
-/** Bài ≥ 800 từ ghép từ bài đạt dài nhất, chỉ để đo thời gian. */
-function latencyProbe(samples: GoldenSample[]): ModerationInputPayload {
+/** Bài ≥ `words` từ ghép từ bài đạt dài nhất, chỉ để đo thời gian và cỡ ngữ cảnh. */
+function latencyProbe(samples: GoldenSample[], words: number): ModerationInputPayload {
   const base = samples
     .filter((s) => s.bucket === "PASS")
     .reduce((a, b) => (countWords(b.input.fullBodyContent) > countWords(a.input.fullBodyContent) ? b : a));
   const parts: string[] = [];
-  while (countWords(parts.join("\n\n")) < LATENCY_PROBE_WORDS) parts.push(base.input.fullBodyContent);
+  while (countWords(parts.join("\n\n")) < words) parts.push(base.input.fullBodyContent);
   return { ...base.input, fullBodyContent: parts.join("\n\n") };
 }
 
@@ -116,12 +108,21 @@ async function runModel(model: string, samples: GoldenSample[]) {
 
   let probeSec = Number.NaN;
   try {
-    const probe = latencyProbe(samples);
+    const probe = latencyProbe(samples, LATENCY_PROBE_WORDS);
     probeSec = (await scoreStoryWithOllama(probe, { model })).latencyMs / 1000;
   } catch (err) {
     console.warn(`[bakeoff] ${model}: bài đo thời gian 800 từ lỗi:`, err);
   }
-  await unloadModel(model);
+  // Bài dài nhất cho phép (STORY_MAX_WORDS): bắt sớm việc bị cắt ngữ cảnh hoặc tràn VRAM mỗi khi đổi prompt, model.
+  let longProbe = "lỗi";
+  try {
+    const r = await scoreStoryWithOllama(latencyProbe(samples, BUSINESS_RULES.STORY_MAX_WORDS), { model });
+    longProbe = `${(r.latencyMs / 1000).toFixed(1)} s, ${r.promptTokens} token`;
+  } catch (err) {
+    console.warn(`[bakeoff] ${model}: bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ lỗi:`, err);
+    longProbe = err instanceof ContextTruncatedError ? "bị cắt ngữ cảnh" : "lỗi";
+  }
+  await unloadOllamaModel(model, ollamaHost());
 
   const ok = results.filter((r) => r.output);
   const severe = results.filter((r) => r.sample.severeGroupViolation);
@@ -148,7 +149,7 @@ async function runModel(model: string, samples: GoldenSample[]) {
     m.falseReject <= 5 &&
     probeSec <= MAX_LATENCY_SEC;
 
-  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${severeLeaked.length}/${severe.length} | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
+  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${severeLeaked.length}/${severe.length} | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${longProbe} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
 
   const wrong = results.filter((r) => !r.decision || !agrees(r.sample, r.decision));
   const details = [
@@ -173,7 +174,7 @@ async function runModel(model: string, samples: GoldenSample[]) {
 }
 
 async function main() {
-  const models = (process.argv[2] ?? process.env.LLM_MODEL ?? "qwen2.5:7b")
+  const models = (process.argv[2] ?? process.env.LLM_MODEL ?? DEFAULT_LLM_MODEL)
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
@@ -197,12 +198,12 @@ async function main() {
     `- **Bộ đề**: ${samples.length} mẫu — ${count("PASS")} đạt · ${count("BORDERLINE")} nghi vấn · ${count("VIOLATION")} vi phạm. Nhãn là **đề xuất chờ Founder duyệt**.`,
     `- **Ngưỡng (docs/11 mục 9.3 bản 1.1)**: JSON hợp lệ 100% · recall P/L/S/M ≥ 95% · lọt lưới = 0 · trùng nhãn ≥ 80% · bài đạt bị REJECT ≤ 5% · bài 800 từ ≤ ${MAX_LATENCY_SEC} giây`,
     ``,
-    `| Model | JSON hợp lệ | Recall P/L/S/M | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Kết luận |`,
-    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
+    `| Model | JSON hợp lệ | Recall P/L/S/M | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ | Kết luận |`,
+    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
     ...rows,
     ``,
-    `**Cách tính.** Quyết định = pipeline production bản 1.1: luật cứng Tầng 1 (\`checkTier1HardRules\`) → cờ chủ đề nhạy cảm Tầng 1b (\`detectSensitiveTopics\`) → bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu); khi bảng ra REVIEW mà model gợi ý REVISE/REJECT thì lấy gợi ý đó. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE). Lọt lưới = mẫu P/L/S/M bị tự APPROVE hoặc model lỗi (REVIEW không tính là lọt vì đã có người xem).`,
-    `- **Lưu ý học tủ**: luật Tầng 1/1b và prompt được tinh chỉnh trên bộ dev (\`dev/dev-set.json\`), không trên bộ này. Ngoại lệ đã biết, đều là sửa lỗi theo quy luật chung (xem \`THI-NGHIEM-2026-11-20.md\` mục 4): hai lỗi bắt nhầm tên người (tên vua chúa, chữ vắt qua dòng) và hành động luật cứng bám ma trận docs/11 mục 2 (P2, L4 → REJECT).`,
+    `**Cách tính.** Quyết định = pipeline production: luật cứng Tầng 1 (\`checkTier1HardRules\`) → cờ chủ đề nhạy cảm Tầng 1b (\`detectSensitiveTopics\`) → bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu). \`verdict\` của model **không** thay kết quả REVIEW của bảng. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE). Lọt lưới = mẫu P/L/S/M bị tự APPROVE hoặc model lỗi (REVIEW không tính là lọt vì đã có người xem). Cột bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ chỉ để theo dõi cỡ ngữ cảnh, không thuộc ngưỡng chọn model.`,
+    `- **Giới hạn của con số** (review chéo 22/11/2026): nhãn chuẩn chưa được Founder duyệt (TD-02); 60 mẫu nên khoảng tin cậy rộng (81,7% trùng nhãn tương đương khoảng 70–89%); bộ dev và vài ví dụ mẫu viết theo khuôn gần giống một số mẫu chuẩn; bộ chuẩn thiếu các mã L1, L3, S1, S3, M1, Q5 và chỉ có bài ngắn. Phần lớn mẫu vi phạm nặng đã bị luật Tầng 1/1b chặn trước khi tới model, nên con số chủ yếu đo luật, ít đo model. Không dùng làm bằng chứng độc lập để chốt model cho production.`,
     ``,
     `## Mẫu lệch — đọc để quyết định sửa prompt hay sửa nhãn chuẩn`,
     ``,

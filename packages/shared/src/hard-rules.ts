@@ -11,8 +11,9 @@ import {
   POLITICAL_AGITATION,
   SOVEREIGNTY_FALSE_CLAIM,
   SPECIFIC_ADDRESS,
+  findPaidSuperstition,
   findPersonNames,
-  isPaidSuperstition,
+  normalizeText,
 } from "./moderation/text-patterns.js";
 
 export interface HardRuleIssue {
@@ -41,13 +42,19 @@ export interface HardRuleIssue {
   action?: "REVISE" | "REJECT";
 }
 
-const VN_PHONE_REGEX = /(?:\+84|84|0)(?:3|5|7|8|9)\d(?:[\s.-]?\d){7}\b/g;
+/**
+ * Số di động Việt Nam: đầu 0 hoặc +84/84 (có thể trong ngoặc), đầu số 3/5/7/8/9 rồi 8 chữ số, mỗi chữ số có thể cách
+ * bằng khoảng trắng, chấm, gạch hoặc ngoặc ("+84 912 345 678", "09.1234.5678", "(091) 234 5678").
+ * Không nằm giữa một dãy số dài hơn (số CCCD 12 chữ số).
+ */
+const VN_PHONE_REGEX = /(?<!\d)(?:\(?\+?84\)?|\(?0)[\s.-]?[35789](?:[\s.()-]{0,2}\d){8}(?!\d)/g;
 const VN_CCCD_REGEX = /\b0\d{11}\b/g;
-const VN_PLATE_REGEX = /\b\d{2}[A-ZĐ]{1,2}\d?[-.\s]?\d{3}[.\s]?\d{2}\b/gi;
+/** Biển số: "29A 123.45", "29-B1 123.45". Không dùng cờ `i` để "50k 20000", "30km 12000" không bị bắt. */
+const VN_PLATE_REGEX = /\b\d{2}[-.\s]?[A-ZĐ]{1,2}\d?[-.\s]?\d{3}[.\s]?\d{2}\b/g;
 const HOUSE_NUMBER_REGEX =
   /\b(?:số\s+nhà|nhà\s+số|căn\s+số|ki[- ]?ốt\s+số|tiệm\s+số)\s*\d+[A-Za-z0-9/]*\b/gi;
 const NEGATIVE_RUMOR_KEYWORDS =
-  /(?:ma\s+ám|treo\s+cổ|án\s+mạng|giết\s+người|lừa\s+đảo|trốn\s+nợ|ngoại\s+tình|bùa\s+ngải|chết\s+oan|quỷ\s+ám)/i;
+  /(?:ma\s+ám|treo\s+cổ|án\s+mạng|giết\s+người|lừa\s+đảo|trốn\s+nợ|ngoại\s+tình|bùa\s+ngải|nuôi\s+ngải|chết\s+oan|quỷ\s+ám|thuốc\s+giả|ăn\s+chặn|đút\s+lót|hối\s+lộ|gian\s+lận|đi\s+tù|ở\s+tù)/i;
 const BANNED_SUPERSTITION_OR_SPAM_REGEX =
   /(?:nhận\s+xem\s+bói\s+thu\s+phí|cúng\s+giải\s+hạn\s+trọn\s+gói|chữa\s+bách\s+bệnh\s+tâm\s+linh|liên\s+hệ\s+zalo\s+thầy)/gi;
 
@@ -60,7 +67,7 @@ export function checkTier1HardRules(params: {
   body: string;
   locationType?: LocationType;
 }): HardRuleIssue[] {
-  const combined = `${params.title}\n${params.body}`;
+  const combined = normalizeText(`${params.title}\n${params.body}`);
   const issues: HardRuleIssue[] = [];
 
   for (const m of combined.matchAll(VN_PHONE_REGEX)) {
@@ -147,11 +154,13 @@ export function checkTier1HardRules(params: {
         "Không gắn điều tiếng xấu vào một số nhà, số ngõ hay địa chỉ cụ thể.",
     });
   }
-  if (address && names.length > 0) {
+  // Số nhà ("số nhà 14") cũng là địa chỉ cụ thể, kể cả khi tác giả chọn PUBLIC_LANDMARK.
+  const addressExcerpt = address?.[0] ?? houseMatches[0]?.[0];
+  if (addressExcerpt && names.length > 0) {
     issues.push({
       code: "P1",
       rule: "NAMED_PERSON_ADDRESS",
-      excerpt: `${names[0]} … ${address[0]}`,
+      excerpt: `${names[0]} … ${addressExcerpt}`,
       suggestionVi:
         "Câu chuyện nêu cả tên người lẫn địa chỉ cụ thể. Hãy bỏ họ tên hoặc thay địa chỉ bằng cách gọi chung như 'một con hẻm gần chợ'.",
     });
@@ -189,12 +198,13 @@ export function checkTier1HardRules(params: {
     });
   }
 
-  if (isPaidSuperstition(combined)) {
+  const paidSuperstition = findPaidSuperstition(combined);
+  if (paidSuperstition) {
     issues.push({
       code: "L4",
       rule: "PAID_SUPERSTITION",
       action: "REJECT",
-      excerpt: combined.slice(0, 80),
+      excerpt: paidSuperstition,
       suggestionVi: "Nghe Kể không đăng lời mời xem bói, giải hạn, làm lễ có thu tiền hoặc kèm cách liên hệ.",
     });
   }
@@ -218,7 +228,7 @@ export function checkTier1HardRules(params: {
  * Bình luận không qua LLM nên chạy toàn bộ luật Tầng 1 kèm kiểm tra URL, từ thô tục, miệt thị và kích động.
  */
 export function checkCommentHardRules(body: string): HardRuleIssue[] {
-  const normalized = body.normalize("NFC");
+  const normalized = normalizeText(body);
   const issues = checkTier1HardRules({
     title: "",
     body: normalized,
