@@ -457,7 +457,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 **Mục tiêu**: có một repo mà mọi lệnh kiểm tra chạy xanh trước khi có dòng nghiệp vụ nào. **Ước lượng**: 8 giờ. **Tiên quyết**: Node 24, Git; cài `pnpm` và Docker Desktop (giới hạn WSL 3 GB).
 
 **Tệp**
-- `package.json` (script gốc: `lint`, `typecheck`, `test`, `test:pg`, `check:restricted`, `check:deps`, `db:migrate`, `db:codegen`), `pnpm-workspace.yaml`, `.npmrc` (`node-linker=hoisted`), `tsconfig.base.json`, `biome.json`, `.editorconfig`, `.gitattributes` (`* text=auto eol=lf`), `.gitignore`, `.env.example`
+- `package.json` (script gốc: `lint`, `typecheck`, `test`, `test:pg`, `check:restricted`, `check:deps`, `db:migrate`, `db:codegen`), `pnpm-workspace.yaml`, `tsconfig.base.json`, `biome.json`, `.editorconfig`, `.gitattributes` (`* text=auto eol=lf`), `.gitignore`, `.env.example`
 - `.github/workflows/ci.yml`
 - `tools/check-restricted-tables.mjs`, `tools/check-dependency-rules.mjs`
 - `packages/shared/{package.json, tsconfig.json, src/index.ts, src/business-rules.ts, src/error-codes.ts, src/schemas.ts}`
@@ -470,7 +470,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 
 **Bẫy & ca biên**
 - Repo phải nằm ở đường dẫn không dấu, không khoảng trắng, ngoài OneDrive (tài liệu `10` mục 3). Bật `git config core.longpaths true` trên Windows.
-- Expo trong monorepo pnpm cần `node-linker=hoisted`; thiếu thì Metro không tìm thấy module gốc.
+- Expo SDK 58 tự cấu hình Metro cho monorepo và hỗ trợ cách cài tách biệt mặc định của pnpm, nên **không** đặt `node-linker=hoisted` và không cần `metro.config.js` riêng (kiểm chứng 22/11/2026: `expo export` đóng gói được, import được `@nghe-ke/shared`; `expo-modules-autolinking` tìm thấy đủ module native). Nếu bản development build trên máy thật báo thiếu module native thì mới quay lại cách hoisted.
 - Khóa phiên bản: ghi cứng phiên bản Expo SDK, NestJS, Next.js vào `package.json` ngay lần cài đầu; không để dấu `^` cho ba gói này.
 - Nếu khung repo đã được dựng sẵn: **đối chiếu, bổ sung phần thiếu**, không tạo lại.
 
@@ -601,7 +601,7 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 **Mục tiêu**: bản development build cài được lên điện thoại, có 5 tab rỗng đúng màu và phông. **Ước lượng**: 8 giờ. **Tiên quyết**: `S0-01`; tài khoản Expo.
 
 **Tệp**
-- `apps/mobile/{app.config.ts, eas.json, babel.config.js, metro.config.js, package.json}`
+- `apps/mobile/{app.config.ts, eas.json, babel.config.js, package.json}`
 - `apps/mobile/app/{_layout.tsx, (tabs)/_layout.tsx, (tabs)/index.tsx, (tabs)/feed.tsx, (tabs)/compose.tsx, (tabs)/pocket.tsx, (tabs)/profile.tsx}`
 - `apps/mobile/src/theme/{tokens.ts, typography.ts, ThemeProvider.tsx}`
 - `apps/mobile/src/i18n/vi.ts`, `apps/mobile/src/lib/{storage.ts, env.ts}`
@@ -610,7 +610,6 @@ Con số nằm trong khung 350–420 giờ của tài liệu `14`. Đây là gi�
 - `tokens.ts`: hai bộ màu *Giấy Dó* và *Đêm Phố Cổ* của tài liệu `07` mục 1.1, **kèm biến thể `accentText: '#9A4F12'`** cho chữ trên nền sáng (màu nhấn gốc chỉ đạt 3,3:1).
 - Phông: `Lora` (đọc truyện, tiêu đề), `Be Vietnam Pro` (giao diện), nạp qua `expo-font`; giữ màn hình chờ tới khi phông sẵn sàng.
 - `eas.json`: ba profile `development` (dev client), `preview` (trỏ staging), `production`. `app.config.ts` đọc `APP_ENV` để đổi tên app, bundle ID phụ (`.dev`, `.preview`) và địa chỉ API.
-- `metro.config.js`: theo dõi thư mục gốc monorepo để import được `packages/shared`.
 
 **Bẫy & ca biên**
 - MapLibre, MMKV, đăng nhập Google là module gốc: **không chạy trong Expo Go**, phải dùng development build ngay từ đầu.
