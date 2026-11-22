@@ -18,6 +18,9 @@ const VARIANTS: Record<AppEnv, { nameSuffix: string; idSuffix: string; apiUrl: s
 };
 const variant = VARIANTS[APP_ENV];
 
+// Giữ hằng số màu tại đây thay vì import từ src/ để expo config luôn chạy thuần trong Node;
+// test/app-config.test.ts khóa hai màu này trùng khớp với THEME_TOKENS (tokens.ts).
+const DAY_BACKGROUND = "#F7F3E8"; // Giấy Dó — trùng THEME_TOKENS.day.background
 const NIGHT_BACKGROUND = "#121417"; // Đêm Phố Cổ — trùng THEME_TOKENS.night.background
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -28,7 +31,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: "ngheke",
   orientation: "portrait",
   userInterfaceStyle: "automatic",
-  backgroundColor: NIGHT_BACKGROUND,
+  // Nền gốc khớp chế độ mặc định "day" (Giấy Dó) của resolveThemeMode; màn hình chờ tự theo sáng/tối bên dưới
+  backgroundColor: DAY_BACKGROUND,
   locales: {
     vi: "./locales/vi.json",
     en: "./locales/en.json",
@@ -54,7 +58,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-router",
     "expo-status-bar",
     "expo-font",
-    ["expo-splash-screen", { backgroundColor: NIGHT_BACKGROUND }],
+    [
+      "expo-splash-screen",
+      {
+        backgroundColor: DAY_BACKGROUND,
+        dark: {
+          backgroundColor: NIGHT_BACKGROUND,
+        },
+      },
+    ],
   ],
   extra: {
     appEnv: APP_ENV,
