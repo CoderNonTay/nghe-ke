@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { BUSINESS_RULES as R } from "@nghe-ke/shared";
 import {
   type SqlExecutor,
   WalletDbError,
@@ -306,6 +307,20 @@ describe("@nghe-ke/db — Kiểm thử tích hợp PostgreSQL + PostGIS + pgvect
     );
     expect(publicStory.rows[0]).not.toHaveProperty("raw_submitted_geog");
     expect(publicStory.rows[0]).not.toHaveProperty("full_body_content");
+  });
+
+  it("fixtures: vùng mờ có tọa độ hiển thị khác tọa độ gốc; nạp Đốm Lửa vượt trần thì báo lỗi", async () => {
+    const authorId = await makeUser(db);
+    const storyId = await makeStory(db, { author: authorId, lat: 21.0285, lng: 105.8522, locationType: "FUZZY_ZONE" });
+    const dist = await db.query<{ m: number }>(
+      `SELECT ST_Distance(s.display_geog, p.raw_submitted_geog) AS m
+         FROM stories s JOIN story_locations_private p ON p.story_id = s.id
+        WHERE s.id = $1::uuid`,
+      [storyId],
+    );
+    expect(dist.rows[0]!.m).toBeCloseTo(R.FUZZY_OFFSET_MIN_M, 0);
+
+    await expect(makeUser(db, { domLua: R.DOM_LUA_BALANCE_CAP + 1 })).rejects.toThrow(/vượt trần/);
   });
 
   it("xóa tài khoản 2 pha: tẩy sạch PII trên users và lưu lưu trữ tuân thủ + cooldown SĐT 30 ngày", async () => {
