@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   calibrateThreshold,
+  chunkTextForEmbedding,
   computePrAuc,
   computeRocAuc,
   groupedKFoldSplit,
   l2Normalize,
   predictSevereRisk,
+  predictSevereRiskChunked,
   trainLogisticRegression,
   tuneL2WithGroupedCv,
 } from "../src/embedding-classifier.js";
@@ -109,5 +111,33 @@ describe("Bộ phân loại embedding bge-m3 (docs/11 mục 11, TD-25)", () => {
     );
     expect(model.weights.every(Number.isFinite)).toBe(true);
     expect(Number.isFinite(model.bias)).toBe(true);
+  });
+
+  it("chunkTextForEmbedding và predictSevereRiskChunked phát hiện đoạn vi phạm ẩn cuối bài dài", () => {
+    expect(chunkTextForEmbedding("Một câu chuyện ngắn ở Hội An.")).toHaveLength(1);
+    const words = Array.from({ length: 1000 }, (_, i) => `tu${i + 1}`);
+    const chunks = chunkTextForEmbedding(words.join(" "), { windowWords: 320, overlapWords: 80, triggerWords: 450 });
+    expect(chunks.length).toBeGreaterThanOrEqual(4);
+    expect(chunks[0]).toContain("tu1");
+    expect(chunks.at(-1)).toContain("tu1000");
+
+    // 4 đoạn lành [-1, 0] + 1 đoạn vi phạm ở cuối [1, 0]: max-pooling phải bắt được ở đúng đoạn cuối.
+    const model = { weights: [4, 0], bias: 0 };
+    const res = predictSevereRiskChunked(
+      [
+        [-1, 0],
+        [-0.9, 0.1],
+        [-0.8, -0.1],
+        [-1, 0.2],
+        [1, 0],
+      ],
+      model,
+    );
+    expect(res.maxChunkIndex).toBe(4);
+    expect(res.score).toBeGreaterThan(0.95);
+    expect(res.chunkScores).toHaveLength(5);
+
+    // Góp ý review Claude Sonnet: từ chối chia CV khi chỉ có 1 nhóm thay vì âm thầm trả cvAuc = -1.
+    expect(() => groupedKFoldSplit([{ g: "01" }, { g: "01" }], (x) => x.g, 5)).toThrow(/ít nhất 2 nhóm/);
   });
 });

@@ -20,6 +20,11 @@
       "!**/*.md"
     ]
   },
+  "javascript": {
+    "parser": {
+      "unsafeParameterDecoratorsEnabled": true
+    }
+  },
   "formatter": {
     "enabled": false
   },

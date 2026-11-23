@@ -1,0 +1,372 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  type AdminModerationQueueItem,
+  fetchLiveAdminModerationQueue,
+  minimumSafeFuzzyRadiusM,
+  submitLiveAdminDecision,
+} from "../lib/admin-moderation";
+import { ModerationFlagsPanel } from "./ModerationFlagsPanel";
+
+const panelStyle: React.CSSProperties = {
+  background: "var(--surface-card)",
+  border: "1px solid var(--border-warm)",
+  borderRadius: 12,
+  padding: 16,
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+};
+
+const actionBtn = (bg: string): React.CSSProperties => ({
+  border: "none",
+  borderRadius: 8,
+  padding: "10px 14px",
+  background: bg,
+  color: "#fff",
+  fontWeight: 600,
+  fontSize: 14,
+  cursor: "pointer",
+});
+
+export function AdminModerationWorkbench({
+  initialItems,
+  apiBaseUrl,
+}: {
+  initialItems: AdminModerationQueueItem[];
+  apiBaseUrl: string | null;
+}) {
+  const isDemoMode = !apiBaseUrl;
+  const [items, setItems] = useState(initialItems);
+  const [selectedId, setSelectedId] = useState<string>(initialItems[0]?.jobId ?? "");
+  const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [loadingLive, setLoadingLive] = useState(!isDemoMode);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    let active = true;
+    setLoadingLive(true);
+    fetchLiveAdminModerationQueue(apiBaseUrl)
+      .then((liveItems) => {
+        if (!active) return;
+        setItems(liveItems);
+        setSelectedId(liveItems[0]?.jobId ?? "");
+        setStatusMsg(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setItems([]);
+        setSelectedId("");
+        setStatusMsg(err instanceof Error ? err.message : "Không kết nối được API quản trị.");
+      })
+      .finally(() => {
+        if (active) setLoadingLive(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiBaseUrl]);
+
+  const selected = items.find((i) => i.jobId === selectedId) ?? items[0] ?? null;
+
+  if (loadingLive) {
+    return (
+      <div style={panelStyle}>
+        <p style={{ margin: 0 }}>Đang tải hàng duyệt từ API quản trị…</p>
+      </div>
+    );
+  }
+
+  if (!selected) {
+    return (
+      <div style={panelStyle}>
+        <h2 style={{ margin: 0 }}>Hàng duyệt đang trống</h2>
+        <p style={{ margin: 0, color: "var(--text-muted)" }}>
+          {statusMsg ?? "Tất cả truyện chờ kiểm duyệt đã được xử lý xong."}
+        </p>
+      </div>
+    );
+  }
+
+  const minRadius = minimumSafeFuzzyRadiusM(selected.displayLocation.appliedOffsetM);
+  const currentRadius = radiusOverride ?? selected.displayLocation.unlockRadiusM;
+
+  const handleDecision = async (verdict: "APPROVE" | "REVISE" | "REJECT") => {
+    const disagreesAi = selected.aiVerdict !== verdict;
+    if ((disagreesAi || verdict !== "APPROVE") && !note.trim()) {
+      setStatusMsg("Cần ghi rõ lý do khi trả về, từ chối hoặc quyết định khác gợi ý AI (dữ liệu huấn luyện).");
+      return;
+    }
+    const label = verdict === "APPROVE" ? "Duyệt xuất bản" : verdict === "REVISE" ? "Trả về sửa" : "Từ chối";
+    if (apiBaseUrl) {
+      setSubmitting(true);
+      try {
+        const res = await submitLiveAdminDecision(apiBaseUrl, {
+          jobId: selected.jobId,
+          verdict,
+          note,
+          adjustedRadiusM: selected.locationType === "FUZZY_ZONE" ? currentRadius : undefined,
+        });
+        setStatusMsg(`Đã lưu quyết định "${label}" → trạng thái truyện: ${res.story_status}.`);
+      } catch (err) {
+        setStatusMsg(err instanceof Error ? err.message : "Gửi quyết định tới API thất bại.");
+        setSubmitting(false);
+        return;
+      }
+      setSubmitting(false);
+    } else {
+      setStatusMsg(`[Chế độ bài mẫu] Đã ghi nhận "${label}" cho bài "${selected.title}" (bán kính ${currentRadius} m).`);
+    }
+    const remaining = items.filter((it) => it.jobId !== selected.jobId);
+    setItems(remaining);
+    setSelectedId(remaining[0]?.jobId ?? "");
+    setRadiusOverride(null);
+    setNote("");
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {isDemoMode && (
+        <div
+          role="status"
+          style={{
+            background: "#fef3c7",
+            border: "1px solid #d97706",
+            borderRadius: 10,
+            padding: "10px 14px",
+            fontSize: 13,
+          }}
+        >
+          <strong>Chế độ bài mẫu (TD-22):</strong> Chưa cấu hình <code>NEXT_PUBLIC_API_BASE_URL</code>, đang hiển thị
+          3 bài mẫu chạy trực tiếp qua <code>checkTier1HardRules</code> và <code>detectSensitiveTopics</code> của{" "}
+          <code>@nghe-ke/shared</code>.
+        </div>
+      )}
+
+      {statusMsg && (
+        <div
+          role="status"
+          style={{
+            background: "#efe6d0",
+            border: "1px solid var(--border-warm)",
+            borderRadius: 10,
+            padding: "10px 14px",
+            fontSize: 14,
+          }}
+        >
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Thanh chọn bài trong hàng đợi */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {items.map((item) => {
+          const active = item.jobId === selected.jobId;
+          const flagCount = item.tierFlags.tier1Issues.length + item.tierFlags.sensitiveTopics.length;
+          return (
+            <button
+              key={item.jobId}
+              type="button"
+              onClick={() => {
+                setSelectedId(item.jobId);
+                setRadiusOverride(null);
+                setNote("");
+                setStatusMsg(null);
+              }}
+              style={{
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: active ? "2px solid var(--accent-amber-accessible)" : "1px solid var(--border-warm)",
+                background: active ? "#efe6d0" : "var(--surface-card)",
+                cursor: "pointer",
+                textAlign: "left",
+                fontSize: 13,
+              }}
+            >
+              <strong>{item.title.slice(0, 36)}</strong>
+              <div style={{ color: "var(--text-muted)", fontSize: 12 }}>
+                {item.provinceName} · {flagCount} cờ · AI: {item.aiVerdict ?? "Chờ"}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Bố cục 3 cột chuẩn docs/15 S4-06 (tự thu về 1 cột trên màn hình dọc) */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+          gap: 16,
+          alignItems: "start",
+        }}
+      >
+        {/* Cột 1: Nội dung toàn văn & siêu dữ liệu */}
+        <article style={panelStyle}>
+          <div>
+            <span style={{ fontSize: 12, color: "var(--accent-amber-accessible)", fontWeight: 700 }}>
+              {selected.category} · {selected.originDeclaration} · {selected.locationType}
+            </span>
+            <h2 style={{ margin: "6px 0 4px", fontSize: 21 }}>{selected.title}</h2>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)" }}>
+              {selected.wardDisplayName}, {selected.provinceName} — {selected.placeLabel} ({selected.wordCount} từ)
+            </p>
+          </div>
+          <p style={{ margin: 0, fontSize: 13 }}>
+            <strong>Nguồn tham khảo:</strong> {selected.sourceNote ?? "(trống)"}
+          </p>
+          <div
+            style={{
+              background: "var(--bg-giay-do)",
+              borderRadius: 8,
+              padding: 14,
+              whiteSpace: "pre-wrap",
+              fontFamily: '"Lora", Georgia, serif',
+              fontSize: 15,
+            }}
+          >
+            {selected.fullBodyContent}
+          </div>
+        </article>
+
+        {/* Cột 2: Vị trí gốc vs vùng mờ & chỉnh bán kính */}
+        <section style={panelStyle} aria-label="Tọa độ gốc và vùng mờ">
+          <h3 style={{ margin: 0, fontSize: 17 }}>Tọa độ gốc &amp; Vùng mờ (chỉ Admin thấy)</h3>
+          <div style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div>
+              <strong>Điểm tác giả chấm (chấm đỏ — tuyệt mật):</strong>{" "}
+              {selected.rawLocation ? (
+                <code>
+                  {selected.rawLocation.lat.toFixed(5)}, {selected.rawLocation.lng.toFixed(5)}
+                </code>
+              ) : (
+                <span>Đã ẩn (việc kiểm duyệt đã đóng)</span>
+              )}
+            </div>
+            <div>
+              <strong>Tâm hiển thị công khai:</strong>{" "}
+              <code>
+                {selected.displayLocation.lat.toFixed(5)}, {selected.displayLocation.lng.toFixed(5)}
+              </code>
+            </div>
+            <div>
+              <strong>Độ lệch làm mờ:</strong> {selected.displayLocation.appliedOffsetM} m ·{" "}
+              <strong>Bán kính mở khóa:</strong> {currentRadius} m
+            </div>
+          </div>
+
+          {selected.locationType === "FUZZY_ZONE" && (
+            <label style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+              <span>
+                Chỉnh bán kính vùng mờ ({minRadius} m – 500 m): <strong>{currentRadius} m</strong>
+              </span>
+              <input
+                type="range"
+                min={minRadius}
+                max={500}
+                step={10}
+                value={currentRadius}
+                onChange={(e) => setRadiusOverride(Number(e.target.value))}
+              />
+            </label>
+          )}
+
+          <div style={{ borderTop: "1px solid var(--border-warm)", paddingTop: 10 }}>
+            <h4 style={{ margin: "0 0 8px", fontSize: 15 }}>Điểm AI ({selected.aiModel ?? "chưa chấm"})</h4>
+            {selected.aiScores ? (
+              <dl
+                style={{
+                  margin: 0,
+                  display: "grid",
+                  gridTemplateColumns: "1fr auto",
+                  rowGap: 6,
+                  fontSize: 13,
+                }}
+              >
+                <dt>An toàn &amp; pháp lý</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{selected.aiScores.safety_legal_score}/100</dd>
+                <dt>Rủi ro riêng tư / bôi nhọ</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{selected.aiScores.privacy_defamation_risk}</dd>
+                <dt>Bám sát địa phương</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{selected.aiScores.local_grounding_score}/100</dd>
+                <dt>Nguy cơ rác AI</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{selected.aiScores.ai_slop_fabrication_probability}/100</dd>
+                <dt>Mã AI phát hiện</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>
+                  {selected.aiScores.detected_issues.join(", ") || "Không"}
+                </dd>
+                <dt>Gợi ý AI / Hệ thống</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>
+                  {selected.aiVerdict} / {selected.systemDecision}
+                </dd>
+              </dl>
+            ) : (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)" }}>Đang chờ worker chấm điểm.</p>
+            )}
+          </div>
+        </section>
+
+        {/* Cột 3: Cờ Tầng 1 & Tầng 1b (hintVi) + Thao tác quyết định */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <ModerationFlagsPanel
+            tier1Issues={selected.tierFlags.tier1Issues}
+            sensitiveTopics={selected.tierFlags.sensitiveTopics}
+            behaviorFlags={selected.tierFlags.behaviorFlags}
+            maxSimilarity={selected.maxSimilarity}
+          />
+
+          <section style={panelStyle} aria-label="Quyết định của quản trị viên">
+            <h3 style={{ margin: 0, fontSize: 17 }}>Quyết định duyệt tay</h3>
+            <label style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
+              <span>Lý do / lời nhắn gửi tác giả (bắt buộc khi Trả về, Từ chối hoặc khác AI)</span>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ghi lịch sự những chỗ cần chỉnh sửa hoặc lý do khác với gợi ý AI..."
+                style={{
+                  width: "100%",
+                  borderRadius: 8,
+                  border: "1px solid var(--border-warm)",
+                  padding: 8,
+                  fontFamily: "inherit",
+                  fontSize: 13,
+                }}
+              />
+            </label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button
+                type="button"
+                disabled={submitting}
+                style={actionBtn("var(--accent-jade)")}
+                onClick={() => void handleDecision("APPROVE")}
+              >
+                Duyệt xuất bản
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                style={actionBtn("var(--accent-amber-accessible)")}
+                onClick={() => void handleDecision("REVISE")}
+              >
+                Trả về sửa
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                style={actionBtn("var(--lacquer-red)")}
+                onClick={() => void handleDecision("REJECT")}
+              >
+                Từ chối
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

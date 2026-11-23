@@ -208,6 +208,9 @@ importers:
       '@nghe-ke/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      h3-js:
+        specifier: ^4.1.0
+        version: 4.5.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

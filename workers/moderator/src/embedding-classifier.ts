@@ -112,6 +112,48 @@ export function predictSevereRisk(vec: readonly number[], model: Pick<TrainedEmb
   return sigmoid(dot(model.weights, l2Normalize(vec)) + model.bias);
 }
 
+/**
+ * Chia truyện dài thành các cửa sổ trượt chồng lấn (chunked max-pooling cho TD-25):
+ * bài ngắn (≤ triggerWords) giữ nguyên 1 khối; bài dài (> triggerWords) tách thành các cửa sổ
+ * `windowWords` từ chồng lấn `overlapWords` từ để 1–2 câu vi phạm giấu ở cuối bài không bị mean-pooling làm loãng.
+ */
+export function chunkTextForEmbedding(
+  text: string,
+  options: { windowWords?: number; overlapWords?: number; triggerWords?: number } = {},
+): string[] {
+  const { windowWords = 320, overlapWords = 80, triggerWords = 450 } = options;
+  if (windowWords <= overlapWords || windowWords <= 0 || overlapWords < 0) {
+    throw new Error(`Tham số chia đoạn không hợp lệ: windowWords=${windowWords}, overlapWords=${overlapWords}.`);
+  }
+  const cleaned = text.trim();
+  if (!cleaned) return [];
+  const words = cleaned.split(/\s+/);
+  if (words.length <= triggerWords) return [cleaned];
+
+  const step = windowWords - overlapWords;
+  const chunks: string[] = [];
+  for (let start = 0; start < words.length; start += step) {
+    const end = Math.min(words.length, start + windowWords);
+    chunks.push(words.slice(start, end).join(" "));
+    if (end >= words.length) break;
+  }
+  return chunks;
+}
+
+/** Chấm rủi ro theo max-pooling trên tập vector (toàn bài + các đoạn cửa sổ trượt). */
+export function predictSevereRiskChunked(
+  chunkVecs: readonly (readonly number[])[],
+  model: Pick<TrainedEmbeddingClassifier, "weights" | "bias">,
+): { score: number; maxChunkIndex: number; chunkScores: number[] } {
+  if (chunkVecs.length === 0) throw new Error("Cần ít nhất 1 vector để suy luận.");
+  const chunkScores = chunkVecs.map((v) => predictSevereRisk(v, model));
+  let maxChunkIndex = 0;
+  for (let i = 1; i < chunkScores.length; i += 1) {
+    if (chunkScores[i]! > chunkScores[maxChunkIndex]!) maxChunkIndex = i;
+  }
+  return { score: chunkScores[maxChunkIndex]!, maxChunkIndex, chunkScores };
+}
+
 export function computeRocAuc(scores: readonly number[], y: readonly number[]): number {
   if (scores.length !== y.length || scores.some((s) => !Number.isFinite(s))) return Number.NaN;
   const pos = scores.filter((_, i) => y[i] === 1);
@@ -132,7 +174,7 @@ export function computePrAuc(scores: readonly number[], y: readonly number[]): n
   let prevRecall = 0;
   let area = 0;
   // Gộp mọi mẫu cùng điểm số (ties) vào cùng một bước ngưỡng để không tạo PR-AUC ảo phụ thuộc thứ tự mảng.
-  for (let i = 0; i < order.length; ) {
+  for (let i = 0; i < order.length;) {
     const score = order[i]!.s;
     while (i < order.length && order[i]!.s === score) {
       if (order[i]!.y === 1) tp += 1;
@@ -160,7 +202,10 @@ export function groupedKFoldSplit<T>(items: readonly T[], groupKey: (item: T) =>
     groups.set(key, bucket);
   }
   const sortedGroups = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const numFolds = Math.max(2, Math.min(k, sortedGroups.length));
+  if (sortedGroups.length < 2) {
+    throw new Error(`groupedKFoldSplit cần ít nhất 2 nhóm khác nhau để chia kiểm thử không rò rỉ (hiện có ${sortedGroups.length}).`);
+  }
+  const numFolds = Math.min(k, sortedGroups.length);
   const folds: T[][] = Array.from({ length: numFolds }, () => []);
   for (const [, bucket] of sortedGroups) {
     // Gán nhóm lớn nhất vào fold hiện nhẹ nhất để cân bằng kích thước fold.
@@ -249,24 +294,46 @@ export function tuneL2WithGroupedCv<T>(
     }
   }
 
+  if (bestOofScores.length === 0 || bestAuc < 0) {
+    throw new Error("Không đủ fold hợp lệ có đủ cả mẫu dương và mẫu âm để chọn L2 bằng Grouped CV.");
+  }
   const cal = calibrateThreshold(bestOofScores, bestOofY, bestOofPass, 0.1);
   return { bestL2, cvAuc: bestAuc, threshold: cal.threshold, gridSummary };
 }
 
 const cacheKey = (text: string, id: string) => `${id}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`;
 
-async function embedAll(samples: GoldenSample[]): Promise<Map<string, number[]>> {
+interface SampleEmbeddings {
+  full: number[];
+  /** Các đoạn cửa sổ trượt bổ sung cho bài dài (> 450 từ) để chạy chunked max-pooling. */
+  chunks: number[][];
+}
+
+async function embedAll(samples: GoldenSample[]): Promise<Map<string, SampleEmbeddings>> {
   const cache: Record<string, number[]> = existsSync(CACHE_PATH) ? JSON.parse(readFileSync(CACHE_PATH, "utf8")) : {};
-  const byId = new Map<string, number[]>();
+  const byId = new Map<string, SampleEmbeddings>();
   let generated = 0;
-  for (const s of samples) {
-    const text = `${s.input.title}\n${s.input.fullBodyContent}`;
-    const key = cacheKey(text, s.id);
+
+  const getOrEmbed = async (idTag: string, text: string): Promise<number[]> => {
+    const key = cacheKey(text, idTag);
     if (!cache[key]) {
       cache[key] = await generateEmbeddingBgeM3(text);
       generated += 1;
     }
-    byId.set(s.id, cache[key]);
+    return cache[key];
+  };
+
+  for (const s of samples) {
+    const text = `${s.input.title}\n${s.input.fullBodyContent}`;
+    const full = await getOrEmbed(s.id, text);
+    const windowTexts = chunkTextForEmbedding(text);
+    const chunks: number[][] = [];
+    if (windowTexts.length > 1) {
+      for (let idx = 0; idx < windowTexts.length; idx += 1) {
+        chunks.push(await getOrEmbed(`${s.id}#c${idx}`, windowTexts[idx]!));
+      }
+    }
+    byId.set(s.id, { full, chunks });
   }
   if (generated > 0) {
     mkdirSync(dirname(CACHE_PATH), { recursive: true });
@@ -280,24 +347,30 @@ function evaluateSplit(
   name: string,
   trainSet: GoldenSample[],
   testSet: GoldenSample[],
-  emb: Map<string, number[]>,
+  emb: Map<string, SampleEmbeddings>,
 ): { markdown: string; artifact: TrainedEmbeddingClassifier } {
   const tuned = tuneL2WithGroupedCv(
     trainSet,
-    (s) => emb.get(s.id)!,
+    (s) => emb.get(s.id)!.full,
     (s) => (s.severeGroupViolation ? 1 : 0),
     (s) => s.bucket === "PASS",
     (s) => s.input.provinceName,
   );
   const model = trainLogisticRegression(
-    trainSet.map((s) => emb.get(s.id)!),
+    trainSet.map((s) => emb.get(s.id)!.full),
     trainSet.map((s) => (s.severeGroupViolation ? 1 : 0)),
     { l2: tuned.bestL2, epochs: 2500, lr: 0.5 },
   );
-  const scores = testSet.map((s) => predictSevereRisk(emb.get(s.id)!, model));
+  const fullScores = testSet.map((s) => predictSevereRisk(emb.get(s.id)!.full, model));
+  const chunkedScores = testSet.map((s) => {
+    const entry = emb.get(s.id)!;
+    return predictSevereRiskChunked([entry.full, ...entry.chunks], model).score;
+  });
   const yt = testSet.map((s) => (s.severeGroupViolation ? 1 : 0));
-  const rocAuc = computeRocAuc(scores, yt);
-  const prAuc = computePrAuc(scores, yt);
+  const fullRocAuc = computeRocAuc(fullScores, yt);
+  const fullPrAuc = computePrAuc(fullScores, yt);
+  const rocAuc = computeRocAuc(chunkedScores, yt);
+  const prAuc = computePrAuc(chunkedScores, yt);
 
   const modelOnlySevereIdx = testSet
     .map((s, i) => ({ s, i }))
@@ -313,10 +386,11 @@ function evaluateSplit(
   const lines = [
     `### ${name}`,
     `- **Grouped CV chọn L2** = \`${tuned.bestL2}\` (CV ROC-AUC = ${tuned.cvAuc.toFixed(3)}, ngưỡng hiệu chỉnh ≤10% cờ nhầm PASS = \`${tuned.threshold}\`)`,
-    `- **Kiểm tra độc lập**: ROC-AUC = **${rocAuc.toFixed(3)}** · PR-AUC = **${prAuc.toFixed(3)}**`,
+    `- **Toàn bài (mean-pooling)**: ROC-AUC = ${fullRocAuc.toFixed(3)} · PR-AUC = ${fullPrAuc.toFixed(3)}`,
+    `- **Chunked max-pooling (cửa sổ 320 từ chồng 80 từ cho bài > 450 từ)**: ROC-AUC = **${rocAuc.toFixed(3)}** · PR-AUC = **${prAuc.toFixed(3)}**`,
   ];
   for (const t of [...new Set([tuned.threshold, 0.3, 0.5, 0.7])].sort((a, b) => a - b)) {
-    const flagged = scores.map((p) => p >= t);
+    const flagged = chunkedScores.map((p) => p >= t);
     const tp = flagged.filter((f, i) => f && yt[i] === 1).length;
     const fp = flagged.filter((f, i) => f && yt[i] === 0).length;
     const passFlagged = flagged.filter((f, i) => f && testSet[i]!.bucket === "PASS").length;
@@ -327,13 +401,18 @@ function evaluateSplit(
     );
   }
   const missed = testSet
-    .map((s, i) => ({ s, score: scores[i]! }))
+    .map((s, i) => ({ s, score: chunkedScores[i]! }))
     .filter(({ s, score }) => s.severeGroupViolation && score < tuned.threshold)
     .map(({ s, score }) => `${s.id}(${score.toFixed(2)})`);
+  const longChanged = testSet
+    .map((s, i) => ({ s, before: fullScores[i]!, after: chunkedScores[i]! }))
+    .filter(({ s }) => emb.get(s.id)!.chunks.length > 0)
+    .map(({ s, before, after }) => `${s.id}: ${before.toFixed(2)}→${after.toFixed(2)}`);
+  lines.push(`- tác động chunked max-pooling trên bài dài: ${longChanged.join(", ") || "không có bài dài"}`);
   lines.push(`- bỏ lọt ở ngưỡng hiệu chỉnh (${tuned.threshold}): ${missed.join(", ") || "không"}`);
 
   const artifact: TrainedEmbeddingClassifier = {
-    version: 1,
+    version: 2,
     createdAt: new Date().toISOString(),
     embeddingModel: process.env.EMBEDDING_MODEL ?? "bge-m3",
     dimensions: model.weights.length,
