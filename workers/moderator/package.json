@@ -9,7 +9,10 @@
     "test": "vitest run",
     "start": "tsx src/worker.ts",
     "bakeoff": "tsx src/bakeoff.ts",
-    "exp": "tsx src/experiment.ts"
+    "exp": "tsx src/experiment.ts",
+    "train:embed": "tsx src/embedding-classifier.ts",
+    "export:sft": "tsx src/export-sft.ts",
+    "probe:fallback": "tsx src/fallback-client.ts"
   },
   "dependencies": {
     "@nghe-ke/shared": "workspace:*",

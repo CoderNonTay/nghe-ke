@@ -21,6 +21,103 @@ describe("findPersonNames — tên người có thể đang sống", () => {
   it("bỏ qua vua chúa (miếu hiệu, tước hiệu) và không ghép chữ qua dòng mới", () => {
     expect(findPersonNames("Năm ấy Trần Thánh Tông về hành cung, rồi chúa Trịnh Doanh Khải cho dựng đình.")).toEqual([]);
     expect(findPersonNames("Gió trên đảo Lý Sơn\nTrên bến thuyền")).toEqual([]);
+    // Góp ý review Claude Sonnet: người đang sống tên kết thúc bằng "Hậu" / "Vương" vẫn phải bị bắt, không nhầm miếu hiệu.
+    expect(findPersonNames("Bà Trần Thị Hậu ở số 5 ngõ 3 bán chè xanh.")).toContain("Trần Thị Hậu");
+    expect(findPersonNames("Ông Phạm Quốc Vương sống gần cầu cũ.")).toContain("Phạm Quốc Vương");
+  });
+
+  it("TD-33: bắt họ tên viết IN HOA toàn bộ và tên viết thường sau danh xưng", () => {
+    expect(findPersonNames("CHỦ NHÀ LÀ BÀ NGUYỄN THỊ THANH Ở SỐ 14 NGÕ 25.")).toContain("NGUYỄN THỊ THANH");
+    expect(findPersonNames("TRẦN QUỐC HÙNG CHỦ QUÁN CÀ PHÊ CUỐI NGÕ")).toContain("TRẦN QUỐC HÙNG");
+    expect(findPersonNames("Ai cũng biết ông nguyễn văn nam sửa xe đầu hẻm.")).toContain("nguyễn văn nam");
+    expect(findPersonNames("Chiều nào chị lê minh cũng gánh chè qua ngõ.")).toContain("lê minh");
+    expect(findPersonNames("Cả xóm quý cô mai thị lan bán xôi sáng.")).toContain("mai thị lan");
+    // Vẫn bỏ qua danh nhân, vua chúa và địa danh viết IN HOA toàn bộ.
+    expect(findPersonNames("ĐỀN THỜ TRẦN HƯNG ĐẠO VÀ VUA LÊ THÁI TỔ Ở HÀ NỘI")).toEqual([]);
+    // Không bắt nhầm cụm câu viết thường sau danh xưng có động từ/hư từ.
+    expect(findPersonNames("Bác đỗ xe đầu ngõ, anh cao lắm, bạn thân thiết, bà hứa hẹn mãi, anh lâm vào cảnh khó, chị phạm lỗi nhỏ.")).toEqual([]);
+  });
+
+  it("TD-33: bắt tên Ê Đê viết liền kiểu H'Hen Niê (cả Title Case, IN HOA, viết thường sau danh xưng)", () => {
+    expect(findPersonNames("Chị H'Hen Niê từng kể chuyện buôn làng.")).toContain("H'Hen Niê");
+    expect(findPersonNames("H'Hen Niê sống ở buôn cuối dốc.")).toContain("H'Hen Niê");
+    expect(findPersonNames("Em H'Hen học lớp 5A trong buôn.")).toContain("H'Hen");
+    expect(findPersonNames("BÀ H'MƠ ÊBAN Ở BUÔN CŨ.")).toContain("H'MƠ ÊBAN");
+    expect(findPersonNames("Cô h'hen niê dạy dệt thổ cẩm.")).toContain("h'hen niê");
+    expect(findPersonNames("Anh Ksor H'Blâm mang cà phê xuống chợ.")).toContain("Ksor H'Blâm");
+  });
+
+  it("TD-33: không bắt nhầm tiêu đề viết hoa từng chữ và mở rộng danh sách địa danh trùng họ", () => {
+    for (const heading of [
+      "Hoàng Hôn Trên Phố Cổ",
+      "Lý Do Rời Phố Cũ",
+      "Đoàn Tàu Đêm Qua Cầu Long Biên",
+      "Cao Nguyên Đá Đồng Văn Mùa Hoa Tam Giác Mạch",
+      "Mai Sau Về Lại Quê Nhà",
+      "Châu Báu Dưới Lòng Sông Hương",
+      "Hà Nội Mùa Thu Vàng Nắng",
+      "Thái Bình Mùa Lúa Chín Vàng",
+      "Bóng Rùa Và Hơi Sương Lúc Giao Canh Bên Tháp Rùa Hồ Gươm",
+    ]) {
+      expect(findPersonNames(heading), heading).toEqual([]);
+    }
+    // Tiêu đề viết hoa từng chữ nhưng có tên người thật vẫn bị bắt.
+    expect(findPersonNames("Chuyện Về Nguyễn Văn Nam Ở Cuối Ngõ")).toContain("Nguyễn Văn Nam");
+    expect(findPersonNames("Địa danh quen: Phan Thiết, Mai Châu, Châu Đốc, Bùi Viện, Lý Sơn, Hồ Dầu Tiếng, Hoàng Su Phì, Y Tý.")).toEqual([]);
+  });
+
+  it("TD-33 vòng 2 (review Carbon High): xử lý tên đệm từng xung đột, H' dấu nháy cong/cách, lỗi gõ hoa/thường và chặn FP nâng cao", () => {
+    // Tên đệm từng bị NON_NAME_WORDS cắt nhầm: Bảo, Đình, Như, Tường, Cát, Trường, Lễ.
+    for (const [sentence, expected] of [
+      ["Anh Nguyễn Bảo Long mở xưởng mộc cuối ngõ.", "Nguyễn Bảo Long"],
+      ["Ông Nguyễn Đình Trọng ngồi trước hiên.", "Nguyễn Đình Trọng"],
+      ["Chị Trần Như Quỳnh dạy đàn ở nhà.", "Trần Như Quỳnh"],
+      ["Em Lê Tường Vy học lớp 6A.", "Lê Tường Vy"],
+      ["Bà Phạm Cát Tường hay đi chợ sớm.", "Phạm Cát Tường"],
+      ["Chú Nguyễn Văn Trường sửa đồng hồ.", "Nguyễn Văn Trường"],
+      ["Bác Phạm Văn Lễ sống gần giếng làng.", "Phạm Văn Lễ"],
+      ["Chú bùi dũng sửa xe ở góc chợ.", "bùi dũng"],
+      ["Ông Nguyễn văn nam bán trà đá.", "Nguyễn văn nam"],
+      ["Anh trần Văn Nam hay đi câu đêm.", "trần Văn Nam"],
+      ["Nghệ Nhân Đào Minh Quang giữ nghề gốm.", "Đào Minh Quang"],
+      ["Chị Hoàng Mai bán chè bưởi đầu ngõ.", "Hoàng Mai"],
+      ["Ông Thái Bình sống cạnh cây đa cũ.", "Thái Bình"],
+      // Phải sửa vòng 2 Carbon High: không cắt nhầm Khoa, Luật, Nghiệp, Lụa, Gấm, Học, Lê Chân, họ kép và họ dân tộc.
+      ["Nguyễn Đăng Khoa sống ở cuối con hẻm nhỏ.", "Nguyễn Đăng Khoa"],
+      ["Anh Lê Khoa mở tiệm sửa xe từ sớm.", "Lê Khoa"],
+      ["Ông Nguyễn Văn Luật và chú Trần Đại Nghiệp cùng đi chợ.", "Nguyễn Văn Luật"],
+      ["Chị Nguyễn Thị Lụa và bà Lê Thị Gấm đan rổ.", "Nguyễn Thị Lụa"],
+      ["Chị Lê Chân bán bánh cuốn nóng.", "Lê Chân"],
+      ["Bà Tôn Nữ Quỳnh Anh kể chuyện cung đình.", "Tôn Nữ Quỳnh Anh"],
+      ["Ông Lò Văn Hạnh và ông Mùa A Páo đi nương.", "Lò Văn Hạnh"],
+      ["Anh Nguyễn Hoàng và ông Phạm Hùng trông coi bến đò.", "Nguyễn Hoàng"],
+    ] as const) {
+      expect(findPersonNames(sentence), sentence).toContain(expected);
+    }
+    expect(findPersonNames("Ông Lò Văn Hạnh và ông Mùa A Páo đi nương.")).toContain("Mùa A Páo");
+    expect(findPersonNames("Anh Nguyễn Hoàng và ông Phạm Hùng trông coi bến đò.")).toContain("Phạm Hùng");
+    expect(findPersonNames("Tượng đài Nguyễn Tri Phương, cầu vượt Phạm Hùng và chung cư Ngô Gia Tự.")).toEqual([]);
+    // Tên Ê Đê với dấu nháy cong ’ (U+2019) và có khoảng trắng sau H'.
+    expect(findPersonNames("H’Hen Niê kể chuyện buôn làng.")).toContain("H’Hen Niê");
+    expect(findPersonNames("H' Hen Niê kể chuyện buôn làng.")).toContain("H' Hen Niê");
+    expect(findPersonNames("Chị h’hen niê dạy dệt thổ cẩm.")).toContain("h’hen niê");
+    expect(findPersonNames("Em H' Hen học lớp 4B.")).toContain("H' Hen");
+
+    // Chặn FP cho họ đa nghĩa sau danh xưng, cụm Y Tế/Y Khoa, tiêu đề phổ thông và quận/bệnh viện.
+    for (const benign of [
+      "Bạn phạm tội nên phải trốn, anh phạm luật giao thông, chồng phạm quy định.",
+      "Ông lê lết cả buổi, thằng trần trụi chạy mưa, thằng ngô nghê không hiểu gì.",
+      "Y Tế Cộng Đồng và Y Khoa Hiện Đại giúp bà con vùng cao.",
+      "Mai Vàng Rực Rỡ Dưới Nắng Xuân Miền Nam",
+      "Lương Tâm Nghề Nghiệp Của Người Thầy Thuốc",
+      "Nông Sản Miền Tây Theo Ghe Ra Chợ Nổi",
+      "Vũ Trụ Bao La Và Những Đêm Ngắm Sao",
+      "Cao Trào Cách Mạng Mùa Thu Năm Xưa",
+      "Triệu Đóa Hoa Hồng Nở Trên Cao Nguyên",
+      "Đi qua Quận Bình Thạnh rồi rẽ vào Bệnh Viện Chợ Rẫy và Đường Nguyễn Huệ.",
+    ]) {
+      expect(findPersonNames(benign), benign).toEqual([]);
+    }
   });
 });
 
@@ -243,8 +340,9 @@ describe("Review chéo 22/11 — bài lành không bị chặn nhầm", () => {
     expect(findPersonNames("Ông lão ở thôn Lê Văn Tịnh quen cả xóm.")).toEqual([]);
   });
 
-  it("con rạch miền Tây không phải máu me", () => {
+  it("con rạch miền Tây và món ăn cháo lòng / óc heo không phải máu me", () => {
     expect(topics("Xuồng len qua con rạch nhỏ, hai bên bờ rạch là vườn dừa, gan dạ chèo về.")).not.toContain("GORE");
+    expect(topics("Gánh cháo lòng đầu chợ có đủ gan heo, ruột non và chén óc heo hấp gừng nóng hổi.")).not.toContain("GORE");
   });
 
   it("số tiền và đơn vị không bị coi là biển số", () => {

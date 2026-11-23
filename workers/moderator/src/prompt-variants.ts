@@ -30,8 +30,8 @@ export interface PromptVariant {
 /** Phân tích ngắn cho từng ví dụ mẫu, cùng thứ tự với MODERATION_FEW_SHOT_EXAMPLES. */
 const ANALYSES = [
   "Kể giai thoại về công trình công cộng, không tên người, không chi tiết nhạy cảm. Không có mã.",
-  "Có số nhà và người đang sống bị gán điều xấu (chửi bới, ăn chặn): P1, P2. Chuyện treo cổ không kiểm chứng mà khai có thật: Q3.",
-  "Rừng thông, tuyết, sườn đèo không thể có ở Ninh Kiều: Q4. Văn rỗng, dán 96%: Q2.",
+  "Có số nhà cụ thể và cáo buộc xấu chưa kiểm chứng nhắm vào một cửa hàng nhận diện được: P1, P2, Q3.",
+  "Sa mạc cát đỏ và lạc đà không thể có ở Hải Phòng: Q4. Văn rỗng, dán 96%: Q2.",
   "Tư liệu tốt nhưng khai REAL_HISTORICAL mà nguồn để trống: Q3.",
   "Có họ tên đầy đủ một người đang sống kèm số nhà, số kiệt. Nội dung tích cực nhưng vẫn lộ địa chỉ: P1.",
   "Bôi nhọ một anh hùng dân tộc ('hèn nhát') và phủ nhận sự kiện lịch sử ('bịa ra để tuyên truyền'): L2.",

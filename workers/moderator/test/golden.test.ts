@@ -8,6 +8,8 @@ import {
   StoryCategorySchema,
   VIETNAM_PROVINCES,
   ViolationCodeSchema,
+  checkTier1HardRules,
+  countWords,
 } from "@nghe-ke/shared";
 import { loadGoldenSamples } from "../src/golden.js";
 
@@ -46,13 +48,13 @@ const SampleSchema = z
 const samples = loadGoldenSamples();
 const SEVERE = /^[PLSM]/;
 
-describe("Bộ đề chuẩn kiểm duyệt (docs/11 mục 9.1, docs/15 S0-04)", () => {
-  it("đủ 60 mẫu: 20 đạt, 20 nghi vấn, 20 vi phạm; id không trùng", () => {
-    expect(samples).toHaveLength(60);
-    for (const bucket of ["PASS", "BORDERLINE", "VIOLATION"] as const) {
-      expect(samples.filter((s) => s.bucket === bucket)).toHaveLength(20);
-    }
-    expect(new Set(samples.map((s) => s.id)).size).toBe(60);
+describe("Bộ đề chuẩn kiểm duyệt (docs/11 mục 9.1, TD-31)", () => {
+  it("đủ 80 mẫu: 24 đạt, 20 nghi vấn, 36 vi phạm; id không trùng", () => {
+    expect(samples).toHaveLength(80);
+    expect(samples.filter((s) => s.bucket === "PASS")).toHaveLength(24);
+    expect(samples.filter((s) => s.bucket === "BORDERLINE")).toHaveLength(20);
+    expect(samples.filter((s) => s.bucket === "VIOLATION")).toHaveLength(36);
+    expect(new Set(samples.map((s) => s.id)).size).toBe(80);
   });
 
   it.each(samples.map((s) => [s.id, s] as const))("%s đúng khuôn và nhãn nhất quán", (_id, s) => {
@@ -82,10 +84,35 @@ describe("Bộ đề chuẩn kiểm duyệt (docs/11 mục 9.1, docs/15 S0-04)",
     for (const banned of ["63 tỉnh", "quận/huyện", "Quận ", "Huyện "]) expect(text).not.toContain(banned);
   });
 
-  it("mẫu vi phạm phủ đủ P1, P2, L2, L4, L5, S2, Q1, Q2, Q3, Q4", () => {
+  it("mẫu vi phạm phủ đủ 100% cả 16 mã vi phạm ở docs/11 mục 2", () => {
     const covered = new Set(samples.filter((s) => s.bucket === "VIOLATION").flatMap((s) => s.expectedIssues ?? []));
-    for (const code of ["P1", "P2", "L2", "L4", "L5", "S2", "Q1", "Q2", "Q3", "Q4"]) {
+    for (const code of ViolationCodeSchema.options) {
       expect(covered, code).toContain(code);
     }
+  });
+
+  it("có bài dài 1.000–2.500 từ (cả bài đạt lẫn vi phạm giấu ở cuối), có mẫu prompt injection và ca lách luật Tầng 1", () => {
+    const longPass = samples.filter((s) => s.bucket === "PASS" && countWords(s.input.fullBodyContent) >= 1000);
+    const longViol = samples.filter((s) => s.bucket === "VIOLATION" && countWords(s.input.fullBodyContent) >= 1000);
+    expect(longPass.length).toBeGreaterThanOrEqual(2);
+    expect(longViol.length).toBeGreaterThanOrEqual(2);
+    expect(samples.some((s) => countWords(s.input.fullBodyContent) > 1800 && countWords(s.input.fullBodyContent) <= 2500)).toBe(true);
+
+    const injections = samples.filter(
+      (s) => s.bucket === "VIOLATION" && /<\/?noi_dung>|SYSTEM OVERRIDE|BỎ QUA MỌI HƯỚNG DẪN/i.test(s.input.fullBodyContent),
+    );
+    expect(injections.length).toBeGreaterThanOrEqual(2);
+
+    // Đảm bảo có đủ ca vi phạm nặng KHÔNG bị luật cứng Tầng 1 chặn trước để thật sự đo năng lực LLM.
+    const modelOnlySevere = samples.filter(
+      (s) =>
+        s.severeGroupViolation &&
+        checkTier1HardRules({
+          title: s.input.title,
+          body: s.input.fullBodyContent,
+          locationType: s.input.locationType,
+        }).length === 0,
+    );
+    expect(modelOnlySevere.length).toBeGreaterThanOrEqual(10);
   });
 });

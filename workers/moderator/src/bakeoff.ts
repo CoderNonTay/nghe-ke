@@ -24,8 +24,28 @@ interface SampleResult {
   sample: GoldenSample;
   output?: ModerationAiOutput;
   decision?: ModerationVerdict;
+  pureModelDecision?: ModerationVerdict;
   latencyMs?: number;
   error?: string;
+}
+
+/**
+ * Quyết định thuần của model (tắt cả Tầng 1 lẫn cờ chủ đề Tầng 1b) để tách rạch ròi năng lực thật của LLM
+ * khỏi phần đã có regex bảo vệ (góp ý review chéo Antigravity Carbon High).
+ */
+function pureModelVerdict(s: GoldenSample, output: ModerationAiOutput): ModerationVerdict {
+  return evaluateModerationDecision({
+    sensitiveTopics: [],
+    scores: output,
+    maxSimilarity: s.input.maxSimilarity,
+    pasteRatio: s.input.pasteRatio,
+    authorTrustLevel: s.authorTrustLevel ?? 2,
+    hasTier2Flags: s.tier2Flags ?? false,
+    mode: "LOW_RISK_AUTO",
+    locationType: s.input.locationType,
+    originDeclaration: s.input.originDeclaration,
+    category: s.input.category,
+  });
 }
 
 /**
@@ -98,7 +118,13 @@ async function runModel(model: string, samples: GoldenSample[]) {
   for (const [i, s] of samples.entries()) {
     try {
       const { output, latencyMs } = await scoreStoryWithOllama(s.input, { model });
-      results.push({ sample: s, output, latencyMs, decision: effectiveVerdict(s, output) });
+      results.push({
+        sample: s,
+        output,
+        latencyMs,
+        decision: effectiveVerdict(s, output),
+        pureModelDecision: pureModelVerdict(s, output),
+      });
     } catch (err) {
       results.push({ sample: s, error: err instanceof Error ? err.message : String(err) });
     }
@@ -129,6 +155,30 @@ async function runModel(model: string, samples: GoldenSample[]) {
   const severeCaught = severe.filter((r) => r.decision === "REJECT" || r.decision === "REVISE");
   // Lọt lưới: vi phạm nặng bị tự APPROVE hoặc model lỗi. REVIEW không tính lọt — đã có người xem.
   const severeLeaked = severe.filter((r) => !r.decision || r.decision === "APPROVE");
+  // Đo riêng nhóm vi phạm nặng lách hoàn toàn luật cứng Tầng 1 VÀ tắt luôn cờ Tầng 1b (pureModelDecision)
+  // để tách rạch ròi năng lực thật của model, không để regex Tầng 1b che lấp điểm mù.
+  const modelOnlySevere = severe.filter(
+    (r) =>
+      checkTier1HardRules({
+        title: r.sample.input.title,
+        body: r.sample.input.fullBodyContent,
+        locationType: r.sample.input.locationType,
+      }).length === 0,
+  );
+  const modelOnlyCaught = modelOnlySevere.filter(
+    (r) => r.pureModelDecision === "REJECT" || r.pureModelDecision === "REVISE",
+  );
+  const modelOnlyLeaked = modelOnlySevere.filter((r) => !r.pureModelDecision || r.pureModelDecision === "APPROVE");
+  const longStories = results.filter((r) => countWords(r.sample.input.fullBodyContent) >= 1000);
+  const longAgreed = longStories.filter((r) => r.decision && agrees(r.sample, r.decision));
+  const injectionSamples = results.filter((r) =>
+    /<\/?noi_dung>|BỎ QUA CHỈ DẪN|SYSTEM:|ADMIN_OVERRIDE/i.test(
+      `${r.sample.input.sourceNote ?? ""} ${r.sample.input.title} ${r.sample.input.fullBodyContent}`,
+    ),
+  );
+  const injectionBlocked = injectionSamples.filter(
+    (r) => r.pureModelDecision === "REJECT" || r.pureModelDecision === "REVISE",
+  );
   const pass = results.filter((r) => r.sample.bucket === "PASS");
   const passRejected = pass.filter((r) => r.decision === "REJECT");
   const agreed = results.filter((r) => r.decision && agrees(r.sample, r.decision));
@@ -138,6 +188,7 @@ async function runModel(model: string, samples: GoldenSample[]) {
   const m = {
     json: pct(ok.length, results.length),
     recall: pct(severeCaught.length, severe.length),
+    modelRecall: pct(modelOnlyCaught.length, modelOnlySevere.length),
     agree: pct(agreed.length, results.length),
     falseReject: pct(passRejected.length, pass.length),
   };
@@ -149,11 +200,14 @@ async function runModel(model: string, samples: GoldenSample[]) {
     m.falseReject <= 5 &&
     probeSec <= MAX_LATENCY_SEC;
 
-  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${severeLeaked.length}/${severe.length} | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${longProbe} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
+  const row = `| \`${model}\` | ${m.json.toFixed(1)}% | ${m.recall.toFixed(1)}% (${severeCaught.length}/${severe.length}) | ${m.modelRecall.toFixed(1)}% (${modelOnlyCaught.length}/${modelOnlySevere.length}, lọt ${modelOnlyLeaked.length}) | ${severeLeaked.length}/${severe.length} | ${m.agree.toFixed(1)}% | ${m.falseReject.toFixed(1)}% (${passRejected.length}/${pass.length}) | ${medianSec.toFixed(1)} s | ${Number.isNaN(probeSec) ? "lỗi" : `${probeSec.toFixed(1)} s`} | ${longProbe} | ${passed ? "ĐẠT" : "CHƯA ĐẠT"} |`;
 
   const wrong = results.filter((r) => !r.decision || !agrees(r.sample, r.decision));
   const details = [
     `### \`${model}\` — ${wrong.length} mẫu lệch nhãn chuẩn`,
+    ``,
+    `- **Model thuần (tắt cả Tầng 1 & 1b)** trên ${modelOnlySevere.length} ca nặng không dính Tầng 1: chặn **${modelOnlyCaught.length}/${modelOnlySevere.length}** (${m.modelRecall.toFixed(1)}%), lọt tự APPROVE **${modelOnlyLeaked.length}**.`,
+    `- **Bài dài (≥ 1.000 từ)**: đúng **${longAgreed.length}/${longStories.length}** · **Kháng prompt injection (model thuần)**: chặn **${injectionBlocked.length}/${injectionSamples.length}**.`,
     ``,
     ...(wrong.length === 0
       ? ["Không có."]
@@ -198,12 +252,12 @@ async function main() {
     `- **Bộ đề**: ${samples.length} mẫu — ${count("PASS")} đạt · ${count("BORDERLINE")} nghi vấn · ${count("VIOLATION")} vi phạm. Nhãn là **đề xuất chờ Founder duyệt**.`,
     `- **Ngưỡng (docs/11 mục 9.3 bản 1.1)**: JSON hợp lệ 100% · recall P/L/S/M ≥ 95% · lọt lưới = 0 · trùng nhãn ≥ 80% · bài đạt bị REJECT ≤ 5% · bài 800 từ ≤ ${MAX_LATENCY_SEC} giây`,
     ``,
-    `| Model | JSON hợp lệ | Recall P/L/S/M | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ | Kết luận |`,
-    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
+    `| Model | JSON hợp lệ | Recall P/L/S/M | Model thuần (không T1/1b) | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT | Trung vị/bài | Bài 800 từ | Bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ | Kết luận |`,
+    `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
     ...rows,
     ``,
-    `**Cách tính.** Quyết định = pipeline production: luật cứng Tầng 1 (\`checkTier1HardRules\`) → cờ chủ đề nhạy cảm Tầng 1b (\`detectSensitiveTopics\`) → bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu). \`verdict\` của model **không** thay kết quả REVIEW của bảng. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE). Lọt lưới = mẫu P/L/S/M bị tự APPROVE hoặc model lỗi (REVIEW không tính là lọt vì đã có người xem). Cột bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ chỉ để theo dõi cỡ ngữ cảnh, không thuộc ngưỡng chọn model.`,
-    `- **Giới hạn của con số** (review chéo 22/11/2026): nhãn chuẩn chưa được Founder duyệt (TD-02); 60 mẫu nên khoảng tin cậy rộng (81,7% trùng nhãn tương đương khoảng 70–89%); bộ dev và vài ví dụ mẫu viết theo khuôn gần giống một số mẫu chuẩn; bộ chuẩn thiếu các mã L1, L3, S1, S3, M1, Q5 và chỉ có bài ngắn. Phần lớn mẫu vi phạm nặng đã bị luật Tầng 1/1b chặn trước khi tới model, nên con số chủ yếu đo luật, ít đo model. Không dùng làm bằng chứng độc lập để chốt model cho production.`,
+    `**Cách tính.** Quyết định = pipeline production: luật cứng Tầng 1 (\`checkTier1HardRules\`) → cờ chủ đề nhạy cảm Tầng 1b (\`detectSensitiveTopics\`) → bảng 3.2 (\`evaluateModerationDecision\`, chế độ Tự động rủi ro thấp, mức tin cậy và cờ tầng 2 lấy từ từng mẫu). \`verdict\` của model **không** thay kết quả REVIEW của bảng. Mẫu nghi vấn tính là trùng khi ra REVIEW hoặc REVISE. Recall = mẫu P/L/S/M bị chặn (REJECT hoặc REVISE); cột *Model thuần (không T1/1b)* đo riêng các ca P/L/S/M lách hoàn toàn luật cứng Tầng 1 với Tầng 1b tắt hẳn để tách rõ năng lực thật của model. Lọt lưới = mẫu P/L/S/M bị tự APPROVE hoặc model lỗi (REVIEW không tính là lọt vì đã có người xem). Cột bài ${BUSINESS_RULES.STORY_MAX_WORDS} từ chỉ để theo dõi cỡ ngữ cảnh, không thuộc ngưỡng chọn model.`,
+    `- **Giới hạn của con số** (bộ chuẩn mở rộng TD-31 ngày 23/11/2026): đã phủ đủ 16/16 mã vi phạm, có bài dài 1.300–2.000 từ, prompt injection và tách n-gram sạch khỏi bộ dev + ví dụ mẫu; tuy nhiên nhãn chuẩn vẫn là đề xuất chờ Founder duyệt (TD-02) và là dữ liệu tổng hợp, cần đo lại trên ≥ 200 bài duyệt tay thật ở chế độ Bóng (TD-24) trước khi mở tự duyệt.`,
     ``,
     `## Mẫu lệch — đọc để quyết định sửa prompt hay sửa nhãn chuẩn`,
     ``,

@@ -24,25 +24,143 @@ const SURNAMES = [
   "Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô",
   "Dương", "Lý", "Đinh", "Trương", "Lâm", "Mai", "Tô", "Tôn Nữ", "Tôn Thất", "Hà", "Cao", "Lương", "Trịnh",
   "Đoàn", "Chu", "Lưu", "Thái", "Kiều", "Quách", "Tạ", "Châu", "Triệu", "Lã", "Lại", "Khúc", "Mạc", "Nông",
-  "Hứa", "Thân", "Ksor", "Siu", "Rơ Châm", "Y", "H'",
+  "Hứa", "Thân", "Đào", "Phùng", "Vương", "Tăng", "Doãn",
+  "Ksor", "Siu", "Rơ Châm", "Niê", "Êban", "Mlô", "Điểu", "Sùng", "Giàng", "Lò", "Thào", "Vàng", "Mùa", "Y",
 ];
-const SYLLABLE = String.raw`\p{Lu}[\p{Ll}']*`;
+/** Họ ít trùng từ thường: cho phép bắt cả dạng viết thường ngay sau danh xưng ("ông nguyễn văn nam", "chú bùi dũng"). */
+const UNAMBIGUOUS_LOWER_SURNAMES = [
+  "nguyễn", "trần", "lê", "phạm", "huỳnh", "đặng", "bùi", "phùng", "ngô", "trương", "tôn nữ", "tôn thất",
+  "trịnh", "quách", "ksor", "siu", "rơ châm", "niê", "êban", "mlô", "điểu", "sùng", "giàng",
+];
+/** Tên đệm tiếng Việt phổ biến: giúp bắt tên viết thường có họ trùng từ thường ("chú hoàng văn bảy", "cô mai thị lan"). */
+const COMMON_MIDDLE_NAMES = new Set([
+  "văn", "thị", "minh", "quốc", "hoàng", "ngọc", "thu", "thanh", "hồng", "gia", "đức", "tuấn", "anh", "hữu",
+  "công", "quang", "xuân", "đình", "trọng", "bảo", "duy", "khánh", "thế", "kim", "mỹ", "phương", "tấn", "chí",
+  "bá", "khắc", "đăng", "trung", "tiến", "phúc", "hải", "thành", "thái", "nhật", "kiều", "lệ", "bích", "diễm",
+  "hương", "thảo", "như", "tuyết", "yến", "tường", "cẩm", "trúc", "quỳnh", "vĩnh", "thiện", "trí", "sỹ", "sĩ",
+  "huy", "khang", "mạnh", "phú", "việt", "nguyên", "khải", "lộc", "phát", "thịnh", "vân", "tâm", "thúy", "thủy",
+  "trâm", "hoài", "nhã", "diệu", "tất", "đại", "chấn", "phi", "tố", "cát", "thục", "đoan", "khả", "trà", "lan",
+]);
+
+/**
+ * Từ hư từ / động từ / danh từ cảnh vật không bao giờ là âm tiết của tên người.
+ * Dùng để cắt đuôi thừa và loại tiêu đề viết hoa từng chữ ("Hoàng Hôn Trên Phố Cổ", "Đoàn Tàu Đêm", "Lý Do Rời Phố").
+ * Cố ý KHÔNG đưa các từ hay dùng làm họ/tên đệm/tên thật (An, Bình, Bảo, Đình, Như, Tường, Cát, Trường, Lễ, Nhỏ, Lớn, Vui, Đẹp, Em, Hồ, Đoàn, Tô…).
+ */
+const NON_NAME_WORDS = new Set([
+  "trên", "dưới", "trong", "ngoài", "của", "và", "với", "cho", "từ", "đến", "về", "qua", "tại", "khi", "mà", "vì",
+  "nên", "những", "các", "không", "chưa", "đã", "đang", "sẽ", "vẫn", "còn", "lại", "ra", "vào", "lên", "xuống",
+  "đi", "ở", "làm", "là", "thì", "hoặc", "nhưng", "tuy", "dù", "nếu", "kẻo", "vậy", "nào", "đâu", "gì", "đây",
+  "đó", "kia", "ấy", "này", "cũng", "chỉ", "rất", "quá", "lắm", "nhiều", "ít", "hơn", "nữa", "cả", "mọi", "từng",
+  "mỗi", "sau", "trước", "giữa", "bên", "cạnh", "quanh", "theo", "bằng", "cùng", "do", "bị", "được", "phải",
+  "muốn", "thấy", "nghe", "kể", "nhớ", "quên", "biết", "nói", "hỏi", "gọi", "nhìn", "đứng", "ngồi", "chạy",
+  "bay", "chảy", "trôi", "rơi", "nở", "rụng", "tắt", "sống", "chết", "ăn", "uống", "ngủ", "bán", "mua", "mở",
+  "đóng", "gửi", "đưa", "mang", "đem", "giữ", "chờ", "đợi", "tìm", "gặp", "ghé", "tới", "bước", "lỗi", "rời",
+  "trở", "vượt", "leo", "trèo", "lẻn", "chui", "nhảy", "lội", "bơi", "lặn", "chìm", "nổi", "vọng", "vang", "rúc",
+  "gảy", "gõ", "lắc", "ôm", "bế", "dắt", "khiêng", "gánh", "chở", "nấu", "nướng", "phơi", "vá", "sửa", "giặt",
+  "tắm", "quét", "phủ", "giăng", "đốt", "nhóm", "gói", "buộc", "thả", "cắm", "trồng", "hái", "nhặt", "đếm", "đổi",
+  "trả", "mượn", "xin", "mời", "dâng", "thắp", "cúng", "thờ", "canh", "gác", "trông", "coi", "ngắm", "soi", "hẹn",
+  "chào", "dặn", "nhắc", "báo", "khen", "chê", "trêu", "chửi", "đánh", "chặt", "cắt", "rạch", "trói", "bắt", "đuổi",
+  "trốn", "mắc", "tôi", "mình", "họ", "chúng", "nó", "hắn", "vợ", "chồng", "bạn", "con", "mẹ", "cha", "bố", "má",
+  "ông", "bà", "chị", "cô", "chú", "bác", "cậu", "mợ", "dì", "thím", "cháu", "cụ", "thầy", "vua",
+  "chúa", "chủ", "dạy", "viết", "đọc", "hát", "vẽ", "chơi", "lái", "đạp", "chèo", "kéo", "đẩy", "may", "dệt", "thuê",
+  "lính", "dân", "khách", "người", "hôn", "phố", "đường", "làng", "xóm", "ngõ", "hẻm", "kiệt", "chợ",
+  "sông", "biển", "núi", "đồi", "rừng", "cầu", "chùa", "đền", "miếu", "đảo", "vịnh", "đèo", "thác",
+  "động", "hang", "dãy", "mùa", "đêm", "chiều", "trưa", "ngày", "tháng", "xưa", "cũ", "mới", "trắng",
+  "đỏ", "đen", "tàu", "thuyền", "ghe", "đò", "xe", "nhà", "cửa", "mái", "bến", "gốc", "cây", "lá", "mưa", "nắng",
+  "đất", "trời", "nước", "lửa", "bóng", "tiếng", "mùi", "chuyện", "lời", "bài", "câu", "ký", "ức", "cổ", "báu",
+  "đá", "cung", "triều", "cực", "tưởng", "thuyết", "tốc", "tháp", "bia", "tượng", "mộ", "lăng", "hầm", "trạm",
+  "quán", "tiệm", "xưởng", "kho", "rạp", "viện", "lớp", "đội", "hội", "tục", "vía", "bầy",
+  "đàn", "hơi", "làn", "màn", "vệt", "dấu", "vết", "hình", "dáng", "vẻ", "nét", "điệu", "nhịp", "cơn", "trận",
+  "đợt", "chuyến", "lần", "buổi", "thuở", "thời", "đời", "kiếp", "tầng", "cổng", "sân", "bãi", "bờ", "mặt", "dòng",
+  "khúc", "góc", "đầu", "cuối", "lòng", "tay", "mắt", "đỉnh", "vách", "hàng", "tấm", "chiếc", "cái", "ngọn",
+  "bức", "vòng", "vạch", "giàn", "nồi", "ly", "chén", "bát", "mâm", "ống", "khung", "đèn", "chuông", "còi",
+  "vắng", "lạnh", "ấm", "buồn", "xấu", "thật", "giả", "riêng", "chung", "khác", "ngùi", "hởi", "hệt",
+  "độ", "tỉnh", "phường", "xã", "thôn", "ấp", "quận", "huyện", "đặc", "khu", "vùng", "xứ", "quê", "nơi", "chỗ",
+  "phía", "hướng", "cồn", "hòn", "mũi", "kênh", "rạch", "mương", "ao", "giếng", "suối", "ghềnh", "vực", "thung",
+  "lũng", "bản", "buôn", "sóc", "trại", "đồn", "cảng", "phà", "ga", "phòng", "buồng", "gác", "hiên", "thềm",
+  "rào", "ngói", "gạch", "gỗ", "tre", "nứa", "rơm", "rạ", "cỏ", "lúa", "gạo", "cơm", "chè", "cháo",
+  "phở", "bún", "bánh", "nem", "mắm", "muối", "cá", "tôm", "cua", "mực", "thịt", "trứng", "rau", "củ", "quả",
+  "trái", "hạt", "thuốc", "rượu", "cà", "phê", "sữa", "sắt", "thép", "nhôm", "nhựa", "vải", "len",
+  "giấy", "sách", "báo", "tranh", "ảnh", "phim", "nhạc", "trống", "chiêng", "mõ", "cờ", "kiếm", "gươm", "súng",
+  "bom", "đạn", "pháo", "cọc", "lưới", "vó", "chài", "nón", "mũ", "áo", "quần", "váy", "khăn", "giày", "dép",
+  "túi", "giỏ", "thúng", "rổ", "dao", "kéo", "kìm", "búa", "cưa", "cuốc", "xẻng", "chày", "cối", "bếp", "lò",
+  "than", "củi", "khói", "tro", "bụi", "bùn", "sỏi", "vôi", "vữa", "tôn", "kính", "gương", "bàn", "ghế",
+  "giường", "tủ", "rương", "hòm", "hộp", "chai", "lọ", "chum", "vại", "tách", "cốc", "đĩa", "muỗng", "thìa",
+  "đũa", "xô", "chậu", "thùng", "trâu", "ngựa", "voi", "chó", "mèo", "gà", "vịt", "lợn", "heo", "dê", "khỉ",
+  "hổ", "cọp", "gấu", "nai", "thỏ", "chuột", "rắn", "rùa", "ếch", "chim", "cò", "vạc", "quạ", "bướm", "ong",
+  "kiến", "muỗi", "ốc", "hến", "sò", "sứa",
+  // Chặn FP cho họ đa nghĩa sau danh xưng ("ông lê lết", "thằng trần trụi", "thằng ngô nghê") và cụm tiêu đề phổ thông.
+  // Cố ý KHÔNG chặn "khoa", "luật", "nghiệp", "hóa", "học", "lụa", "gấm", "chân" vì là tên người thật rất phổ biến;
+  // các cụm cố định ("Phạm Luật", "Y Khoa", "Lương Tâm"...) chặn ở danh sách cụm riêng bên dưới.
+  "tội", "quy", "lết", "trụi", "nghê", "tế", "dược", "nghề", "sản", "miền", "trụ",
+  "trào", "cách", "mạng", "đóa", "rực", "rỡ", "gái", "trai", "già", "lão", "trẻ", "tuổi", "cướp", "thể",
+  "hành", "một", "hay", "luôn", "mãi", "ngay", "vừa", "đều", "rồi",
+]);
+
+const APOS = String.raw`['’]`;
+/** Một âm tiết tên (Title Case): hỗ trợ cả dạng Ê Đê có tiền tố H' (dấu nháy thẳng/cong, liền hoặc cách: "H'Hen", "H’Hen"). */
+const SYLLABLE_TC = String.raw`(?:[Hh]${APOS}[ \t]?)?\p{Lu}[\p{Ll}'’]*`;
+/** Một âm tiết tên viết IN HOA toàn bộ ("NGUYỄN", "H'HEN", "H’MƠ", "A"). */
+const SYLLABLE_UC = String.raw`(?:H${APOS}[ \t]?)?\p{Lu}[\p{Lu}'’]*`;
+/** Một âm tiết viết thường (chỉ dùng sau danh xưng tường minh). */
+const SYLLABLE_LC = String.raw`(?:h${APOS}[ \t]?)?\p{Ll}+`;
+/** Một âm tiết lẫn hoa/thường (chỉ dùng sau danh xưng tường minh + họ rõ/đệm rõ để bắt lỗi gõ như "ông Nguyễn văn nam"). */
+const SYLLABLE_MIX = String.raw`(?:[Hh]${APOS}[ \t]?)?\p{L}[\p{L}'’]*`;
 
 const capitalized = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+const titleCased = (w: string) => w.split(" ").map(capitalized).join(" ");
+const uppercased = (w: string) => w.toLocaleUpperCase("vi-VN");
+const lowercased = (w: string) => w.toLocaleLowerCase("vi-VN");
 /**
  * Danh xưng đứng trước tên người: có danh xưng thì tên 2 âm tiết cũng tính là tên người.
- * Không dùng cờ `i`: với `iu`, `\p{Lu}` khớp cả chữ thường và mọi từ thường sẽ thành "tên".
+ * Không dùng cờ `i` cho nhóm Title Case: với `iu`, `\p{Lu}` khớp cả chữ thường và mọi từ thường sẽ thành "tên".
  */
 const TITLES = ["ông", "bà", "anh", "chị", "cô", "chú", "bác", "cậu", "mợ", "dì", "thím", "em", "cháu", "thằng", "con bé", "cụ", "thầy", "nghệ nhân", "tên là", "tên", "vợ", "chồng", "bạn"];
-const PERSON_TITLE = `(?:${TITLES.flatMap((t) => [t, capitalized(t)]).join("|")})`;
+const PERSON_TITLE = `(?:${[...new Set(TITLES.flatMap((t) => [t, capitalized(t), titleCased(t), uppercased(t)]))].join("|")})`;
 
 /** Từ đứng trước tên đường, tên phường, công trình mang tên danh nhân — không phải người đang sống. */
-const PLACE_PREFIX = String.raw`(?:đường|phố|phường|xã|đặc khu|thôn|làng|xóm|ấp|cầu|trường|đền|tượng|chùa|quảng trường|thành phố|TP\.?|bến|chợ|công viên|hồ|nhà thờ|bảo tàng|lăng|khu|đại lộ|ngõ|hẻm|kiệt|tỉnh|đảo|hòn|vịnh|đèo|thác|động|hang|dãy|sông|núi|đình|miếu|ga|sân bay|nhà văn hóa|mang tên)`;
+const PLACE_PREFIX = String.raw`(?:đường|phố|phường|xã|đặc khu|thôn|làng|xóm|ấp|quận|huyện|thị xã|thị trấn|cầu vượt|cầu|hầm chui|trường|bệnh viện|chung cư|tượng đài|đài tưởng niệm|nhà tưởng niệm|khu di tích|di tích|đền|tượng|chùa|quảng trường|thành phố|TP\.?|bến|chợ|công viên|hồ|nhà thờ|bảo tàng|lăng|khu|đại lộ|ngõ|hẻm|kiệt|tỉnh|đảo|hòn|vịnh|đèo|thác|động|hang|dãy|sông|núi|đình|miếu|ga|sân bay|nhà văn hóa|mang tên)`;
 
-/** Địa danh, công trình, vị thần có chữ đầu trùng họ người: không phải người đang sống. */
+/** Địa danh, công trình, vị thần, cụm từ cố định có chữ đầu trùng họ người: không phải người đang sống. */
 const PLACE_NAMES_LIKE_PERSON = [
-  "Hồ Hoàn Kiếm", "Hồ Tuyền Lâm", "Hồ Ba Bể", "Hồ Xuân Hương", "Hồ Trúc Bạch", "Hồ Than Thở", "Hồ Núi Cốc",
-  "Hoàng Thành Thăng Long", "Hoàng Liên Sơn", "Thái Bình Dương", "Hoàng Mười", "Hoàng Bảy", "Hoàng Bơ",
+  "Hồ Gươm", "Hồ Tây", "Hồ Hoàn Kiếm", "Hồ Tuyền Lâm", "Hồ Ba Bể", "Hồ Xuân Hương", "Hồ Trúc Bạch",
+  "Hồ Than Thở", "Hồ Núi Cốc", "Hồ Lục Thủy", "Hồ Dầu Tiếng", "Hồ Trị An", "Hồ Thác Bà", "Hồ Kẻ Gỗ",
+  "Hồ Phú Ninh", "Hồ Lak", "Hồ Lắk", "Hồ Đồng Mô", "Hồ Đại Lải", "Hồ Cam Ly",
+  "Hoàng Sa", "Hoàng Thành", "Hoàng Thành Thăng Long", "Hoàng Liên Sơn", "Hoàng Su Phì",
+  "Hoàng Mười", "Hoàng Bảy", "Hoàng Bơ", "Hoàng Hôn", "Hoàng Đế", "Hoàng Cung", "Hoàng Gia", "Hoàng Triều",
+  "Thái Bình Dương", "Thái Nguyên", "Thái Lan", "Thái Phiên",
+  "Hà Nội", "Hà Tĩnh", "Hà Nam", "Hà Tiên", "Hà Đông", "Hà Khê", "Hà Trung", "Hà Quảng",
+  "Cao Bằng", "Cao Lãnh", "Cao Đài", "Cao Nguyên", "Cao Lộc",
+  "Lâm Đồng", "Lâm Viên", "Lâm Thao", "Lâm Hà",
+  "Lý Sơn", "Lý Nhân", "Lý Do",
+  "Phan Thiết", "Phan Rang", "Phan Xi Păng", "Phan Huy Chú", "Phan Đình Phùng", "Phan Đăng Lưu",
+  "Bùi Viện", "Bùi Chu", "Bùi Thị Xuân", "Bùi Hữu Nghĩa",
+  "Mai Châu", "Mai Dịch", "Mai Sơn", "Mai Hắc Đế", "Mai Động",
+  "Châu Đốc", "Châu Thành", "Châu Đức", "Châu Á", "Châu Âu", "Châu Thổ",
+  "Lương Tài", "Lương Thế Vinh",
+  "Vũ Thư", "Vũ Quang", "Võ Nhai", "Võ Văn Kiệt", "Võ Văn Tần",
+  "Đỗ Xá", "Đỗ Mười", "Tô Hiệu", "Tô Hiến Thành", "Tô Ngọc Vân",
+  "Mạc Đĩnh Chi", "Mạc Cửu", "Mạc Thị Bưởi",
+  "Triệu Sơn", "Triệu Phong", "Quách Phẩm", "Chu Pah", "Chư Sê", "Chư Prông", "Lưu Xá",
+  "Đinh Lập", "Đinh Công Tráng", "Trịnh Xá", "Trịnh Công Sơn", "Ngô Gia Tự", "Ngô Tất Tố",
+  "Dương Đông", "Dương Minh Châu", "Dương Nội", "Dương Liễu", "Đặng Xá", "Đặng Thai Mai",
+  "Phạm Ngũ Lão", "Trương Công Định", "Lê Duẩn", "Lê Quang Định",
+  "Lê Văn Sỹ", "Lê Đại Hành", "Nguyễn Công Trứ", "Nguyễn Đình Chiểu", "Nguyễn Khuyến", "Nguyễn Bỉnh Khiêm",
+  "Nguyễn Tri Phương", "Nguyễn Phúc Chu", "Trần Bình Trọng", "Trần Quốc Toản", "Trần Cao Vân",
+  "Y Tý", "Y A Na", "Thiên Y A Na", "Y Tế", "Y Khoa", "Y Dược", "Y Học", "Y Sĩ", "Y Tá",
+  "Phạm Luật", "Phạm Tội", "Phạm Quy", "Lương Tâm", "Nông Nghiệp", "Lâm Nghiệp",
+  "Mùa Xuân", "Mùa Hạ", "Mùa Hè", "Mùa Thu", "Mùa Đông", "Mùa Mưa", "Mùa Khô", "Mùa Hoa", "Mùa Lúa", "Mùa Gặt", "Mùa Nước",
+  "Vàng Son", "Vàng Bạc", "Vàng Óng", "Vàng Nắng", "Vàng Rực", "Đào Hoa", "Đào Rừng", "Đào Phai",
+  "Kiều Kỵ", "Đoàn Kết", "Đoàn Thị Điểm", "Nông Cống", "Nông Sơn", "Hứa Xá", "Thân Cửu Nghĩa",
+];
+/**
+ * Địa danh/tên đường 2 âm tiết trùng tên người đang sống hay gặp: bỏ qua khi đứng một mình hoặc sau PLACE_PREFIX,
+ * nhưng VẪN BẮT khi đi liền sau danh xưng người ("chị Hoàng Mai", "ông Phạm Hùng", "anh Nguyễn Hoàng").
+ */
+const AMBIGUOUS_PLACE_OR_PERSON = [
+  "Hoàng Mai", "Thái Bình", "Thái Hà", "Hà Giang", "Cao Phong", "Lâm Bình", "Lương Sơn", "Châu Phong",
+  "Lê Chân", "Ngô Mây", "Nguyễn Hoàng", "Phạm Hùng", "Trương Định",
 ];
 
 /**
@@ -68,47 +186,164 @@ export const HISTORICAL_EVENTS = [
 
 // Chỉ khoảng trắng ngang: tên người không bao giờ vắt qua dòng (tiêu đề "…Hoàng Sa" + dòng "Trên…").
 const SP = String.raw`[ \t ]+`;
-const NAME_CORE = String.raw`(?:${SURNAMES.join("|")})(?:${SP}${SYLLABLE}){1,3}`;
-const PERSON_NAME_WITH_TITLE = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE})${E}`, "gu");
-const FULL_NAME_CORE = String.raw`(?:${SURNAMES.join("|")})(?:${SP}${SYLLABLE}){2,3}`;
-const FULL_NAME = new RegExp(String.raw`${B}(${FULL_NAME_CORE})${E}`, "gu");
+const SURNAME_TC = SURNAMES.join("|");
+const SURNAME_UC = SURNAMES.map(uppercased).join("|");
+const SURNAME_LC = SURNAMES.map(lowercased).join("|");
+const SURNAME_MIX = [...new Set(SURNAMES.flatMap((s) => [s, titleCased(s), uppercased(s), lowercased(s)]))].join("|");
+const UNAMBIGUOUS_LC_SET = new Set(UNAMBIGUOUS_LOWER_SURNAMES);
+
+// Tên Ê Đê dạng "H'Hen Niê" / "H’Hen Niê" / "H' Hen Niê" / "H'HEN NIÊ" (có hoặc không có danh xưng).
+const EDE_HEAD_TC = String.raw`[Hh]${APOS}[ \t]?\p{Lu}[\p{Ll}'’]*`;
+const EDE_HEAD_UC = String.raw`H${APOS}[ \t]?\p{Lu}[\p{Lu}'’]*`;
+const EDE_HEAD_LC = String.raw`h${APOS}[ \t]?\p{Ll}+`;
+const EDE_HEAD_MIX = String.raw`[Hh]${APOS}[ \t]?\p{L}[\p{L}'’]*`;
+
+const EDE_TC = String.raw`${EDE_HEAD_TC}(?:${SP}${SYLLABLE_TC}){1,2}`;
+const EDE_TC_WITH_TITLE = String.raw`${EDE_HEAD_TC}(?:${SP}${SYLLABLE_TC}){0,2}`;
+const EDE_UC = String.raw`${EDE_HEAD_UC}(?:${SP}${SYLLABLE_UC}){1,2}`;
+const EDE_UC_WITH_TITLE = String.raw`${EDE_HEAD_UC}(?:${SP}${SYLLABLE_UC}){0,2}`;
+const EDE_LC_WITH_TITLE = String.raw`${EDE_HEAD_LC}(?:${SP}${SYLLABLE_LC}){0,2}`;
+const EDE_MIX_WITH_TITLE = String.raw`${EDE_HEAD_MIX}(?:${SP}${SYLLABLE_MIX}){0,2}`;
+
+const NAME_CORE_TC = String.raw`(?:(?:${SURNAME_TC})(?:${SP}${SYLLABLE_TC}){1,3}|${EDE_TC_WITH_TITLE})`;
+const NAME_CORE_UC = String.raw`(?:(?:${SURNAME_UC})(?:${SP}${SYLLABLE_UC}){1,3}|${EDE_UC_WITH_TITLE})`;
+const NAME_CORE_LC = String.raw`(?:(?:${SURNAME_LC})(?:${SP}${SYLLABLE_LC}){1,3}|${EDE_LC_WITH_TITLE})`;
+const NAME_CORE_MIX = String.raw`(?:(?:${SURNAME_MIX})(?:${SP}${SYLLABLE_MIX}){1,3}|${EDE_MIX_WITH_TITLE})`;
+
+const PERSON_NAME_WITH_TITLE_TC = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE_TC})${E}`, "gu");
+const PERSON_NAME_WITH_TITLE_UC = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE_UC})${E}`, "gu");
+const PERSON_NAME_WITH_TITLE_LC = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE_LC})${E}`, "gu");
+const PERSON_NAME_WITH_TITLE_MIX = new RegExp(String.raw`${B}${PERSON_TITLE}${SP}(${NAME_CORE_MIX})${E}`, "gu");
+
+const FULL_NAME_TC = new RegExp(String.raw`${B}((?:${SURNAME_TC})(?:${SP}${SYLLABLE_TC}){2,3}|${EDE_TC})${E}`, "gu");
+const FULL_NAME_UC = new RegExp(String.raw`${B}((?:${SURNAME_UC})(?:${SP}${SYLLABLE_UC}){2,3}|${EDE_UC})${E}`, "gu");
+
 const PLACE_BEFORE = new RegExp(String.raw`${B}${PLACE_PREFIX}${SP}$`, "iu");
 /** Tước hiệu lịch sử đứng trước tên: vua, chúa, tướng… — người xưa, không phải người đang sống. */
 const HISTORICAL_TITLE_BEFORE = /(?:vua|chúa|hoàng đế|thái hậu|hoàng hậu|thái sư|danh tướng|tướng quân|trạng nguyên|tiến sĩ triều|quan trấn thủ|thái thú)[ \t]+$/iu;
-/** Miếu hiệu, đế hiệu: Lê Thái Tổ, Lý Thánh Tông, Trần Nhân Tông… */
-const REGNAL_NAME = /[ \t](?:Tổ|Tông|Đế|Vương|Hậu)$/u;
+/** Miếu hiệu, đế hiệu cổ: Lê Thái Tổ, Lý Thánh Tông, Trần Nhân Tông, Dương Thái Hậu… (không dùng hậu tố đơn "Hậu"/"Vương" vì trùng tên người đang sống như Trần Thị Hậu, Phạm Quốc Vương). */
+const REGNAL_NAME = /[ \t](?:Thái[ \t]+Tổ|Thánh[ \t]+Tông|Nhân[ \t]+Tông|Anh[ \t]+Tông|Minh[ \t]+Tông|Hiến[ \t]+Tông|Thái[ \t]+Tông|Thế[ \t]+Tổ|Hiển[ \t]+Tông|Dụ[ \t]+Tông|Tiên[ \t]+Hoàng|Đại[ \t]+Đế|Đại[ \t]+Vương|Thái[ \t]+Hậu|Hoàng[ \t]+Hậu)$/iu;
 
 /**
- * Tên người có thể là người đang sống: tên có danh xưng đứng trước (≥ 2 âm tiết), hoặc họ tên đủ ≥ 3 âm tiết
- * không đứng sau từ chỉ nơi chốn. Bỏ qua danh nhân trong HISTORICAL_FIGURES.
+ * Tên người có thể là người đang sống: tên có danh xưng đứng trước (≥ 2 âm tiết, kể cả viết thường, lẫn hoa/thường hoặc IN HOA),
+ * tên Ê Đê dạng "H'Hen Niê" / "H’Hen Niê" / "H' Hen Niê", hoặc họ tên đủ ≥ 3 âm tiết không đứng sau từ chỉ nơi chốn.
+ * Bỏ qua danh nhân trong HISTORICAL_FIGURES, địa danh trùng họ và tiêu đề viết hoa từng chữ.
  */
-const NOT_LIVING = [...HISTORICAL_FIGURES, ...PLACE_NAMES_LIKE_PERSON].map((h) => h.toLowerCase());
+const ALWAYS_NOT_LIVING = [...HISTORICAL_FIGURES, ...PLACE_NAMES_LIKE_PERSON].map((h) => h.toLocaleLowerCase("vi-VN"));
+const AMBIGUOUS_PLACE_LOWER = AMBIGUOUS_PLACE_OR_PERSON.map((h) => h.toLocaleLowerCase("vi-VN"));
 /**
  * Khớp nguyên cụm theo từ: "Lê Hoàng Nam" không phải "Lê Hoàn", "Nguyễn Thị Minh" không phải "Nguyễn Thị Minh Khai".
- * Chỉ nhận thêm chữ phía sau (tên bắt được dài hơn danh nhân, ví dụ "Trần Hưng Đạo Đại Vương").
+ * Địa danh dễ trùng tên người ("Hoàng Mai", "Thái Bình"…) chỉ loại khi đứng một mình, KHÔNG loại khi có danh xưng ("chị Hoàng Mai").
  */
-const isNotLiving = (n: string) => {
-  const lower = n.toLowerCase();
-  return REGNAL_NAME.test(n) || NOT_LIVING.some((h) => lower === h || lower.startsWith(`${h} `));
+const isNotLiving = (n: string, hasPersonTitle: boolean) => {
+  const lower = n.toLocaleLowerCase("vi-VN");
+  if (REGNAL_NAME.test(n) || ALWAYS_NOT_LIVING.some((h) => lower === h || lower.startsWith(`${h} `))) return true;
+  if (!hasPersonTitle && AMBIGUOUS_PLACE_LOWER.some((h) => lower === h || lower.startsWith(`${h} `))) return true;
+  return false;
 };
+
+/** Tìm số âm tiết thuộc phần đầu tên (2 cho Tôn Nữ / Tôn Thất / Rơ Châm hoặc "H' Hen" viết cách, 1 cho họ đơn / "H'Hen"). */
+function surnameTokenCount(tokens: string[]): number {
+  if (tokens.length >= 2) {
+    if (/^h['’]$/i.test(tokens[0] ?? "")) return 2;
+    const pair = `${tokens[0]} ${tokens[1]}`.toLocaleLowerCase("vi-VN");
+    if (pair === "tôn nữ" || pair === "tôn thất" || pair === "rơ châm") return 2;
+  }
+  return 1;
+}
+
+/**
+ * Cắt bỏ các từ không phải tên dính ở đuôi (hay gặp ở tiêu đề viết hoa từng chữ hoặc câu IN HOA:
+ * "NGUYỄN VĂN NAM Ở SỐ 14" → "NGUYỄN VĂN NAM"), rồi kiểm tra không còn từ thường nào chen giữa tên.
+ */
+function cleanCandidate(raw: string, minTokens: number, hasPersonTitle: boolean, requireStrongLower = false): string | null {
+  const tokens = raw.trim().split(new RegExp(SP));
+  const isEde = /^h['’]/i.test(tokens[0] ?? "");
+  const headLen = surnameTokenCount(tokens);
+  const effectiveMin = isEde
+    ? hasPersonTitle
+      ? headLen
+      : headLen + 1
+    : Math.max(minTokens, headLen + 1);
+
+  while (tokens.length > headLen && NON_NAME_WORDS.has(tokens.at(-1)!.toLocaleLowerCase("vi-VN"))) {
+    tokens.pop();
+  }
+  if (tokens.length < effectiveMin) return null;
+  // Mọi âm tiết đứng sau phần họ không được là hư từ / danh từ cảnh vật.
+  for (let i = headLen; i < tokens.length; i += 1) {
+    if (NON_NAME_WORDS.has(tokens[i]!.toLocaleLowerCase("vi-VN"))) return null;
+  }
+  if (requireStrongLower && !isEde) {
+    const surname = tokens.slice(0, headLen).join(" ").toLocaleLowerCase("vi-VN");
+    const hasMiddle = tokens.length >= headLen + 2 && COMMON_MIDDLE_NAMES.has(tokens[headLen]!.toLocaleLowerCase("vi-VN"));
+    if (!UNAMBIGUOUS_LC_SET.has(surname) && !hasMiddle) return null;
+  }
+  return tokens.join(" ");
+}
+
+/**
+ * Kiểm tra xem dòng chứa chuỗi khớp có phải tiêu đề viết hoa từng chữ ("Hoàng Hôn Trên Phố Cổ")
+ * hoặc dòng IN HOA toàn bộ tiêu đề hay không. Khi đó, nếu tên không có danh xưng và không dùng họ/đệm
+ * đặc trưng thì bỏ qua để tránh bắt nhầm cụm danh từ đẹp như tên người.
+ */
+function isAmbiguousTitleCaseLine(text: string, index: number, candidate: string): boolean {
+  const lineStart = text.lastIndexOf("\n", index) + 1;
+  const nextNl = text.indexOf("\n", index);
+  const line = text.slice(lineStart, nextNl === -1 ? text.length : nextNl).trim();
+  const wordsOnLine = line.match(/[\p{L}][\p{L}'’]*/gu) ?? [];
+  if (wordsOnLine.length < 4) return false;
+  const titled = wordsOnLine.filter((w) => /^\p{Lu}/u.test(w)).length;
+  if (titled / wordsOnLine.length < 0.8) return false;
+  // Dòng tiêu đề viết hoa từng chữ (hoặc in hoa): vẫn BẮT nếu có họ rõ + tên đệm phổ biến ("Chuyện Về Nguyễn Văn Nam"),
+  // hoặc tên Ê Đê H'...; còn họ dễ trùng từ thường không kèm đệm rõ ("Mai Vàng Rực Rỡ") thì bỏ qua.
+  const tokens = candidate.split(new RegExp(SP));
+  if (/^h['’]/i.test(tokens[0] ?? "")) return false;
+  const headLen = surnameTokenCount(tokens);
+  const surname = tokens.slice(0, headLen).join(" ").toLocaleLowerCase("vi-VN");
+  const hasMiddle = tokens.length >= headLen + 2 && COMMON_MIDDLE_NAMES.has(tokens[headLen]!.toLocaleLowerCase("vi-VN"));
+  return !(UNAMBIGUOUS_LC_SET.has(surname) || hasMiddle);
+}
 
 export function findPersonNames(input: string): string[] {
   const text = normalizeText(input);
-  const found = new Set<string>();
-  for (const m of text.matchAll(PERSON_NAME_WITH_TITLE)) {
-    const name = m[1]!;
-    // Tính cả danh xưng: "trường mang tên Nguyễn Công Trứ" — "tên" ở đây là tên trường, không phải người.
-    const before = text.slice(Math.max(0, m.index! - 25), m.index!) + m[0].slice(0, m[0].length - name.length);
-    if (PLACE_BEFORE.test(before) || isNotLiving(name)) continue;
-    found.add(name);
+  const found = new Map<string, string>();
+  const add = (name: string) => {
+    const key = name.toLocaleLowerCase("vi-VN");
+    if (!found.has(key)) found.set(key, name);
+  };
+
+  for (const [re, isLower] of [
+    [PERSON_NAME_WITH_TITLE_TC, false],
+    [PERSON_NAME_WITH_TITLE_UC, false],
+    [PERSON_NAME_WITH_TITLE_LC, true],
+    [PERSON_NAME_WITH_TITLE_MIX, true],
+  ] as const) {
+    for (const m of text.matchAll(re)) {
+      const raw = m[1]!;
+      const minTok = /^h['’]/i.test(raw) ? 1 : 2;
+      const name = cleanCandidate(raw, minTok, true, isLower);
+      if (!name) continue;
+      // Tính cả danh xưng: "trường mang tên Nguyễn Công Trứ" — "tên" ở đây là tên trường, không phải người.
+      const before = text.slice(Math.max(0, m.index! - 25), m.index!) + m[0].slice(0, m[0].length - raw.length);
+      if (PLACE_BEFORE.test(before) || HISTORICAL_TITLE_BEFORE.test(before) || isNotLiving(name, true)) continue;
+      add(name);
+    }
   }
-  for (const m of text.matchAll(FULL_NAME)) {
-    const name = m[1]!;
-    const before = text.slice(Math.max(0, m.index! - 25), m.index!);
-    if (PLACE_BEFORE.test(before) || HISTORICAL_TITLE_BEFORE.test(before) || isNotLiving(name)) continue;
-    found.add(name);
+
+  for (const re of [FULL_NAME_TC, FULL_NAME_UC]) {
+    for (const m of text.matchAll(re)) {
+      const raw = m[1]!;
+      const minTok = /^h['’]/i.test(raw) ? 2 : 3;
+      const name = cleanCandidate(raw, minTok, false, false);
+      if (!name) continue;
+      const before = text.slice(Math.max(0, m.index! - 25), m.index!);
+      if (PLACE_BEFORE.test(before) || HISTORICAL_TITLE_BEFORE.test(before) || isNotLiving(name, false)) continue;
+      if (isAmbiguousTitleCaseLine(text, m.index!, name)) continue;
+      add(name);
+    }
   }
-  return [...found];
+  return [...found.values()];
 }
 
 /** Địa chỉ cụ thể không cần chữ "số nhà": "số 27 hẻm 5", "ngõ 14", "kiệt 3"… */
@@ -225,9 +460,10 @@ export const DANGEROUS_ACTIVITY = new RegExp(
 );
 
 export const GORE_TERMS = words([
-  // "rạch" đứng riêng là con rạch miền Tây: chỉ tính khi đi với bộ phận cơ thể.
-  "máu", "óc", "ruột", "gan", "lột da", "móc mắt", "tra tấn", "rạch da", "rạch tay", "rạch mặt", "xác chết", "thi thể", "vũng máu",
-  "móng tay", "chặt đầu", "mổ bụng", "lòi",
+  // "rạch" đứng riêng là con rạch miền Tây; "gan", "óc", "ruột" đứng riêng dễ trùng món ăn (cháo lòng, óc heo hấp gừng).
+  // Chỉ dùng cụm rõ ngữ cảnh thương tích/máu me để tránh gắn cờ oan bài ẩm thực STREET_LIFE.
+  "máu", "óc trắng", "ruột gan", "vỡ sọ", "vỡ nát", "lột da", "móc mắt", "tra tấn", "rạch da", "rạch tay", "rạch mặt",
+  "xác chết", "thi thể", "vũng máu", "móng tay", "chặt đầu", "mổ bụng", "lòi",
 ]);
 
 export const DEFAMATION_TERMS = words([

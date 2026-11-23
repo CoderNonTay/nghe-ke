@@ -77,11 +77,12 @@ export async function generateEmbeddingBgeM3(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     // truncate=false: bài vượt ngữ cảnh thì Ollama báo lỗi thay vì lặng lẽ chỉ nhúng phần đầu.
+    // num_batch=8192 bắt buộc cho bge-m3 (BERT encoder): thiếu num_batch thì Ollama chặn HTTP 413 ở ~2.048 token (~1.500 từ tiếng Việt).
     body: JSON.stringify({
       model,
       input: text,
       truncate: false,
-      options: { num_ctx: EMBED_NUM_CTX },
+      options: { num_ctx: EMBED_NUM_CTX, num_batch: EMBED_NUM_CTX },
       ...(options?.keepAlive === undefined ? {} : { keep_alive: options.keepAlive }),
     }),
     signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),

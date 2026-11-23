@@ -124,12 +124,12 @@ describe("@nghe-ke/moderator — xử lý lỗi khi chạy thật", () => {
     expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("bge-m3 dùng ngữ cảnh 8192 và truncate=false để không cắt nửa sau bài dài; sai số chiều thì báo lỗi", async () => {
+  it("bge-m3 dùng ngữ cảnh 8192, num_batch 8192 và truncate=false để không cắt/413 bài dài; sai số chiều thì báo lỗi", async () => {
     const fetchMock = mockOllama({ embeddings: [Array.from({ length: 1024 }, () => 0.1)] });
     await generateEmbeddingBgeM3("bài", "http://localhost:11434/v1/");
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("http://localhost:11434/api/embed");
-    expect(JSON.parse(init.body as string)).toMatchObject({ truncate: false, options: { num_ctx: 8192 } });
+    expect(JSON.parse(init.body as string)).toMatchObject({ truncate: false, options: { num_ctx: 8192, num_batch: 8192 } });
     mockOllama({ embeddings: [[0.1, 0.2]] });
     await expect(generateEmbeddingBgeM3("bài")).rejects.toThrow(/1024/);
   });
