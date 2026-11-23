@@ -15,6 +15,7 @@ describe("findPersonNames — tên người có thể đang sống", () => {
   it("bỏ qua tên đường, tên phường, danh nhân và tên tỉnh", () => {
     expect(findPersonNames("Quán nằm trên đường Lê Quang Định, gần phường Trần Hưng Đạo.")).toEqual([]);
     expect(findPersonNames("Đền thờ Trần Quốc Tuấn và nhà lưu niệm Chủ tịch Hồ Chí Minh.")).toEqual([]);
+    expect(findPersonNames("Đền Kiếp Bạc thờ Hưng Đạo Đại Vương Trần Quốc Tuấn.")).toEqual([]);
     expect(findPersonNames("Từ Hà Nội vào Lâm Đồng mất một ngày.")).toEqual([]);
   });
 

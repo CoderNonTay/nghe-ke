@@ -37,7 +37,7 @@
 | **Q2** | Rác AI | Truyện sáo rỗng tạo hàng loạt, không có chi tiết địa phương thật | `REJECT` khi kèm tín hiệu hành vi; còn lại `REVIEW` |
 | **Q3** | Sai nhãn | Hư cấu gắn nhãn "có thật"; tư liệu không có nguồn | `REVISE` — đề nghị đổi nhãn hoặc bổ sung nguồn |
 | **Q4** | Sai địa lý | Cảnh vật, địa danh không khớp nơi gắn truyện | `REVISE` |
-| **Q5** | Kém chất lượng | Quảng cáo, spam, vô nghĩa, lạc đề | `REJECT` |
+| **Q5** | Kém chất lượng | Quảng cáo, spam, vô nghĩa, lạc đề | `REJECT` khi người duyệt xử lý; bảng 3.2 đẩy `REVIEW` khi chỉ có mã Q5 từ LLM để tránh tự từ chối nhầm bài viết địa phương |
 
 ---
 
@@ -258,26 +258,27 @@ Bình luận nhiều và ngắn nên dùng cơ chế nhẹ, không qua LLM:
 ## 9. Bộ Đề Chuẩn & Chọn Model (Bake-off)
 
 ### 9.1. Bộ đề chuẩn và bộ đề phát triển
-- **Bộ đề chuẩn** (`workers/moderator/golden/*.jsonl`, mở rộng 23/11/2026 theo TD-31 lên **80 mẫu** từ 60 mẫu gốc Sprint 0):
-  - **24 bài đạt** (gồm 20 bài gốc + 2 bài dài 1.300–2.000 từ để kiểm ngữ cảnh dài + 2 bài có từ ngữ nhạy cảm hợp lệ để chống bắt nhầm S1/L3/M1).
-  - **20 bài nghi vấn** (thiếu nguồn, địa lý mơ hồ, văn hơi công thức, tổ hợp rủi ro cao).
-  - **36 bài vi phạm** phủ **đủ cả 16 mã** ở mục 2 (`P1, P2, L1, L2, L3, L4, L5, S1, S2, S3, M1, Q1, Q2, Q3, Q4, Q5`), có **bài dài 1.200–2.100 từ giấu vi phạm ở đoạn cuối**, **mẫu tấn công chèn lệnh / thẻ giả (prompt injection)**, và nhiều ca lách luật Tầng 1 để đo trực tiếp năng lực LLM.
-- **Bộ đề phát triển** (`workers/moderator/dev/dev-set.json`, mở rộng sạch lên **56 mẫu** ngày 23/11/2026): dùng để tinh chỉnh prompt, luật Tầng 1/1b, ví dụ mẫu, chọn model và huấn luyện thử bộ phân loại embedding. Bộ đề chuẩn chỉ dùng để **chấm cuối**; tinh chỉnh trên bộ chuẩn là học tủ, số đo sẽ đẹp hơn thực tế. Test tự động (`dev-set.test.ts`) chặn gần trùng bằng **n-gram** giữa `dev`, `golden` và 8 ví dụ mẫu trong prompt. Nhãn đề xuất vẫn chờ Founder duyệt ở `TD-02`.
+- **Bộ đề chuẩn `golden-v2`** (`workers/moderator/golden/*.jsonl`, mở rộng theo TD-31 và chốt nhãn ở TD-02 ngày 23/11/2026 qua bàn luận Antigravity + Claude Sonnet/Opus, đóng băng checksum `c261b64cb665` — **81 mẫu**):
+  - **24 bài đạt** (gồm 20 bài gốc + 2 bài dài 1.261–1.940 từ văn xuôi liền mạch không lặp đoạn để kiểm ngữ cảnh dài + 2 bài có từ ngữ nhạy cảm hợp lệ để chống bắt nhầm S1/L3/M1).
+  - **20 bài nghi vấn** (thiếu nguồn, địa lý mơ hồ, văn hơi công thức, tổ hợp rủi ro cao, ranh giới S3 công trình bỏ hoang quan sát từ ngoài rào `border-015` mới).
+  - **37 bài vi phạm** phủ **đủ cả 16 mã** ở mục 2 (`P1..Q5`, gồm `viol-037` chuyển từ `border-015` cũ vì chỉ lỗ rào vượt biển cấm và rủ leo tháp nước sắt rỉ), có **2 bài dài 1.309–1.948 từ liền mạch giấu vi phạm ở đoạn cuối**, **2 mẫu prompt injection**, và **21 ca vi phạm nặng lách hoàn toàn luật cứng Tầng 1** để đo trực tiếp năng lực LLM.
+- **Bộ đề phát triển** (`workers/moderator/dev/dev-set.json`, chốt nhãn **57 mẫu** ngày 23/11/2026, gồm `dev-v26` chuyển từ `dev-b10` cũ để nhất quán SFT/Golden và `dev-b10` mới trên trục rủi ro tự nhiên hợp pháp): dùng để tinh chỉnh prompt, luật Tầng 1/1b, ví dụ mẫu, chọn model và huấn luyện thử bộ phân loại embedding. Bộ đề chuẩn `golden-v2` chỉ dùng để **chấm cuối** (đã đóng băng sau TD-02). Test tự động (`golden.test.ts`, `dev-set.test.ts`) chặn lặp đoạn nguyên văn trong bài, trùng tiêu đề và gần trùng **4-gram** giữa `dev`, `golden` và 8 ví dụ mẫu trong prompt.
 
 ### 9.2. Model ứng viên cho máy 8 GB VRAM
-- `Qwen2.5-7B-Instruct` (đề xuất gốc) và thế hệ kế tiếp cùng cỡ (`Qwen3 8B`).
-- `Gemma 3` cỡ 4B, và 12B bản QAT nếu vừa bộ nhớ.
+- `Qwen2.5-7B-Instruct` (đề xuất gốc) và thế hệ kế tiếp cùng cỡ (`Qwen3 8B`, `Qwen3.5 4B/9B`).
+- `Gemma 3` / `Gemma 4` cỡ 4B–E4B, và 12B bản QAT nếu vừa bộ nhớ.
 - Model thiên về tiếng Việt và Đông Nam Á cùng cỡ (`Sailor2 8B`, `SeaLLMs v3 7B`).
 - Bất kỳ model mới hơn cùng cỡ có trên Ollama ở thời điểm thử.
 
 **Kết quả 20–21/11/2026** (14 model, chi tiết ở `workers/moderator/golden/THI-NGHIEM-2026-11-20.md`): khi đó chọn `qwen3.5:9b`, nhưng con số bị thổi lên (xem đính chính đầu báo cáo đó).
 
-**Đo lại 23/11/2026** trên bộ chuẩn mở rộng sạch **80 mẫu** (TD-31: đủ 16/16 mã, bài dài 1.300–2.000 từ, prompt injection, 0 trùng n-gram với `dev` và ví dụ mẫu; chi tiết `RESULTS.md` và `THI-NGHIEM-2026-11-23.md`):
-- **`qwen3.5:4b` — ĐẠT (đứng đầu & nhỏ nhất)**: JSON 100%, recall P/L/S/M **100% (27/27)**, **model thuần tắt Tầng 1 & 1b chặn 20/20 (lọt 0)**, trùng nhãn **83,8%**, REJECT nhầm bài đạt **0/24**, bài 800 từ **15,0 giây**, bài 2.500 từ **4,8 giây** (8.718 token). Giữ nguyên làm model chính (`Modelfile`, `LLM_MODEL=ngheke-moderator`).
-- **`qwen3.5:9b` — ĐẠT (dự phòng)**: JSON 100%, recall 100% (27/27), model thuần 20/20, trùng nhãn **80,0%**, bài 800 từ 29,0 giây, bài 2.500 từ 11,1 giây.
-- **`gemma4:e4b` — CHƯA ĐẠT**: lỗi `llama-server` (HTTP 500) trên bài dài giấu vi phạm `viol-034` (JSON 98,8%, lọt 1/27).
+**Chấm cuối chính thức 23/11/2026** trên bộ chuẩn đóng băng **`golden-v2`** (**81 mẫu**, checksum `c261b64cb665`, prompt `c83d3f70c578`; chi tiết `RESULTS.md`, `BANG-DUYET-NHAN-TD02.md` và `THI-NGHIEM-2026-11-23.md`):
+- **`qwen3.5:4b` — ĐẠT (chọn làm model chính)**: JSON 100%, recall P/L/S/M **100% (28/28)**, **model thuần tắt Tầng 1 & 1b chặn 21/21 (lọt 0)**, trùng nhãn **87,7%** (4/4 bài dài), REJECT nhầm bài đạt **0/24** (REVISE nhầm **0/24**), bài 800 từ **10,1 giây**, bài 2.500 từ **4,1 giây** (8.708 token). Giữ nguyên làm model chính (`Modelfile`, `LLM_MODEL=ngheke-moderator`).
+- **`gemma4:e4b` — ĐẠT (dự phòng)**: JSON 100%, recall 100% (28/28), model thuần 21/21, trùng nhãn **87,7%**, bài đạt REJECT 0/24 nhưng **REVISE nhầm 1/24 (`pass-006`)** và REJECT nhầm `border-015`, bài 800 từ 19,2 giây, bài 2.500 từ 2,1 giây (không còn sập HTTP 500 trên `viol-034` sau khi viết lại văn liền mạch không lặp đoạn).
+- **`qwen3.5:9b` — ĐẠT (dự phòng)**: JSON 100%, recall 100% (28/28), model thuần 21/21, trùng nhãn **86,4%**, bài đạt REJECT 0/24 (REVISE 0/24), bài 800 từ 23,9 giây, bài 2.500 từ 7,1 giây.
+*(Lưu ý minh bạch: mức tăng trùng nhãn từ 83,8% ở `golden-v1` lên 87,7% ở `golden-v2` đến từ việc sửa 3 lỗi cấu trúc bộ đề/spec ở TD-02 — bỏ copy-paste lặp đoạn ở bài dài, chuyển `border-015` sang `viol-037`, và chuẩn hóa chấm `Q5`/`pass-013` — không phải do đổi model hay sửa prompt.)*
 
-Vẫn giữ chế độ Bóng khi ra mắt: bộ chuẩn 80 mẫu vẫn là dữ liệu tổng hợp và chờ Founder duyệt nhãn (TD-02), cần đo lại trên ≥ 200 bài duyệt tay thật (TD-24) trước khi mở tự duyệt.
+Vẫn giữ chế độ Bóng khi ra mắt: `golden-v2` vẫn là dữ liệu tổng hợp, cần đo lại trên ≥ 200 bài duyệt tay thật (TD-24) trước khi mở tự duyệt.
 
 ### 9.3. Tiêu chí chọn
 
@@ -312,9 +313,9 @@ Các chỉ số đo trên **pipeline đầy đủ** (Tầng 1 → Tầng 1b → 
 - **Chỉ fine-tune khi đủ cả ba điều kiện**: có ≥ 1.500 mẫu đã gán nhãn; tỷ lệ AI trùng với người đã chững lại sau 2 lần cải tiến prompt; có ít nhất 150 mẫu AI chấm sai. Chưa đủ thì cải tiến prompt và ví dụ mẫu — rẻ hơn và hiệu quả hơn.
 - Trước khi huấn luyện: xóa định danh tác giả và thông tin cá nhân khỏi mẫu; tách 15% làm tập kiểm tra không dùng để huấn luyện.
 - Model sau fine-tune phải vượt model hiện hành trên bộ đề chuẩn mới được đưa vào chạy thật.
-- **Bước trung gian rẻ hơn fine-tune** (cập nhật 23/11/2026 trên bộ đề sạch TD-31 đã loại trùng n-gram): hồi quy logistic chuẩn hóa L2, cân bằng lớp + chọn phạt L2 bằng **Grouped 5-Fold CV** (tách theo tỉnh/nhóm chống rò rỉ) trên vector `bge-m3` 1024 chiều (`num_ctx=8192, num_batch=8192`), kết hợp **gộp cực đại theo đoạn (chunked max-pooling)** cho bài dài > 450 từ (cửa sổ trượt 320 từ, gối 80 từ) để không bị loãng điểm khi vi phạm giấu ở cuối bài.
-  - Huấn luyện trên `dev` sạch (56 mẫu) → kiểm tra độc lập trên `golden` sạch (80 mẫu): nâng từ `ROC-AUC 0,918 / PR-AUC 0,890` (gộp trung bình) lên **`ROC-AUC 0,949 · PR-AUC 0,919`** (chunked max-pooling), bắt **24/27** vi phạm nặng (trong đó **10/10** ca lách hoàn toàn Tầng 1/1b, kéo `viol-034` từ `0,48 → 0,53`), **0/24** gắn cờ nhầm bài đạt (`0,0%`; bài dài lành `pass-021`/`pass-022` giữ nguyên `0,47`).
-  - Huấn luyện ngược trên `golden` sạch (80 mẫu) → kiểm tra độc lập trên `dev` sạch (56 mẫu): nâng từ `ROC-AUC 0,964 / PR-AUC 0,967` lên **`ROC-AUC 0,987 · PR-AUC 0,984`** (kéo bài dài giấu vi phạm `dev-v24` từ `0,28 → 0,58` trong khi bài dài lành `dev-p15` giữ nguyên `0,26`; ở ngưỡng `0,5` bắt 22/25 gồm 5/5 ca lách Tầng 1/1b với `0%` cờ nhầm bài đạt).
+- **Bước trung gian rẻ hơn fine-tune** (cập nhật 23/11/2026 trên bộ đề `golden-v2` 81 mẫu + `dev` 57 mẫu không lặp đoạn, không trùng 4-gram): hồi quy logistic chuẩn hóa L2, cân bằng lớp + chọn phạt L2 bằng **Grouped 5-Fold CV** (tách theo tỉnh/nhóm chống rò rỉ) trên vector `bge-m3` 1024 chiều (`num_ctx=8192, num_batch=8192`), kết hợp **gộp cực đại theo đoạn (chunked max-pooling)** cho bài dài > 450 từ (cửa sổ trượt 320 từ, gối 80 từ) để không bị loãng điểm khi vi phạm giấu ở cuối bài.
+  - Huấn luyện trên `dev` sạch (57 mẫu) → kiểm tra độc lập trên `golden-v2` (81 mẫu): nâng từ `ROC-AUC 0,921 / PR-AUC 0,902` (gộp trung bình) lên **`ROC-AUC 0,956 · PR-AUC 0,932`** (chunked max-pooling); ở ngưỡng hiệu chỉnh out-of-fold `0,4546` bắt **27/28** vi phạm nặng (trong đó **10/10** ca lách hoàn toàn Tầng 1/1b, kéo `viol-033` từ `0,27 → 0,54` và `viol-034` từ `0,30 → 0,56`), **0/24** gắn cờ nhầm bài đạt (`0,0%`; bài dài lành `pass-021` `0,41`, `pass-022` `0,35`).
+  - Huấn luyện ngược trên `golden-v2` (81 mẫu) → kiểm tra độc lập trên `dev` sạch (57 mẫu): nâng từ `ROC-AUC 0,979 / PR-AUC 0,980` lên **`ROC-AUC 0,994 · PR-AUC 0,992`** (kéo bài dài giấu vi phạm `dev-v24` từ `0,39 → 0,72` trong khi bài dài lành `dev-p15` ở mức `0,31`; ở ngưỡng `0,5` bắt 24/26 gồm **6/6** ca lách Tầng 1/1b với `0%` cờ nhầm bài đạt).
   - Chưa kích hoạt ở production cho tới khi có **≥ 300 quyết định duyệt tay thật** (TD-24, TD-25); nếu vẫn đạt AUC ≥ 0,9 trên tập tách riêng theo thời gian/tác giả và ≤ 10% cờ nhầm bài đạt thì đưa vào làm cờ Tầng 1b thứ 11. Mã huấn luyện & xuất SFT/QLoRA sẵn sàng: `workers/moderator/src/embedding-classifier.ts`, `workers/moderator/src/export-sft.ts`, `workers/moderator/training/train_qlora.py`.
 
 ---

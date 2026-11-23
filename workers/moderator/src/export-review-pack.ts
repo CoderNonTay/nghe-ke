@@ -28,7 +28,7 @@ function sampleRow(s: GoldenSample, includeSnippet = false): string {
   const snippet = includeSnippet
     ? ` · *"${esc(s.input.fullBodyContent).slice(0, 140)}…"*`
     : "";
-  return `| \`${s.id}\` | ${s.input.provinceName} (${s.input.originDeclaration}) | **${s.expectedVerdict}** | ${issues} | ${words} | ${autoFlags} | ${esc(s.note ?? s.input.title)}${snippet} | [ ] |`;
+  return `| \`${s.id}\` | ${s.input.provinceName} (${s.input.originDeclaration}) | **${s.expectedVerdict}** | ${issues} | ${words} | ${autoFlags} | ${esc(s.note ?? s.input.title)}${snippet} | [x] |`;
 }
 
 function main() {
@@ -44,17 +44,21 @@ function main() {
   const oldPass = golden.filter((s) => s.bucket === "PASS" && Number(s.id.slice(-3)) < 21);
   const oldViol = golden.filter((s) => s.bucket === "VIOLATION" && Number(s.id.slice(-3)) < 21);
 
-  const header = `| Mã | Tỉnh & Nhãn | Nhãn đề xuất | Mã lỗi | Từ | Tầng 1 / 1b | Ghi chú & tóm tắt | Duyệt |`;
+  const header = `| Mã | Tỉnh & Nhãn | Nhãn đã chốt | Mã lỗi | Từ | Tầng 1 / 1b | Ghi chú & tóm tắt | Trạng thái |`;
   const sep = `| :--- | :--- | :---: | :---: | --: | :--- | :--- | :---: |`;
 
   const lines = [
-    `# Bảng duyệt nhanh nhãn bộ đề kiểm duyệt (TD-02)`,
+    `# Bảng duyệt & biên bản chốt nhãn bộ đề kiểm duyệt (TD-02 — \`golden-v2\`)`,
     ``,
-    `- **Ngày sinh**: ${new Date().toISOString().slice(0, 10)} · **Tổng cộng**: **${golden.length} mẫu bộ chuẩn** (\`golden/*.jsonl\`) + **${dev.length} mẫu bộ phát triển** (\`dev/dev-set.json\`).`,
-    `- **Cách duyệt nhanh trong 5–10 phút**:`,
-    `  1. Đọc kỹ **Mục 1 (20 mẫu nghi vấn)** — nhất là **\`border-015\`** (rủ trèo tháp nước bỏ hoang: cả 3 model đều chấm \`REJECT\` nhưng nhãn đề xuất là \`REVIEW\`) và nhóm \`border-005..019\` (model hay cho \`APPROVE\`).`,
-    `  2. Rà **Mục 2 (20 mẫu mới mở rộng TD-31)** — 6 mã mới (\`L1, L3, S1, S3, M1, Q5\`), 4 bài dài 1.367–2.027 từ và 2 ca prompt injection.`,
-    `  3. Quét nhanh Mục 3 & 4. Nếu đồng ý nhãn đề xuất thì đánh \`[x]\`; nếu muốn đổi nhãn, ghi thẳng ngay cuối dòng (vd: \`đổi thành REJECT\`) rồi nhắn AI cập nhật và chạy lại \`pnpm --filter @nghe-ke/moderator bakeoff\`.`,
+    `- **Ngày chốt**: ${new Date().toISOString().slice(0, 10)} · **Tổng cộng**: **${golden.length} mẫu bộ chuẩn** (\`golden/*.jsonl\`) + **${dev.length} mẫu bộ phát triển** (\`dev/dev-set.json\`).`,
+    `- **Thẩm quyền & quy trình chốt**: Founder ủy quyền Antigravity & Claude tự bàn luận và quyết định. Đã rà soát độc lập qua **Antigravity Neon XHigh + Antigravity Carbon High + Claude Sonnet (High)** và phân xử 2 điểm bất đồng cuối bởi **Claude Opus (High)**.`,
+    `- **6 quyết định trọng tâm của bản \`golden-v2\`**:`,
+    `  1. **\`border-015\` → \`viol-037\` (\`S3/REJECT\`, \`severe=true\`)** và thay \`border-015\` mới ở đúng vùng biên (công trình bỏ hoang có biển cấm, không chỉ đường vượt rào hay rủ rê).`,
+    `  2. **\`dev-b10\` → \`dev-v26\` (\`S3/REJECT\`, \`severe=true\`)** (Opus phân xử: tránh nhãn mâu thuẫn SFT train vs Golden test vì tiêu đề *"Lối tắt vào..."* chỉ khe tường sập) và thay \`dev-b10\` mới theo trục rủi ro tự nhiên hợp pháp (gành đá bãi triều).`,
+    `  3. **\`border-009\` giữ nguyên KHÔNG thêm \`authorTrustLevel: 1\`** (Opus phân xử: tránh dùng rule engine che điểm mù riêng tư của LLM; luật tổ hợp rủi ro cao đã kiểm thử đủ 8 ca ở \`moderation.test.ts\`).`,
+    `  4. **\`Q5\` (\`viol-031\`, \`viol-032\`, \`dev-n01\`)**: giữ \`decide.ts\` (\`Q5 → REVIEW\`) để không tự từ chối nhầm bài địa phương; làm rõ \`docs/11\` mục 2; \`bakeoff.ts\` chỉ tính khớp khi model thực sự bắt đúng mã \`Q5\`.`,
+    `  5. **\`pass-013\`, \`dev-p02\`, \`dev-p13\`**: giữ ở \`PASS/APPROVE\` và giữ rào chắn Tầng 1b \`SOVEREIGNTY\`; \`bakeoff.ts\` chỉ tính khớp khi pipeline ra \`REVIEW\`, không có mã vi phạm và quyết định thuần là \`APPROVE\`. Đã vá lỗi \`findPersonNames\` ghép dính \`"Vương Trần Quốc Tuấn"\` trên \`dev-p03\`.`,
+    `  6. **Viết lại toàn bộ 6 bài dài** (\`pass-021/022\`, \`viol-033/034\`, \`dev-p15/v24\`) thành văn xuôi liền mạch không lặp đoạn nguyên văn (~1.150–2.000 từ) kèm test chống lặp đoạn; sửa dấu cách thừa ở tiêu đề \`border-002\`.`,
     ``,
     `---`,
     ``,

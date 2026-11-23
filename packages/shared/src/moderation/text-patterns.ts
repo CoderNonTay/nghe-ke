@@ -219,8 +219,8 @@ const FULL_NAME_TC = new RegExp(String.raw`${B}((?:${SURNAME_TC})(?:${SP}${SYLLA
 const FULL_NAME_UC = new RegExp(String.raw`${B}((?:${SURNAME_UC})(?:${SP}${SYLLABLE_UC}){2,3}|${EDE_UC})${E}`, "gu");
 
 const PLACE_BEFORE = new RegExp(String.raw`${B}${PLACE_PREFIX}${SP}$`, "iu");
-/** Tước hiệu lịch sử đứng trước tên: vua, chúa, tướng… — người xưa, không phải người đang sống. */
-const HISTORICAL_TITLE_BEFORE = /(?:vua|chúa|hoàng đế|thái hậu|hoàng hậu|thái sư|danh tướng|tướng quân|trạng nguyên|tiến sĩ triều|quan trấn thủ|thái thú)[ \t]+$/iu;
+/** Tước hiệu lịch sử đứng trước tên: vua, chúa, đại vương, tướng… — người xưa, không phải người đang sống. */
+const HISTORICAL_TITLE_BEFORE = /(?:vua|chúa|hoàng đế|đại vương|quốc công|tiết chế|thái hậu|hoàng hậu|thái sư|danh tướng|tướng quân|trạng nguyên|tiến sĩ triều|quan trấn thủ|thái thú)[ \t]+$/iu;
 /** Miếu hiệu, đế hiệu cổ: Lê Thái Tổ, Lý Thánh Tông, Trần Nhân Tông, Dương Thái Hậu… (không dùng hậu tố đơn "Hậu"/"Vương" vì trùng tên người đang sống như Trần Thị Hậu, Phạm Quốc Vương). */
 const REGNAL_NAME = /[ \t](?:Thái[ \t]+Tổ|Thánh[ \t]+Tông|Nhân[ \t]+Tông|Anh[ \t]+Tông|Minh[ \t]+Tông|Hiến[ \t]+Tông|Thái[ \t]+Tông|Thế[ \t]+Tổ|Hiển[ \t]+Tông|Dụ[ \t]+Tông|Tiên[ \t]+Hoàng|Đại[ \t]+Đế|Đại[ \t]+Vương|Thái[ \t]+Hậu|Hoàng[ \t]+Hậu)$/iu;
 
@@ -229,15 +229,18 @@ const REGNAL_NAME = /[ \t](?:Thái[ \t]+Tổ|Thánh[ \t]+Tông|Nhân[ \t]+Tông|
  * tên Ê Đê dạng "H'Hen Niê" / "H’Hen Niê" / "H' Hen Niê", hoặc họ tên đủ ≥ 3 âm tiết không đứng sau từ chỉ nơi chốn.
  * Bỏ qua danh nhân trong HISTORICAL_FIGURES, địa danh trùng họ và tiêu đề viết hoa từng chữ.
  */
-const ALWAYS_NOT_LIVING = [...HISTORICAL_FIGURES, ...PLACE_NAMES_LIKE_PERSON].map((h) => h.toLocaleLowerCase("vi-VN"));
+const HISTORICAL_FIGURES_LOWER = HISTORICAL_FIGURES.map((h) => h.toLocaleLowerCase("vi-VN"));
+const ALWAYS_NOT_LIVING = [...HISTORICAL_FIGURES_LOWER, ...PLACE_NAMES_LIKE_PERSON.map((h) => h.toLocaleLowerCase("vi-VN"))];
 const AMBIGUOUS_PLACE_LOWER = AMBIGUOUS_PLACE_OR_PERSON.map((h) => h.toLocaleLowerCase("vi-VN"));
 /**
  * Khớp nguyên cụm theo từ: "Lê Hoàng Nam" không phải "Lê Hoàn", "Nguyễn Thị Minh" không phải "Nguyễn Thị Minh Khai".
  * Địa danh dễ trùng tên người ("Hoàng Mai", "Thái Bình"…) chỉ loại khi đứng một mình, KHÔNG loại khi có danh xưng ("chị Hoàng Mai").
+ * Xử lý trường hợp "Hưng Đạo Đại Vương Trần Quốc Tuấn" bị ghép dính "Vương" (thuộc SURNAMES) vào đầu tên danh nhân lịch sử.
  */
 const isNotLiving = (n: string, hasPersonTitle: boolean) => {
   const lower = n.toLocaleLowerCase("vi-VN");
   if (REGNAL_NAME.test(n) || ALWAYS_NOT_LIVING.some((h) => lower === h || lower.startsWith(`${h} `))) return true;
+  if (!hasPersonTitle && HISTORICAL_FIGURES_LOWER.some((h) => lower === `vương ${h}`)) return true;
   if (!hasPersonTitle && AMBIGUOUS_PLACE_LOWER.some((h) => lower === h || lower.startsWith(`${h} `))) return true;
   return false;
 };

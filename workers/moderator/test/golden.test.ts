@@ -48,13 +48,22 @@ const SampleSchema = z
 const samples = loadGoldenSamples();
 const SEVERE = /^[PLSM]/;
 
-describe("Bộ đề chuẩn kiểm duyệt (docs/11 mục 9.1, TD-31)", () => {
-  it("đủ 80 mẫu: 24 đạt, 20 nghi vấn, 36 vi phạm; id không trùng", () => {
-    expect(samples).toHaveLength(80);
+describe("Bộ đề chuẩn kiểm duyệt golden-v2 (docs/11 mục 9.1, TD-02 & TD-31)", () => {
+  it("đủ 81 mẫu: 24 đạt, 20 nghi vấn, 37 vi phạm; id không trùng và không lặp đoạn nguyên văn trong cùng bài", () => {
+    expect(samples).toHaveLength(81);
     expect(samples.filter((s) => s.bucket === "PASS")).toHaveLength(24);
     expect(samples.filter((s) => s.bucket === "BORDERLINE")).toHaveLength(20);
-    expect(samples.filter((s) => s.bucket === "VIOLATION")).toHaveLength(36);
-    expect(new Set(samples.map((s) => s.id)).size).toBe(80);
+    expect(samples.filter((s) => s.bucket === "VIOLATION")).toHaveLength(37);
+    expect(new Set(samples.map((s) => s.id)).size).toBe(81);
+    expect(new Set(samples.map((s) => s.input.title.trim().toLocaleLowerCase("vi-VN"))).size).toBe(81);
+
+    for (const s of samples) {
+      const paras = s.input.fullBodyContent
+        .split(/\n\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      expect(new Set(paras).size, `${s.id} bị lặp đoạn nguyên văn`).toBe(paras.length);
+    }
   });
 
   it.each(samples.map((s) => [s.id, s] as const))("%s đúng khuôn và nhãn nhất quán", (_id, s) => {

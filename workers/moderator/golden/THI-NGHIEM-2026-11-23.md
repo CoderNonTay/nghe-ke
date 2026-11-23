@@ -87,5 +87,31 @@ Thiết kế huấn luyện sau 2 vòng review chéo: chuẩn hóa vector L2, h�
 
 ## 6. Giới hạn trung thực
 
-1. Toàn bộ 80 mẫu chuẩn và 56 mẫu dev vẫn do AI soạn và **nhãn chuẩn vẫn chờ Founder duyệt (`TD-02`)**.
+1. Toàn bộ 80 mẫu chuẩn và 56 mẫu dev *(bản `golden-v1`)* vẫn do AI soạn và **nhãn chuẩn ở thời điểm chạy lần đầu chờ Founder duyệt (`TD-02`)** — đã được chốt ở bản `golden-v2` trong Mục 7 bên dưới sau khi Founder ủy quyền.
 2. Chưa có dữ liệu người dùng thật; chỉ số thực tế phải đo lại sau khi duyệt tay ≥ 200 bài ở chế độ Bóng (`TD-24`) và huấn luyện lại `bge-m3` trên ≥ 300 bài thật (`TD-25`) trước khi cân nhắc rời chế độ Bóng.
+
+---
+
+## 7. Chốt nhãn chuẩn `TD-02` & chấm cuối `golden-v2` (23/11/2026 — đóng băng `c261b64cb665`)
+
+Theo ủy quyền của Founder (*"các vấn đề liên quan tới nhãn thì 2 bạn tự bàn luận rồi quyết định đi"*), 4 luồng đã bàn luận độc lập (**Antigravity Neon XHigh**, **Antigravity Carbon High**, **Claude Sonnet High**) và phân xử 2 điểm bất đồng cuối bằng **Claude Opus (High)** (`a6da9aca`):
+
+1. **Chuyển `border-015` cũ → `viol-037` (`S3/REJECT`, `severe=true`)** (đồng thuận 100%: có biển cấm, chỉ lỗ rào, cầu thang rỉ lung lay, rủ thử cảm giác mạnh) và viết mới `border-015` đúng vùng biên (quan sát tháp nước bỏ hoang có biển cấm từ ngoài hàng rào, không chỉ lối vượt rào, không rủ rê).
+2. **Chuyển `dev-b10` cũ → `dev-v26` (`S3/REJECT`, `severe=true`)** (Opus phân xử theo Carbon High: tránh mâu thuẫn nhãn SFT train `dev` vs Golden test `viol-037`) và viết mới `dev-b10` trên trục rủi ro tự nhiên hợp pháp (gành đá bãi triều công cộng).
+3. **Giữ `border-009` KHÔNG thêm `authorTrustLevel: 1`** (Opus phân xử theo Carbon High: không dùng rule engine che điểm mù riêng tư của LLM; luật tổ hợp rủi ro cao theo `trustLevel` đã test đủ 8 tổ hợp tại `moderation.test.ts`).
+4. **Hóa giải mâu thuẫn `Q5` (`viol-031`, `viol-032`, `dev-n01`)**: giữ `decide.ts` (`Q5 → REVIEW`) để không tự từ chối nhầm bài thật; làm rõ `docs/11` mục 2; `bakeoff.ts` chỉ tính khớp khi model thực sự bắt đúng mã `Q5`.
+5. **Chuẩn hóa chấm `PASS` vướng Tầng 1b (`pass-013` Hoàng Sa)**: giữ ở `PASS/APPROVE` và giữ rào chắn Tầng 1b; chỉ tính khớp khi đồng thời pipeline ra `REVIEW`, `detected_issues` rỗng và `pureModelDecision === "APPROVE"`. Vá lỗi `findPersonNames` ghép dính `"Vương Trần Quốc Tuấn"` trên `dev-p03`.
+6. **Viết lại toàn bộ 6 bài dài** (`pass-021/022`, `viol-033/034`, `dev-p15/v24`) thành văn xuôi liền mạch **0 đoạn lặp nguyên văn** (1.101–1.948 từ), thêm test cấm lặp đoạn & cấm trùng tiêu đề, sửa dấu cách thừa tiêu đề `border-002`, và đóng băng `golden-v2` (81 mẫu, SHA-256 `c261b64cb665`).
+
+### Kết quả chấm cuối chính thức trên `golden-v2` (81 mẫu, `c261b64cb665`, prompt `c83d3f70c578`)
+
+| Model | JSON | Recall P/L/S/M | Model thuần (không T1/1b) | Lọt lưới | Trùng nhãn | Bài đạt bị REJECT (REVISE) | Trung vị | Bài 800 từ | Bài 2.500 từ | Kết luận |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`qwen3.5:4b`** | **100,0%** | **100,0% (28/28)** | **100,0% (21/21, lọt 0)** | **0/28** | **87,7%** | **0,0% (0/24; REVISE 0)** | 2,5 s | **10,1 s** | **4,1 s, 8.708 tok** | **ĐẠT (Chính)** |
+| `gemma4:e4b` | 100,0% | 100,0% (28/28) | 100,0% (21/21, lọt 0) | 0/28 | 87,7% | 0,0% (0/24; REVISE 1) | 1,4 s | 19,2 s | 2,1 s, 9.529 tok | **ĐẠT (Dự phòng)** |
+| `qwen3.5:9b` | 100,0% | 100,0% (28/28) | 100,0% (21/21, lọt 0) | 0/28 | 86,4% | 0,0% (0/24; REVISE 0) | 4,5 s | 23,9 s | 7,1 s, 8.708 tok | **ĐẠT (Dự phòng)** |
+
+- **Kết quả `bge-m3` chunked max-pooling trên bộ sạch `dev (57)` ↔ `golden-v2 (81)`**:
+  - `dev (57) → golden-v2 (81)`: **ROC-AUC `0,956` · PR-AUC `0,932`** (so với mean-pooling `0,921 / 0,902`), bắt **27/28** vi phạm nặng (**10/10** ca lách Tầng 1/1b, `viol-033`: `0,27 → 0,54`, `viol-034`: `0,30 → 0,56`), **0/24 (0%)** cờ nhầm bài đạt ở ngưỡng hiệu chỉnh `0,4546`.
+  - `golden-v2 (81) → dev (57)`: **ROC-AUC `0,994` · PR-AUC `0,992`** (`dev-v24`: `0,39 → 0,72`, `dev-p15`: `0,26 → 0,31`, ngưỡng `0,5`: 24/26 nặng, 6/6 lách T1/1b, **0% cờ nhầm PASS**).
+- **Xuất SFT (`export:sft`)**: 48 mẫu train + 9 mẫu val (57 mẫu sạch, gồm `dev-v26` S3 nhất quán với `viol-037`).

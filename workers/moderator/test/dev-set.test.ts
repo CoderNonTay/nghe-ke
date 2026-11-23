@@ -30,12 +30,20 @@ function ngramOverlap(a: Set<string>, b: Set<string>): { shared: number; contain
   return { shared, containment: shared / Math.min(a.size, b.size) };
 }
 
-describe("Bộ đề phát triển dev/dev-set.json (docs/11 mục 9.1, TD-31)", () => {
-  it("đủ 56 mẫu, mã không trùng, tỉnh/thành nằm trong 34 đơn vị, phủ đủ mã P/L/S/M/Q (trừ Q1 trùng vector)", () => {
-    expect(dev).toHaveLength(56);
-    expect(new Set(dev.map((s) => s.id)).size).toBe(56);
+describe("Bộ đề phát triển dev/dev-set.json (docs/11 mục 9.1, TD-02 & TD-31)", () => {
+  it("đủ 57 mẫu, mã không trùng, không lặp đoạn, tỉnh/thành nằm trong 34 đơn vị, phủ đủ mã P/L/S/M/Q (trừ Q1 trùng vector)", () => {
+    expect(dev).toHaveLength(57);
+    expect(new Set(dev.map((s) => s.id)).size).toBe(57);
+    expect(new Set(dev.map((s) => s.input.title.trim().toLocaleLowerCase("vi-VN"))).size).toBe(57);
     const provinces = new Set(VIETNAM_PROVINCES.map((p) => p.name));
-    for (const s of dev) expect(provinces.has(s.input.provinceName), s.id).toBe(true);
+    for (const s of dev) {
+      expect(provinces.has(s.input.provinceName), s.id).toBe(true);
+      const paras = s.input.fullBodyContent
+        .split(/\n\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      expect(new Set(paras).size, `${s.id} bị lặp đoạn nguyên văn`).toBe(paras.length);
+    }
 
     const covered = new Set(dev.flatMap((s) => s.expectedIssues ?? []));
     for (const code of ViolationCodeSchema.options.filter((c) => c !== "Q1")) {
