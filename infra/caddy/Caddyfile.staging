@@ -1,0 +1,41 @@
+# Caddy 2 — TLS tự động & định tuyến Staging
+# Tham chiếu: docs/15-ke-hoach-code-chi-tiet.md (S1-04) & docs/16-ke-hoach-golive-chi-tiet.md mục 3.4
+
+{$WEB_DOMAIN:staging.ngheke.vn} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN:api.staging.ngheke.vn} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# Hai khối handle loại trừ nhau: ảnh đại diện / ảnh bìa đi qua API để xóa EXIF (docs/15 S5-05, Quy tắc 10)
+	handle /api/v1/media/* {
+		request_body {
+			max_size 3MB
+		}
+		reverse_proxy api:4000
+	}
+
+	handle {
+		request_body {
+			max_size 512KB
+		}
+		reverse_proxy api:4000
+	}
+}

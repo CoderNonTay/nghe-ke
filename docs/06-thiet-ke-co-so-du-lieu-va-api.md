@@ -296,6 +296,7 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 - `POST /analytics/events` — gửi theo lô; danh mục sự kiện ở tài liệu `13` mục 6.
 
 ### 5.6. Quản trị (`/admin`, yêu cầu vai trò `ADMIN`)
+- `POST /admin/totp/session` — đổi mã TOTP 6 số dùng một lần sang phiên quản trị ký HMAC hạn 8 giờ (`x-admin-session`) cho Web Admin.
 - `GET /admin/moderation/queue`, `GET /admin/moderation/jobs/:id` (kèm tọa độ gốc và 3 truyện tương đồng), `POST /admin/moderation/jobs/:id/decision`.
 - `GET /admin/reports`, `POST /admin/reports/:id/resolve`.
 - `POST /admin/users/:id/suspend`, `POST /admin/users/:id/restore`.

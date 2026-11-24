@@ -33,21 +33,23 @@ const actionBtn = (bg: string): React.CSSProperties => ({
 export function AdminModerationWorkbench({
   initialItems,
   apiBaseUrl,
+  isProductionUnconfigured = false,
 }: {
   initialItems: AdminModerationQueueItem[];
   apiBaseUrl: string | null;
+  isProductionUnconfigured?: boolean;
 }) {
-  const isDemoMode = !apiBaseUrl;
+  const isDemoMode = !apiBaseUrl && !isProductionUnconfigured;
   const [items, setItems] = useState(initialItems);
   const [selectedId, setSelectedId] = useState<string>(initialItems[0]?.jobId ?? "");
   const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [loadingLive, setLoadingLive] = useState(!isDemoMode);
+  const [loadingLive, setLoadingLive] = useState(!isDemoMode && !isProductionUnconfigured);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!apiBaseUrl) return;
+    if (!apiBaseUrl || isProductionUnconfigured) return;
     let active = true;
     setLoadingLive(true);
     fetchLiveAdminModerationQueue(apiBaseUrl)
@@ -69,7 +71,37 @@ export function AdminModerationWorkbench({
     return () => {
       active = false;
     };
-  }, [apiBaseUrl]);
+  }, [apiBaseUrl, isProductionUnconfigured]);
+
+  if (isProductionUnconfigured) {
+    return (
+      <section
+        role="alert"
+        aria-label="Lỗi cấu hình hàng duyệt trên production"
+        style={{
+          background: "#fee2e2",
+          border: "1px solid var(--lacquer-red)",
+          borderRadius: 12,
+          padding: "18px 20px",
+          color: "var(--lacquer-red)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+        }}
+      >
+        <strong>Không tải được hàng duyệt truyện từ API.</strong>
+        <p style={{ margin: 0, fontSize: 14 }}>
+          Thiếu cấu hình <code>API_INTERNAL_BASE_URL</code> trên môi trường production. Hệ thống từ
+          chối hiển thị bài mẫu để đảm bảo an toàn kiểm duyệt.
+        </p>
+        <div>
+          <a href="/admin/login" style={{ color: "var(--lacquer-red)", fontWeight: 700 }}>
+            Kiểm tra phiên quản trị →
+          </a>
+        </div>
+      </section>
+    );
+  }
 
   const selected = items.find((i) => i.jobId === selectedId) ?? items[0] ?? null;
 
@@ -88,6 +120,13 @@ export function AdminModerationWorkbench({
         <p style={{ margin: 0, color: "var(--text-muted)" }}>
           {statusMsg ?? "Tất cả truyện chờ kiểm duyệt đã được xử lý xong."}
         </p>
+        {statusMsg && apiBaseUrl ? (
+          <div>
+            <a href="/admin/login" style={{ color: "var(--lacquer-red)", fontWeight: 700 }}>
+              Đăng nhập / xác thực lại 2FA quản trị →
+            </a>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -141,8 +180,9 @@ export function AdminModerationWorkbench({
             fontSize: 13,
           }}
         >
-          <strong>Chế độ bài mẫu (TD-22):</strong> Chưa cấu hình <code>NEXT_PUBLIC_API_BASE_URL</code>, đang hiển thị
-          3 bài mẫu chạy trực tiếp qua <code>checkTier1HardRules</code> và <code>detectSensitiveTopics</code> của{" "}
+          <strong>Chế độ bài mẫu (TD-22):</strong> Chưa cấu hình <code>API_INTERNAL_BASE_URL</code>{" "}
+          / <code>NEXT_PUBLIC_API_BASE_URL</code>, đang hiển thị 3 bài mẫu chạy trực tiếp qua{" "}
+          <code>checkTier1HardRules</code> và <code>detectSensitiveTopics</code> của{" "}
           <code>@nghe-ke/shared</code>.
         </div>
       )}

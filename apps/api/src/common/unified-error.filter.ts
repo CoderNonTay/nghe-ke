@@ -60,6 +60,32 @@ export class UnifiedErrorFilter implements ExceptionFilter {
       return;
     }
 
+    // Lỗi tầng Express body-parser (PayloadTooLargeError 413, JSON malformed 400) không kế thừa HttpException.
+    if (exception && typeof exception === "object") {
+      const rec = exception as { status?: unknown; statusCode?: unknown; type?: unknown };
+      const rawStatus = typeof rec.status === "number" ? rec.status : rec.statusCode;
+      if (rec.type === "entity.too.large" || rawStatus === 413) {
+        res.status(HttpStatus.PAYLOAD_TOO_LARGE).json({
+          error: {
+            code: "VALIDATION_FAILED",
+            message: "Dữ liệu gửi lên vượt quá dung lượng cho phép.",
+            details: {},
+          },
+        });
+        return;
+      }
+      if (rec.type === "entity.parse.failed" || rawStatus === 400) {
+        res.status(HttpStatus.BAD_REQUEST).json({
+          error: {
+            code: "VALIDATION_FAILED",
+            message: "Định dạng dữ liệu JSON không hợp lệ.",
+            details: {},
+          },
+        });
+        return;
+      }
+    }
+
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       error: {
         code: "INTERNAL",

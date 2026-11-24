@@ -3,17 +3,20 @@ import type { SqlExecutor } from "@nghe-ke/db";
 import {
   AppError,
   BUSINESS_RULES,
+  checkTier1HardRules,
+  detectSensitiveTopics,
   type HardRuleIssue,
   type LocationType,
   type ModerationAiOutput,
   type SensitiveTopicFlag,
-  checkTier1HardRules,
-  detectSensitiveTopics,
 } from "@nghe-ke/shared";
 import { z } from "zod";
 import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
 import { CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
-import { type StoredTierFlags, composeModerationBody } from "../stories/story-write.service.js";
+import { MapRefreshScheduler } from "../geo/map-refresh.scheduler.js";
+import { PushService } from "../notifications/push.service.js";
+import { PioneerService } from "../quests/pioneer.service.js";
+import { composeModerationBody, type StoredTierFlags } from "../stories/story-write.service.js";
 
 export const AdminDecisionBodySchema = z.object({
   verdict: z.enum(["APPROVE", "REVISE", "REJECT"]),
@@ -105,6 +108,9 @@ export class AdminReviewService {
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
+    @Optional() @Inject(PioneerService) private readonly pioneerService?: PioneerService,
+    @Optional() @Inject(PushService) private readonly pushService?: PushService,
+    @Optional() @Inject(MapRefreshScheduler) private readonly mapRefresh?: MapRefreshScheduler,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
   }
@@ -371,7 +377,24 @@ export class AdminReviewService {
     const normalizedNote = body.note?.trim() || null;
     const now = this.clock.now();
 
-    return this.db.transaction(async (tx) => {
+    const committed = await this.db.transaction(async (tx) => {
+      // Đồng bộ thứ tự khóa với AccountDeletionService (khóa `wallets` TRƯỚC `stories`) để tránh AB-BA deadlock
+      // khi duyệt APPROVE và trao thưởng Người Khai Mở qua `wallet_apply`.
+      if (body.verdict === "APPROVE") {
+        const authorLookup = await tx.query<{ author_id: string }>(
+          `SELECT s.author_id
+             FROM moderation_jobs j
+             JOIN stories s ON s.id = j.story_id
+            WHERE j.id = $1::uuid
+            LIMIT 1`,
+          [params.jobId],
+        );
+        const authorIdToLock = authorLookup.rows[0]?.author_id;
+        if (authorIdToLock) {
+          await tx.query(`SELECT 1 FROM wallets WHERE user_id = $1::uuid FOR UPDATE`, [authorIdToLock]);
+        }
+      }
+
       const res = await tx.query<{
         job_id: string;
         job_status: string;
@@ -470,6 +493,10 @@ export class AdminReviewService {
         [row.story_id, storyStatus, appliedRadiusM, now.toISOString()],
       );
 
+      if (body.verdict === "APPROVE") {
+        await this.pioneerService?.tryGrantPioneerReward(tx, row.story_id);
+      }
+
       // Chỉ ghi `moderation_training_samples` khi AI đã chấm điểm (`ai_verdict !== null`) để không làm lệch KPI `ai_agreed`.
       // Ảnh chụp huấn luyện ĐÃ LOẠI BỎ author_id và tọa độ gốc (docs/15 S4-06 & docs/11 mục 11).
       if (hasAiScore && aiAgreed !== null) {
@@ -516,11 +543,32 @@ export class AdminReviewService {
       );
 
       return {
-        job_id: row.job_id,
-        story_id: row.story_id,
-        story_status: storyStatus,
-        ai_agreed: aiAgreed,
+        authorId: row.author_id,
+        storyTitle: row.title,
+        result: {
+          job_id: row.job_id,
+          story_id: row.story_id,
+          story_status: storyStatus,
+          ai_agreed: aiAgreed,
+        },
       };
     });
+
+    if (committed.result.story_status === "PUBLISHED") {
+      this.mapRefresh?.markDirty();
+    }
+
+    void this.pushService
+      ?.notifyModerationOutcome({
+        userId: committed.authorId,
+        storyId: committed.result.story_id,
+        storyTitle: committed.storyTitle,
+        verdict: body.verdict,
+      })
+      .catch(() => {
+        // Bắt lỗi gửi thông báo đẩy êm để không làm hỏng phản hồi duyệt bài của quản trị viên.
+      });
+
+    return committed.result;
   }
 }

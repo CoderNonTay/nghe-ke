@@ -1,0 +1,30 @@
+# Docker Compose cho phát triển cục bộ (chỉ mở PostgreSQL trên 127.0.0.1)
+# Khởi chạy: docker compose -f infra/docker-compose.dev.yml up -d
+# Tham chiếu: docs/15-ke-hoach-code-chi-tiet.md (S0-02)
+
+services:
+  postgres:
+    build:
+      context: ./postgres
+    image: ngheke/postgres:16-postgis-pgvector
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ngheke}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ngheke_dev}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+      - ./postgres/postgresql.staging.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-ngheke}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata_dev: {}

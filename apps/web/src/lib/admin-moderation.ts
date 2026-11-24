@@ -1,12 +1,12 @@
 import {
+  checkTier1HardRules,
+  detectSensitiveTopics,
   type HardRuleIssue,
   type LocationType,
   type ModerationAiOutput,
   type OriginDeclaration,
   type SensitiveTopicFlag,
   type StoryCategory,
-  checkTier1HardRules,
-  detectSensitiveTopics,
 } from "@nghe-ke/shared";
 
 export interface AdminModerationQueueItem {
@@ -274,8 +274,18 @@ function mapApiJobToItem(raw: ApiJobDetailResponse): AdminModerationQueueItem {
   };
 }
 
+function buildModerationEndpoint(apiBaseUrl: string, subpath: string): string {
+  const base = apiBaseUrl.replace(/\/+$/, "");
+  const cleanSubpath = subpath.replace(/^\/+/, "");
+  if (base.endsWith("/admin/moderation")) {
+    return `${base}/${cleanSubpath}`;
+  }
+  return `${base}/admin/moderation/${cleanSubpath}`;
+}
+
 /**
- * Nạp hàng duyệt thật từ API (`/admin/moderation/queue` + `/admin/moderation/jobs/:id`).
+ * Nạp hàng duyệt thật từ API (`/admin/moderation/queue` + `/admin/moderation/jobs/:id`,
+ * hoặc proxy cùng origin `/api/admin/moderation/*`).
  * Không âm thầm rơi về dữ liệu mẫu khi API thật lỗi — trả lỗi tường minh để quản trị viên biết.
  */
 export async function fetchLiveAdminModerationQueue(
@@ -283,10 +293,9 @@ export async function fetchLiveAdminModerationQueue(
   options: { fetchImpl?: typeof fetch; headers?: Record<string, string> } = {},
 ): Promise<AdminModerationQueueItem[]> {
   const doFetch = options.fetchImpl ?? fetch;
-  const base = apiBaseUrl.replace(/\/+$/, "");
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
 
-  const listRes = await doFetch(`${base}/admin/moderation/queue`, {
+  const listRes = await doFetch(buildModerationEndpoint(apiBaseUrl, "queue"), {
     method: "GET",
     headers,
     credentials: "include",
@@ -299,12 +308,15 @@ export async function fetchLiveAdminModerationQueue(
   const summaries = listBody.items ?? [];
   const detailed = await Promise.all(
     summaries.map(async (s) => {
-      const detailRes = await doFetch(`${base}/admin/moderation/jobs/${encodeURIComponent(s.job_id)}`, {
-        method: "GET",
-        headers,
-        credentials: "include",
-        cache: "no-store",
-      });
+      const detailRes = await doFetch(
+        buildModerationEndpoint(apiBaseUrl, `jobs/${encodeURIComponent(s.job_id)}`),
+        {
+          method: "GET",
+          headers,
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
       if (!detailRes.ok) {
         throw new Error(`Không tải được chi tiết việc ${s.job_id} (HTTP ${detailRes.status}).`);
       }
@@ -314,7 +326,7 @@ export async function fetchLiveAdminModerationQueue(
   return detailed;
 }
 
-/** Gửi quyết định duyệt tay thật tới `POST /admin/moderation/jobs/:id/decision`. */
+/** Gửi quyết định duyệt tay thật tới `POST /admin/moderation/jobs/:id/decision` (hoặc proxy cùng origin). */
 export async function submitLiveAdminDecision(
   apiBaseUrl: string,
   params: {
@@ -326,20 +338,27 @@ export async function submitLiveAdminDecision(
   options: { fetchImpl?: typeof fetch; headers?: Record<string, string> } = {},
 ): Promise<{ job_id: string; story_id: string; story_status: string; ai_agreed: boolean | null }> {
   const doFetch = options.fetchImpl ?? fetch;
-  const base = apiBaseUrl.replace(/\/+$/, "");
-  const res = await doFetch(`${base}/admin/moderation/jobs/${encodeURIComponent(params.jobId)}/decision`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options.headers },
-    credentials: "include",
-    body: JSON.stringify({
-      verdict: params.verdict,
-      note: params.note?.trim() || undefined,
-      adjusted_radius_m: params.adjustedRadiusM,
-    }),
-  });
+  const res = await doFetch(
+    buildModerationEndpoint(apiBaseUrl, `jobs/${encodeURIComponent(params.jobId)}/decision`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options.headers },
+      credentials: "include",
+      body: JSON.stringify({
+        verdict: params.verdict,
+        note: params.note?.trim() || undefined,
+        adjusted_radius_m: params.adjustedRadiusM,
+      }),
+    },
+  );
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
     throw new Error(`Gửi quyết định thất bại (HTTP ${res.status}): ${errText.slice(0, 200)}`);
   }
-  return (await res.json()) as { job_id: string; story_id: string; story_status: string; ai_agreed: boolean | null };
+  return (await res.json()) as {
+    job_id: string;
+    story_id: string;
+    story_status: string;
+    ai_agreed: boolean | null;
+  };
 }

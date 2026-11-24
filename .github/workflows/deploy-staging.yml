@@ -1,0 +1,168 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Thẻ phiên bản (mặc định: staging-<short-sha>)"
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    name: Dựng và đẩy image API & Web lên GHCR
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.meta.outputs.release }}
+      owner: ${{ steps.meta.outputs.owner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xác định thẻ phát hành và chủ sở hữu GHCR
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA::7}"
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            if [[ ! "$INPUT_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+              echo "LỖI: release_tag không hợp lệ (chỉ chấp nhận ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$)." >&2
+              exit 1
+            fi
+            release="$INPUT_TAG"
+          else
+            release="staging-${short_sha}"
+          fi
+          if [[ ! "$release" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "LỖI: release không hợp lệ." >&2
+            exit 1
+          fi
+          owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          printf 'release=%s\n' "$release" >> "$GITHUB_OUTPUT"
+          printf 'owner=%s\n' "$owner" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dựng và đẩy ngheke-api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/ngheke-api:${{ steps.meta.outputs.release }}
+          cache-from: type=gha,scope=ngheke-api
+          cache-to: type=gha,mode=max,scope=ngheke-api
+
+      - name: Dựng và đẩy ngheke-web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ghcr.io/${{ steps.meta.outputs.owner }}/ngheke-web:${{ steps.meta.outputs.release }}
+          cache-from: type=gha,scope=ngheke-web
+          cache-to: type=gha,mode=max,scope=ngheke-web
+
+  deploy-staging:
+    name: Triển khai lên VPS Staging Việt Nam
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra cấu hình hạ tầng trước khi triển khai
+        run: node tools/check-infra-config.mjs
+
+      - name: Đồng bộ cấu hình hạ tầng và chạy deploy.sh qua SSH
+        shell: bash
+        env:
+          RELEASE: ${{ needs.build-and-push.outputs.release }}
+          GHCR_OWNER: ${{ needs.build-and-push.outputs.owner }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+          STAGING_PORT: ${{ secrets.STAGING_PORT }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          STAGING_HEALTH_URL: ${{ vars.STAGING_HEALTH_URL || 'https://api.staging.ngheke.vn/api/v1/health' }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+
+          if [[ ! "$RELEASE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "LỖI: RELEASE không hợp lệ (chỉ chấp nhận ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$)." >&2
+            exit 1
+          fi
+          if [[ ! "$GHCR_OWNER" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]]; then
+            echo "LỖI: GHCR_OWNER không hợp lệ." >&2
+            exit 1
+          fi
+          if [[ ! "$STAGING_HEALTH_URL" =~ ^https?://[A-Za-z0-9._:/-]+$ ]]; then
+            echo "LỖI: STAGING_HEALTH_URL không hợp lệ." >&2
+            exit 1
+          fi
+          if [[ -z "${STAGING_SSH_KNOWN_HOSTS:-}" ]]; then
+            echo "LỖI: Thiếu secret STAGING_SSH_KNOWN_HOSTS (bắt buộc cấu hình khóa máy chủ trước để chống MITM)." >&2
+            exit 1
+          fi
+
+          SSH_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SSH_DIR"' EXIT
+
+          printf '%s\n' "$STAGING_SSH_KEY" > "$SSH_DIR/id_ed25519"
+          chmod 600 "$SSH_DIR/id_ed25519"
+
+          SSH_PORT="${STAGING_PORT:-22}"
+          KNOWN_HOSTS_FILE="$SSH_DIR/known_hosts"
+          printf '%s\n' "$STAGING_SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
+          chmod 600 "$KNOWN_HOSTS_FILE"
+
+          SSH_OPTS=(
+            -i "$SSH_DIR/id_ed25519"
+            -p "$SSH_PORT"
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$KNOWN_HOSTS_FILE"
+          )
+
+          # Đồng bộ thư mục infra/ lên VPS nhưng không chạm tới các tệp .env.* trên máy chủ
+          rsync -az --delete \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            -e "ssh ${SSH_OPTS[*]}" \
+            ./infra/ "${STAGING_USER}@${STAGING_HOST}:/opt/ngheke/infra/"
+
+          ssh "${SSH_OPTS[@]}" "${STAGING_USER}@${STAGING_HOST}" \
+            "chmod +x /opt/ngheke/infra/scripts/*.sh && \
+             DEPLOY_ENV=staging \
+             GHCR_OWNER='${GHCR_OWNER}' \
+             HEALTH_URL='${STAGING_HEALTH_URL}' \
+             /opt/ngheke/infra/scripts/deploy.sh '${RELEASE}'"
+
+      - name: Kiểm tra sức khỏe từ bên ngoài sau triển khai
+        shell: bash
+        env:
+          RELEASE: ${{ needs.build-and-push.outputs.release }}
+          HEALTH_URL: ${{ vars.STAGING_HEALTH_URL || 'https://api.staging.ngheke.vn/api/v1/health' }}
+        run: |
+          set -euo pipefail
+          EXPECTED_VERSION="${RELEASE}" bash ./infra/scripts/healthcheck.sh "$HEALTH_URL"

@@ -1,0 +1,92 @@
+# Docker Compose — Môi trường Production trên VPS Việt Nam (2 vCPU, 4 GB RAM, 60 GB NVMe)
+# Tham chiếu: docs/16-ke-hoach-golive-chi-tiet.md mục 3.1–3.2
+# CẢNH BÁO BẢO MẬT: Docker bỏ qua UFW với mọi cổng được publish.
+# CHỈ dịch vụ caddy được phép khai báo ports (80/443). KHÔNG publish cổng trên postgres, api, web.
+
+services:
+  postgres:
+    build:
+      context: ./postgres
+    image: ngheke/postgres:16-postgis-pgvector
+    restart: unless-stopped
+    shm_size: 256mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    env_file: .env.production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-ngheke}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          memory: 1800m
+
+  api:
+    image: ${GHCR_REGISTRY:-ghcr.io}/${GHCR_OWNER:-ngheke}/ngheke-api:${RELEASE:?Thiếu biến RELEASE}
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      RELEASE_VERSION: ${RELEASE:?Thiếu biến RELEASE}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - /var/lib/ngheke/backup-status:/backup-status:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/v1/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  web:
+    image: ${GHCR_REGISTRY:-ghcr.io}/${GHCR_OWNER:-ngheke}/ngheke-web:${RELEASE:?Thiếu biến RELEASE}
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+volumes:
+  pgdata: {}
+  caddy_data: {}
+  caddy_config: {}

@@ -1,16 +1,34 @@
-import { Body, Controller, Get, Inject, Optional, Param, Post, Query, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import type { SqlExecutor } from "@nghe-ke/db";
 import { AppError } from "@nghe-ke/shared";
+import type { Clock } from "../../common/clock.js";
 import {
   ACTOR_RESOLVER,
   type ActorResolver,
+  CLOCK_TOKEN,
   DEFAULT_ACTOR_RESOLVER,
   type HttpRequestLike,
-  SQL_EXECUTOR,
   requireAuthenticatedActor,
   requireUuidParam,
+  SQL_EXECUTOR,
 } from "../../common/db.tokens.js";
 import { AdminQueueStatusSchema, AdminReviewService } from "../moderation/admin-review.service.js";
+import { AdminTotpService } from "./admin-totp.guard.js";
+
+interface HttpResponseLike {
+  setHeader(name: string, value: string): void;
+}
 
 const NON_NEGATIVE_INT_REGEX = /^\d+$/;
 
@@ -34,13 +52,17 @@ function parseBoundedIntQuery(raw: string | undefined, label: string, min: numbe
 @Controller("/admin/moderation")
 export class AdminModerationController {
   private readonly actorResolver: ActorResolver;
+  private readonly adminTotp: AdminTotpService;
 
   constructor(
     @Inject(AdminReviewService) private readonly adminReview: AdminReviewService,
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
     @Optional() @Inject(ACTOR_RESOLVER) actorResolver?: ActorResolver,
+    @Optional() @Inject(AdminTotpService) adminTotp?: AdminTotpService,
+    @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
   ) {
     this.actorResolver = actorResolver ?? DEFAULT_ACTOR_RESOLVER;
+    this.adminTotp = adminTotp ?? new AdminTotpService(clock);
   }
 
   private async requireModerator(req: HttpRequestLike) {
@@ -48,16 +70,19 @@ export class AdminModerationController {
     if (actor.role !== "ADMIN" && actor.role !== "MODERATOR") {
       throw new AppError("FORBIDDEN", "Chỉ quản trị viên hoặc kiểm duyệt viên mới được truy cập khu vực này.");
     }
+    this.adminTotp.assertRequestAuthorized(actor.id, req);
     return actor as typeof actor & { role: "ADMIN" | "MODERATOR" };
   }
 
   @Get("/queue")
   async getQueue(
     @Req() req: HttpRequestLike,
+    @Res({ passthrough: true }) res: HttpResponseLike,
     @Query("status") statusRaw?: string,
     @Query("limit") limitRaw?: string,
     @Query("offset") offsetRaw?: string,
   ) {
+    res.setHeader("Cache-Control", "private, no-store");
     await this.requireModerator(req);
     const status = statusRaw ? AdminQueueStatusSchema.parse(statusRaw) : undefined;
     const limit = parseBoundedIntQuery(limitRaw, "limit", 1, 100);
@@ -67,7 +92,12 @@ export class AdminModerationController {
   }
 
   @Get("/jobs/:id")
-  async getJob(@Req() req: HttpRequestLike, @Param("id") id: string) {
+  async getJob(
+    @Req() req: HttpRequestLike,
+    @Res({ passthrough: true }) res: HttpResponseLike,
+    @Param("id") id: string,
+  ) {
+    res.setHeader("Cache-Control", "private, no-store");
     const actor = await this.requireModerator(req);
     const jobId = requireUuidParam(id, "job_id");
     return this.adminReview.getJobDetail({
@@ -78,7 +108,13 @@ export class AdminModerationController {
   }
 
   @Post("/jobs/:id/decision")
-  async decideJob(@Req() req: HttpRequestLike, @Param("id") id: string, @Body() body: unknown) {
+  async decideJob(
+    @Req() req: HttpRequestLike,
+    @Res({ passthrough: true }) res: HttpResponseLike,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    res.setHeader("Cache-Control", "private, no-store");
     const actor = await this.requireModerator(req);
     const jobId = requireUuidParam(id, "job_id");
     return this.adminReview.submitDecision({

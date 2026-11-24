@@ -1,15 +1,67 @@
 import { BeVietnamPro_400Regular, BeVietnamPro_600SemiBold } from "@expo-google-fonts/be-vietnam-pro";
 import { Lora_400Regular, Lora_700Bold } from "@expo-google-fonts/lora";
+import Constants from "expo-constants";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
+import { AppState, type AppStateStatus } from "react-native";
+import { analyticsQueue, createApiAnalyticsTransport } from "../src/lib/analytics-queue";
+import { getSharedApiClient } from "../src/lib/api-client";
+import { authStore } from "../src/lib/auth-store";
+import { getEnv } from "../src/lib/env";
+import { initMobileSentry, type SentryClientLike } from "../src/lib/sentry";
+import { type AppStorage, storage } from "../src/lib/storage";
+import { generateUuidV4 } from "../src/lib/uuid";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 import { THEME_TOKENS } from "../src/theme/tokens";
 
+export const ANON_ID_STORAGE_KEY = "nk_anon_id";
+
+/**
+ * Đọc mã định danh ẩn danh bền vững cho khách từ kho lưu trữ thiết bị;
+ * nếu chưa tồn tại sẽ sinh mới bằng UUID v4 và lưu lại để phục vụ đo lường DAU/MAU nội bộ.
+ */
+export function resolvePersistentAnonId(
+  store: Pick<AppStorage, "getString" | "setString"> = storage,
+  generateId: () => string = generateUuidV4,
+): string {
+  try {
+    const existing = store.getString(ANON_ID_STORAGE_KEY)?.trim();
+    if (existing !== undefined && existing.length > 0) {
+      return existing;
+    }
+    const created = generateId();
+    store.setString(ANON_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return generateId();
+  }
+}
+
 // Giữ màn hình chờ tới khi phông sẵn sàng, tránh chữ nhảy phông lúc mở app (docs/15 S0-05)
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+function resolveRuntimeSentryClient(): SentryClientLike | null {
+  const globalRecord = globalThis as Record<string, unknown>;
+  const candidate = globalRecord.__NGHEKE_SENTRY_CLIENT__;
+  if (
+    typeof candidate === "object" &&
+    candidate !== null &&
+    typeof (candidate as Record<string, unknown>).init === "function"
+  ) {
+    return candidate as SentryClientLike;
+  }
+  return null;
+}
+
+function resolveOptionalSentryDsn(): string | null {
+  const extra = Constants.expoConfig?.extra as Record<string, unknown> | undefined;
+  return typeof extra?.sentryDsn === "string" && extra.sentryDsn.trim().length > 0
+    ? extra.sentryDsn.trim()
+    : null;
+}
 
 function RootNavigator() {
   const { colors, statusBarStyle } = useTheme();
@@ -33,6 +85,54 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);
   }, [loaded, error]);
+
+  // Khởi tạo đo lường nội bộ, Sentry PII scrubber, cấu hình công khai và khôi phục phiên dùng chung toàn app
+  useEffect(() => {
+    let active = true;
+    const apiClient = getSharedApiClient();
+
+    try {
+      const env = getEnv();
+      initMobileSentry({
+        dsn: resolveOptionalSentryDsn(),
+        environment: env.appEnv,
+        release: Constants.expoConfig?.version ?? undefined,
+        client: resolveRuntimeSentryClient(),
+      });
+    } catch {
+      // Bỏ qua êm nếu chưa cấu hình Sentry ở bản phát triển
+    }
+
+    const anonId = resolvePersistentAnonId();
+    analyticsQueue.setAnonId(anonId);
+    analyticsQueue.setTransport(createApiAnalyticsTransport(apiClient));
+    analyticsQueue.track("app_open", {});
+    void analyticsQueue.flush().catch(() => undefined);
+
+    void apiClient
+      .getConfig()
+      .then((config) => {
+        if (active) {
+          authStore.setReviewLoginEnabled(config.review_login);
+        }
+      })
+      .catch(() => undefined);
+
+    if (authStore.getState().status === "guest" && authStore.getAccessToken() === null) {
+      void apiClient.hydrateSession().catch(() => undefined);
+    }
+
+    const appStateSub = AppState.addEventListener("change", (nextState: AppStateStatus) => {
+      if (nextState !== "active") {
+        void analyticsQueue.flush().catch(() => undefined);
+      }
+    });
+
+    return () => {
+      active = false;
+      appStateSub.remove();
+    };
+  }, []);
 
   // Lỗi nạp phông không được chặn app: dùng phông hệ thống thay thế
   if (!loaded && !error) return null;

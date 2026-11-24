@@ -2,6 +2,46 @@ import pg from "pg";
 import type { SqlExecutor } from "./executor.js";
 import type { MigrationTarget } from "./migrate.js";
 
+export interface ClosableSqlExecutor extends SqlExecutor {
+  close(): Promise<void>;
+}
+
+/**
+ * Tạo `pg.Pool` (tối đa 20 kết nối theo docs/16 mục 3.3) và bọc thành `SqlExecutor`
+ * để `apps/api` kết nối PostgreSQL thật mà không phải phụ thuộc trực tiếp vào gói `pg`.
+ */
+export function createPgPoolExecutor(
+  connectionString: string,
+  options?: {
+    max?: number;
+    idleTimeoutMillis?: number;
+    connectionTimeoutMillis?: number;
+    statementTimeoutMs?: number;
+    idleInTransactionSessionTimeoutMs?: number;
+  },
+): ClosableSqlExecutor {
+  const pool = new pg.Pool({
+    connectionString,
+    max: options?.max ?? 20,
+    idleTimeoutMillis: options?.idleTimeoutMillis ?? 30_000,
+    connectionTimeoutMillis: options?.connectionTimeoutMillis ?? 5_000,
+    statement_timeout: options?.statementTimeoutMs ?? 15_000,
+    idle_in_transaction_session_timeout: options?.idleInTransactionSessionTimeoutMs ?? 15_000,
+  });
+  // Chặn unhandled 'error' trên kết nối nhàn rỗi làm sập tiến trình Node.
+  pool.on("error", (err) => {
+    console.error("[nghe-ke/db] Lỗi kết nối nhàn rỗi trong pg.Pool:", err.message);
+  });
+  const base = createPgExecutor(pool);
+  return {
+    query: base.query,
+    transaction: base.transaction,
+    async close() {
+      await pool.end();
+    },
+  };
+}
+
 /**
  * Bộ chuyển đổi PostgreSQL thật (node-postgres) cho cùng giao diện SqlExecutor mà PGlite dùng trong test.
  * Mỗi transaction() mượn RIÊNG một kết nối từ pool — đây là điều kiện để test đồng thời có ý nghĩa.

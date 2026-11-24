@@ -1,5 +1,7 @@
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { AdminModerationWorkbench } from "../src/components/AdminModerationWorkbench";
 import { ModerationFlagsPanel } from "../src/components/ModerationFlagsPanel";
 import {
   buildSampleModerationQueue,
@@ -116,5 +118,87 @@ describe("@nghe-ke/web — Màn hình duyệt Web Admin hiển thị cờ Tầng
     );
     expect(decision.story_status).toBe("PUBLISHED");
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("hỗ trợ proxy cùng origin /api/admin/moderation mà không lặp tiền tố và fail-closed khi isProductionUnconfigured=true", async () => {
+    const calledUrls: string[] = [];
+    const proxyFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      calledUrls.push(url);
+      if (url === "/api/admin/moderation/queue") {
+        return new Response(JSON.stringify({ items: [{ job_id: "job-proxy-1" }] }), { status: 200 });
+      }
+      if (url === "/api/admin/moderation/jobs/job-proxy-1") {
+        return new Response(
+          JSON.stringify({
+            job_id: "job-proxy-1",
+            story_id: "story-proxy-1",
+            job_status: "SCORED",
+            title: "Chuyện qua proxy",
+            full_body_content: "Toàn văn bài viết qua proxy cùng origin.",
+            province_name: "Hà Nội",
+            ward_display_name: "Phường Hoàn Kiếm",
+            place_label: "Phố cổ",
+            location_type: "FUZZY_ZONE",
+            origin_declaration: "ORAL_FOLKLORE",
+            category: "STREET_LIFE",
+            source_note: null,
+            word_count: 320,
+            ai_model: "ngheke-moderator",
+            ai_verdict: "APPROVE",
+            system_decision: "REVIEW",
+            ai_scores: null,
+            max_similarity: 0.05,
+            raw_location: { lat: 21.03, lng: 105.85 },
+            display_location: { lat: 21.03, lng: 105.85, unlock_radius_m: 300 },
+            tier_flags: { tier1_issues: [], sensitive_topics: [], behavior_flags: {} },
+            similar_stories: [],
+            created_at: "2026-11-24T08:00:00.000Z",
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/admin/moderation/jobs/job-proxy-1/decision" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            job_id: "job-proxy-1",
+            story_id: "story-proxy-1",
+            story_status: "PUBLISHED",
+            ai_agreed: true,
+          }),
+          { status: 201 },
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const items = await fetchLiveAdminModerationQueue("/api/admin/moderation", {
+      fetchImpl: proxyFetch as unknown as typeof fetch,
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.title).toBe("Chuyện qua proxy");
+
+    const decision = await submitLiveAdminDecision(
+      "/api/admin/moderation",
+      { jobId: "job-proxy-1", verdict: "APPROVE", note: "Hợp lệ" },
+      { fetchImpl: proxyFetch as unknown as typeof fetch },
+    );
+    expect(decision.story_status).toBe("PUBLISHED");
+    expect(calledUrls).toEqual([
+      "/api/admin/moderation/queue",
+      "/api/admin/moderation/jobs/job-proxy-1",
+      "/api/admin/moderation/jobs/job-proxy-1/decision",
+    ]);
+
+    const failClosedHtml = renderToStaticMarkup(
+      React.createElement(AdminModerationWorkbench, {
+        initialItems: [],
+        apiBaseUrl: null,
+        isProductionUnconfigured: true,
+      }),
+    );
+    expect(failClosedHtml).toContain('role="alert"');
+    expect(failClosedHtml).toContain("API_INTERNAL_BASE_URL");
+    expect(failClosedHtml).not.toContain("Ngọn hải đăng trên đảo Song Tử Tây");
   });
 });

@@ -1,13 +1,52 @@
-import React from "react";
-import { Text, View } from "react-native";
-import { THEME_TOKENS } from "../../src/theme/tokens";
+import { useRouter } from "expo-router";
+import { useCallback } from "react";
+import type { ReviewerSignInCredentials } from "../../src/features/auth/ReviewerSignInModal";
+import { SignInSheet } from "../../src/features/auth/SignInSheet";
+import { FeedScreen } from "../../src/features/feed/FeedScreen";
+import type { FeedStory } from "../../src/features/feed/StoryFeedCard";
+import { getSharedApiClient } from "../../src/lib/api-client";
+import { authStore, useAuthState } from "../../src/lib/auth-store";
 
 export default function SocialFeedTab() {
+  const router = useRouter();
+  const authState = useAuthState(authStore);
+  const apiClient = getSharedApiClient();
+
+  const handleOpenStory = useCallback(
+    (story: FeedStory) => {
+      router.push(`/truyen/${encodeURIComponent(story.slug)}` as never);
+    },
+    [router],
+  );
+
+  const handleReviewerSignIn = useCallback(
+    async (credentials: ReviewerSignInCredentials) => {
+      const result = await apiClient.signInReviewer(credentials);
+      await authStore.setSession({
+        accessToken: result.access_token,
+        refreshToken: result.refresh_token,
+        user: result.user,
+      });
+    },
+    [apiClient],
+  );
+
   return (
-    <View style={{ flex: 1, backgroundColor: THEME_TOKENS.day.background, padding: 24, justifyContent: "center" }}>
-      <Text style={{ color: THEME_TOKENS.day.textPrimary, fontSize: 22 }}>
-        Dòng Chảy: Quanh bạn • Đang theo dõi • Thịnh hành
-      </Text>
-    </View>
+    <>
+      <FeedScreen
+        apiClient={apiClient}
+        currentUserId={authState.user?.id ?? null}
+        isAuthenticated={authState.status === "authenticated"}
+        onOpenSignIn={() => authStore.openSignInPrompt()}
+        onOpenStory={handleOpenStory}
+      />
+
+      <SignInSheet
+        onClose={() => authStore.closeSignInPrompt()}
+        onReviewerSignIn={handleReviewerSignIn}
+        reviewLoginEnabled={authState.reviewLoginEnabled}
+        visible={authState.signInPromptVisible}
+      />
+    </>
   );
 }
