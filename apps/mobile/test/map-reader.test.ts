@@ -371,10 +371,10 @@ describe("S2-05 — useMapFilters, buildMapClustersQuery & filterPinsByUnlockSta
 // S2-04 · Cài đặt trình đọc 3 nền, 5 cỡ chữ, giãn dòng & nối nội dung
 // ============================================================================
 describe("S2-04 — useReaderPrefs, thay nội dung mở khóa & tuân thủ Phase 1A", () => {
-  it("lưu/đọc bền vững đủ 3 nền (Giấy Dó / Sáng / Đêm Khuya), 5 cỡ chữ và giãn dòng", () => {
-    expect(READER_THEMES.giay_do.background).toBe("#F7F3E8");
-    expect(READER_THEMES.sang.background).toBe("#FFFFFF");
-    expect(READER_THEMES.dem_khuya.background).toBe("#121417");
+  it("lưu/đọc bền vững đủ 3 nền (Giấy Dó / Sáng / Đêm Phố Cổ), 5 cỡ chữ và giãn dòng", () => {
+    expect(READER_THEMES.giay_do.background).toBe("#F6F1E7");
+    expect(READER_THEMES.sang.background).toBe("#FDFBF7");
+    expect(READER_THEMES.dem_khuya.background).toBe("#14110F");
     expect(READER_FONT_SIZES).toEqual([16, 18, 20, 22, 24]);
     expect(READER_LINE_HEIGHT_MULTIPLIERS).toEqual([1.5, 1.65, 1.85]);
 
@@ -463,7 +463,7 @@ describe("S2-04 — useReaderPrefs, thay nội dung mở khóa & tuân thủ Pha
       300,
     );
     expect(near?.isWithinUnlockRadius).toBe(true);
-    expect(near?.label).toContain("m");
+    expect(near?.label).toBe("Bạn đang ở ngay đây · Mở miễn phí");
 
     const far = computeDistanceToStory(
       { lat: 21.0285, lng: 105.8542 },

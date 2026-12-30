@@ -41,36 +41,36 @@ export function buildAntiqueOpenMapTilesLayers(
   const includeWaterAndLandcover = options.includeWaterAndLandcover ?? true;
   const includeLabels = options.includeLabels ?? true;
 
-  const casingColor = isNight ? "rgba(6, 9, 13, 0.84)" : p.roadLine;
-  const alleyCasing = isNight ? "rgba(6, 9, 13, 0.72)" : "rgba(56, 44, 32, 0.36)";
+  const casingColor = isNight ? "rgba(20, 17, 15, 0.84)" : p.roadLine;
+  const alleyCasing = isNight ? "rgba(20, 17, 15, 0.72)" : "rgba(30, 25, 21, 0.30)";
   const alleyFill = isNight
     ? artStyle === "inkwash"
-      ? "#1F2830"
-      : "#2B251F"
+      ? "#241E1A"
+      : "#2B241F"
     : artStyle === "woodblock"
-      ? "#EFE6D2"
-      : "#F7F0E0";
+      ? "#EFE8DA"
+      : "#F6F1E7";
   const residentialWash = isNight
     ? artStyle === "inkwash"
-      ? "rgba(26, 36, 42, 0.34)"
-      : "rgba(38, 32, 26, 0.34)"
+      ? "rgba(38, 32, 28, 0.36)"
+      : "rgba(42, 34, 29, 0.34)"
     : artStyle === "inkwash"
-      ? "rgba(218, 214, 204, 0.42)"
-      : "rgba(232, 220, 196, 0.46)";
+      ? "rgba(222, 214, 201, 0.42)"
+      : "rgba(235, 226, 210, 0.46)";
   const woodFill = isNight
     ? artStyle === "inkwash"
-      ? "rgba(18, 34, 34, 0.56)"
-      : "rgba(24, 38, 35, 0.52)"
+      ? "rgba(30, 40, 35, 0.56)"
+      : "rgba(34, 44, 38, 0.52)"
     : artStyle === "woodblock"
       ? "rgba(188, 198, 174, 0.42)"
       : "rgba(176, 196, 180, 0.44)";
-  const roadLabelColor = isNight ? "#E8DEC8" : "#282018";
-  const roadLabelHalo = isNight ? "rgba(10, 13, 18, 0.92)" : "rgba(246, 241, 229, 0.94)";
-  const alleyLabelColor = isNight ? "#C6BAA4" : "#4A3F32";
+  const roadLabelColor = isNight ? "#EFE7DA" : "#1E1915";
+  const roadLabelHalo = isNight ? "rgba(20, 17, 15, 0.92)" : "rgba(246, 241, 231, 0.94)";
+  const alleyLabelColor = isNight ? "#A39688" : "#6B6056";
   const waterLabelColor = isNight ? "#8CBAB2" : "#2A5C55";
-  const peakLabelColor = isNight ? "#D6B783" : "#6B471C";
-  const bridgeColor = isNight ? "#DFBA7B" : "#9E6A28";
-  const railColor = isNight ? "rgba(214, 186, 134, 0.52)" : "rgba(74, 58, 42, 0.58)";
+  const peakLabelColor = isNight ? "#C98A3A" : "#9E3B28";
+  const bridgeColor = isNight ? "#C98A3A" : "#9E3B28";
+  const railColor = isNight ? "rgba(201, 138, 58, 0.48)" : "rgba(30, 25, 21, 0.42)";
 
   const layers: Record<string, unknown>[] = [];
 

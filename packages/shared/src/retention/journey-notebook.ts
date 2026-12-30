@@ -114,7 +114,7 @@ export function buildJourneyNotebook(
     {
       id: "field-stamp-5",
       title: "Dấu chân thực địa",
-      description: "Đặt chân mở khóa miễn phí 0đ tại 5 tỉnh/thành khác nhau.",
+      description: "Đặt chân mở khóa miễn phí tại 5 tỉnh/thành khác nhau.",
       current: Math.min(5, fieldStampedCount),
       target: 5,
       completed: fieldStampedCount >= 5,

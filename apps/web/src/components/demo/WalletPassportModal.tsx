@@ -165,7 +165,7 @@ export function WalletPassportModal({
                 <div>
                   <h2>Ví Đốm Lửa</h2>
                   <p>
-                    Đốm Lửa luôn miễn phí 0đ — tích tối đa{" "}
+                    Đốm Lửa hoàn toàn miễn phí — tích tối đa{" "}
                     {wallet?.dom_lua_cap ?? BUSINESS_RULES.DOM_LUA_BALANCE_CAP} Đốm Lửa qua hành
                     trình khám phá để mở chuyện từ xa ({BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm
                     Lửa/truyện).

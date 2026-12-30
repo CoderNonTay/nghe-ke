@@ -11,6 +11,7 @@ import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
+import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 
 export interface ProvinceGazetteerSheetProps {
@@ -63,25 +64,16 @@ export function ProvinceGazetteerSheet({
   const resolvedMode = styleMode ?? mode;
   const isNight = resolvedMode === "night";
   const palette = isNight ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
-  const colors = isNight
-    ? {
-        bg: "#121417",
-        surface: "#1C2026",
-        textPrimary: "#EAE6DF",
-        textMuted: "#9CA3AF",
-        primaryAccessible: "#F59E0B",
-        secondaryField: "#8CBAB2",
-        border: "#2C313A",
-      }
-    : {
-        bg: "#F7F3E8",
-        surface: "#FFFDF9",
-        textPrimary: "#1F2328",
-        textMuted: "#5B5F66",
-        primaryAccessible: "#9A4F12",
-        secondaryField: "#2A5C55",
-        border: "#E2DCCB",
-      };
+  const themeTokens = isNight ? THEME_TOKENS.night : THEME_TOKENS.day;
+  const colors = {
+    bg: themeTokens.background,
+    surface: themeTokens.surface,
+    textPrimary: themeTokens.textPrimary,
+    textMuted: themeTokens.textMuted,
+    primaryAccessible: themeTokens.primaryAccessible,
+    secondaryField: themeTokens.secondaryField,
+    border: themeTokens.border,
+  };
 
   const entry = provinceCode ? getProvinceGazetteer(provinceCode) : undefined;
   const sealEntry = provinceCode ? getRegionalSealEntry(provinceCode) : undefined;
@@ -94,7 +86,7 @@ export function ProvinceGazetteerSheet({
   const safeTotal = Math.max(unlockedStoryCountInProvince, totalStoriesInProvince);
   const progressRatio =
     safeTotal > 0 ? Math.max(0, Math.min(1, unlockedStoryCountInProvince / safeTotal)) : 0;
-  const primaryBtnText = isNight ? "#121417" : "#FFFFFF";
+  const primaryBtnText = isNight ? themeTokens.background : "#FFFFFF";
 
   const sections: ReadonlyArray<{
     readonly key: string;

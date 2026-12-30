@@ -38,7 +38,6 @@ export function OfflineBanner({
         styles.banner,
         {
           backgroundColor: layers.amberTint,
-          borderColor: layers.amberBorder,
         },
       ]}
     >
@@ -55,7 +54,6 @@ export function OfflineBanner({
           style={[
             styles.retryButton,
             {
-              borderColor: layers.amberBorder,
               backgroundColor: colors.surface,
             },
           ]}
@@ -69,9 +67,8 @@ export function OfflineBanner({
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: RADII.lg,
+    borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: 1,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -86,7 +83,6 @@ const styles = StyleSheet.create({
     minWidth: 72,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",

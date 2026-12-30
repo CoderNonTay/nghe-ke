@@ -201,17 +201,15 @@ describe("R1–R3 Upgrade Acceptance — @nghe-ke/mobile", () => {
     expect(miniDockSrc).toContain("openRadioSheet");
 
     const mapSrc = stripComments(readMobileFile("src/features/map/MapScreen.tsx"));
-    expect(mapSrc).toContain("radioBtnRef");
-    expect(mapSrc).toContain("openRadioSheet");
+    expect(mapSrc).toContain("Chạm vào một địa danh bất kỳ để đọc thử");
+    expect(mapSrc).not.toContain("WelcomeGuideModal");
 
     const feedSrc = stripComments(readMobileFile("src/features/feed/FeedScreen.tsx"));
-    expect(feedSrc).toContain("openRadioSheet");
+    expect(feedSrc).not.toContain("Dấu Đêm Hôm Nay");
+    expect(feedSrc).not.toContain("Quẻ Đêm 3D");
 
     const feedCardSrc = stripComments(readMobileFile("src/features/feed/StoryFeedCard.tsx"));
     expect(feedCardSrc).toContain("handleToggleStoryAudio");
-
-    const tourSrc = stripComments(readMobileFile("src/features/map/WelcomeGuideModal.tsx"));
-    expect(tourSrc).toContain('"radioButton"');
 
     const rootLayoutSrc = stripComments(readMobileFile("app/_layout.tsx"));
     expect(rootLayoutSrc).toContain("AudioPlayerProvider");
@@ -221,9 +219,11 @@ describe("R1–R3 Upgrade Acceptance — @nghe-ke/mobile", () => {
 
     const readerSrc = stripComments(readMobileFile("src/features/story/ReaderScreen.tsx"));
     expect(readerSrc).toContain("StoryAudioPlayerCard");
+    expect(readerSrc).toContain("themeSpec={themeSpec}");
 
-    const previewSrc = stripComments(readMobileFile("src/features/story/PreviewSheet.tsx"));
-    expect(previewSrc).toContain("StoryAudioPlayerCard");
+    const audioCardSrc = stripComments(readMobileFile("src/features/audio/StoryAudioPlayerCard.tsx"));
+    expect(audioCardSrc).toContain("Modal");
+    expect(audioCardSrc).toContain("STORY_NARRATOR_VOICES");
 
     const hostSrc = readMobileFile("src/features/audio/AudioWebViewHost.tsx");
     expect(hostSrc).toContain("<audio");
@@ -314,14 +314,10 @@ describe("R1–R3 Upgrade Acceptance — @nghe-ke/mobile", () => {
     expect(pillHitMatch).not.toBeNull();
     expect(Number(pillHitMatch?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
 
-    const guideSrc = stripComments(readMobileFile("src/features/map/WelcomeGuideModal.tsx"));
-    const skipBtnBlock = /skipBtn:\s*\{([^}]*)\}/.exec(guideSrc)?.[1] ?? "";
-    expect(Number(/minHeight:\s*(\d+)/.exec(skipBtnBlock)?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
-    expect(Number(/minWidth:\s*(\d+)/.exec(skipBtnBlock)?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
-
+    const mapHintSrc = stripComments(readMobileFile("src/features/map/map-hint.ts"));
+    expect(mapHintSrc).toContain("FIRST_STORY_HINT_DISMISSED_KEY");
     const mapScreenSrc = stripComments(readMobileFile("src/features/map/MapScreen.tsx"));
-    const zoomBtnBlock = /zoomHalfBtn:\s*\{([^}]*)\}/.exec(mapScreenSrc)?.[1] ?? "";
-    expect(Number(/minHeight:\s*(\d+)/.exec(zoomBtnBlock)?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
-    expect(Number(/minWidth:\s*(\d+)/.exec(zoomBtnBlock)?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(mapScreenSrc).toContain("onMapInteract");
+    expect(mapScreenSrc).not.toContain("WelcomeGuideModal");
   });
 });

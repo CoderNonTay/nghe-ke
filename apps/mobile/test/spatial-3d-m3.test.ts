@@ -401,7 +401,7 @@ describe("M3 — Bản đồ nổi 2.5D/3D (VietnamGeoMap2D), Quẻ Đêm 3D & 5
     expect(mapScreenSrc).toContain("requestedProvinceCode");
     expect(mapScreenSrc).toContain("PROVINCE_CARTOGRAPHY");
     expect(mapScreenSrc).toContain("zoom: 8.6");
-    expect(mapScreenSrc).toContain("<PerspectiveCard3D");
+    expect(mapScreenSrc).not.toContain("<PerspectiveCard3D");
   });
 });
 

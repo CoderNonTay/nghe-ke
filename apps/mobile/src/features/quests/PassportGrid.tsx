@@ -1,6 +1,7 @@
 import {
-  computeFogLightingState,
+  computeCanonicalPassportSummary,
   getRegionalSealEntry,
+  type PassportProgressSummary,
   type RetentionStoryInput,
   SOVEREIGNTY_LABELS,
   VIETNAM_PROVINCES,
@@ -13,14 +14,13 @@ import { TactilePressable } from "../../components/TactilePressable";
 import { ProvinceGazetteerSheet } from "../gazetteer/ProvinceGazetteerSheet";
 import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
-import { THEME_TOKENS } from "../../theme/tokens";
 
 /** Tổng số tỉnh/thành hợp lệ tại Việt Nam (34 tỉnh/thành, không còn cấp huyện — AGENTS.md Quy tắc 7). */
 export const PASSPORT_TOTAL_PROVINCES = VIETNAM_PROVINCES.length;
 
 /** Thông báo quyền riêng tư bắt buộc hiển thị trên Hộ chiếu Vùng Đất (docs/15 S3-06). */
 export const PASSPORT_PRIVACY_NOTE =
-  "Chỉ hiển thị riêng với bạn · danh sách tỉnh/thành đã đặt chân không công khai với bất kỳ ai khác.";
+  "Chỉ riêng bạn xem được danh sách tỉnh đã đặt chân.";
 
 export type PassportRegionFilter = "all" | "north" | "central" | "south" | "islands";
 
@@ -128,6 +128,7 @@ export function buildPassportGridData(
 
 export interface PassportGridProps {
   readonly entries?: readonly PassportProvinceEntry[];
+  readonly passportSummary?: PassportProgressSummary;
   readonly stories?: readonly RetentionStoryInput[];
   readonly unlockedStoryIds?: ReadonlySet<string> | readonly string[];
   readonly onSelectProvince?: (cell: PassportCellItem) => void;
@@ -151,6 +152,7 @@ const REGION_GROUPS: ReadonlyArray<{
  */
 export function PassportGrid({
   entries = [],
+  passportSummary,
   stories = [],
   unlockedStoryIds,
   onSelectProvince,
@@ -164,26 +166,30 @@ export function PassportGrid({
   const [internalGazetteerCell, setInternalGazetteerCell] = useState<PassportCellItem | null>(null);
 
   const grid = useMemo(() => buildPassportGridData(entries), [entries]);
-  const fogState = useMemo(
-    () => computeFogLightingState(stories, unlockedStoryIds, entries),
-    [entries, stories, unlockedStoryIds],
+  const resolvedSummary = useMemo(
+    () =>
+      passportSummary ??
+      computeCanonicalPassportSummary({
+        stories,
+        unlockedStoryIds,
+        passportEntries: entries,
+      }),
+    [entries, passportSummary, stories, unlockedStoryIds],
   );
   const remoteProvinceSet = useMemo(
-    () => new Set(fogState.remoteIlluminatedProvinces),
-    [fogState.remoteIlluminatedProvinces],
+    () => new Set(resolvedSummary.remoteIlluminatedProvinces),
+    [resolvedSummary.remoteIlluminatedProvinces],
   );
   const visibleCells = useMemo(
     () => filterPassportCellsByRegion(grid.cells, regionFilter),
     [grid.cells, regionFilter],
   );
 
-  const sealColor = isDark ? "#E69486" : "#9A2D22";
-  const sealBorderColor = isDark ? "#A83429" : "#9A2D22";
+  const sealColor = isDark ? "#E07A68" : "#9E3B28";
   const stampedBg = layers.crimsonTint;
   const remoteBg = layers.amberTint;
-  const remoteBorderColor = layers.amberBorder;
   const progressPct = `${Math.round(
-    (fogState.illuminatedCount / Math.max(1, grid.total)) * 100,
+    (resolvedSummary.illuminatedCount / Math.max(1, grid.total)) * 100,
   )}%` as `${number}%`;
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
@@ -211,11 +217,6 @@ export function PassportGrid({
     const isRemote = status === "remote_unlocked";
 
     const cellBg = isField ? stampedBg : isRemote ? remoteBg : colors.surface;
-    const cellBorder = isField
-      ? sealBorderColor
-      : isRemote
-        ? remoteBorderColor
-        : layers.hairline;
     const crestColor = isField
       ? sealColor
       : isRemote
@@ -226,10 +227,10 @@ export function PassportGrid({
       <TactilePressable
         accessibilityLabel={`${unitPrefix} ${cell.name}: ${
           isField
-            ? `đã đóng triện thực địa với ${cell.count} truyện`
+            ? `thực địa với ${cell.count} truyện`
             : isRemote
-              ? "đã sáng đèn từ xa"
-              : "chưa khai ấn"
+              ? "đã mở từ xa"
+              : "chưa mở"
         }`}
         accessibilityRole="button"
         key={cell.provinceCode}
@@ -238,7 +239,6 @@ export function PassportGrid({
           styles.cell,
           {
             backgroundColor: cellBg,
-            borderColor: cellBorder,
             borderRadius: RADII.md,
             borderCurve: "continuous",
           },
@@ -246,39 +246,22 @@ export function PassportGrid({
       >
         <View style={styles.cellTopRow}>
           <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {unitPrefix} · {cell.provinceCode}
+            {cell.provinceCode}
           </Text>
-          {isField ? (
-            <View style={[styles.miniSeal, { borderColor: sealBorderColor }]}>
-              <Text
-                style={[
-                  styles.miniSealText,
-                  {
-                    color: sealColor,
-                    fontFamily: THEME_TOKENS.fonts.serifBold,
-                  },
-                ]}
-              >
-                THỰC ĐỊA
-              </Text>
-            </View>
-          ) : isRemote ? (
-            <View style={[styles.miniSeal, { borderColor: remoteBorderColor }]}>
-              <Text
-                style={[
-                  styles.miniSealText,
-                  {
-                    color: colors.primaryAccessible,
-                    fontFamily: THEME_TOKENS.fonts.sansSemiBold,
-                  },
-                ]}
-              >
-                TỪ XA
-              </Text>
-            </View>
-          ) : (
-            <Text style={[typography.caption, { color: colors.textMuted }]}>Sương mờ</Text>
-          )}
+          <Text
+            style={[
+              typography.caption,
+              {
+                color: isField
+                  ? sealColor
+                  : isRemote
+                    ? colors.primaryAccessible
+                    : colors.textMuted,
+              },
+            ]}
+          >
+            {isField ? "Thực địa" : isRemote ? "Từ xa" : "Chưa mở"}
+          </Text>
         </View>
 
         <View style={styles.cellBodyRow}>
@@ -308,11 +291,7 @@ export function PassportGrid({
             { color: isField || isRemote ? colors.textPrimary : colors.textMuted },
           ]}
         >
-          {isField
-            ? `${cell.count} truyện thực địa`
-            : isRemote
-              ? "Đã đọc từ xa · Chạm xoay 3D"
-              : "Chưa khai ấn · Chạm xem"}
+          {isField ? `${cell.count} truyện` : isRemote ? "Chạm xoay 3D" : "Chạm xem"}
         </Text>
       </TactilePressable>
     );
@@ -320,53 +299,20 @@ export function PassportGrid({
 
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.summaryCard,
-          ELEVATION.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: layers.hairline,
-            borderRadius: RADII.lg,
-            borderCurve: "continuous",
-          },
-        ]}
-      >
-        <View style={styles.summaryTopRow}>
-          <View style={styles.summaryCopy}>
-            <Text style={[typography.heading, { color: colors.textPrimary }]}>
-              Hộ Chiếu Vùng Đất
-            </Text>
-            <Text
-              style={[
-                typography.subheading,
-                styles.tabularText,
-                { color: colors.primaryAccessible },
-              ]}
-            >
-              {fogState.illuminatedCount}/{grid.total} tỉnh sáng đèn · {grid.visited}/{grid.total} thực địa
-            </Text>
-            <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
-              15 Bắc · 11 Trung · 8 Nam
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.engravedBadge,
-              { borderColor: sealBorderColor, backgroundColor: stampedBg },
-            ]}
-          >
-            <Text
-              style={[
-                styles.engravedBadgeText,
-                styles.tabularText,
-                { color: sealColor, fontFamily: THEME_TOKENS.fonts.serifBold },
-              ]}
-            >
-              34 TỈNH
-            </Text>
-          </View>
-        </View>
+      <View style={[styles.headerBlock, { borderBottomColor: layers.hairline }]}>
+        <Text
+          style={[
+            typography.heading,
+            styles.tabularText,
+            { color: colors.textPrimary },
+          ]}
+        >
+          {resolvedSummary.illuminatedCount}/{grid.total} tỉnh sáng đèn ·{" "}
+          {resolvedSummary.fieldStampedCount} thực địa
+        </Text>
+        <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+          15 Bắc · 11 Trung · 8 Nam
+        </Text>
 
         <View style={[styles.progressTrack, { backgroundColor: layers.hairline }]}>
           <View
@@ -376,26 +322,12 @@ export function PassportGrid({
             ]}
           />
         </View>
+
         <Text style={[typography.caption, { color: colors.textMuted }]}>
           {PASSPORT_PRIVACY_NOTE}
         </Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Thực địa 0đ đóng Triện Son Ta · Đọc từ xa bằng Đốm Lửa sáng Ánh Vàng Quỳ.
-        </Text>
-      </View>
-
-      {/* Ghi chú chủ quyền Hoàng Sa & Trường Sa */}
-      <View
-        style={[
-          styles.sovereigntyNoteCard,
-          { backgroundColor: colors.surface, borderColor: layers.hairline },
-        ]}
-      >
-        <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-          Biển đảo thiêng liêng của Tổ quốc
-        </Text>
-        <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Quần đảo Hoàng Sa (TP. Đà Nẵng · mã 48) và Quần đảo Trường Sa (Tỉnh Khánh Hòa · mã 56) luôn là một phần máu thịt trong bản đồ 34 tỉnh/thành.
+          Bao gồm quần đảo Hoàng Sa (Đà Nẵng · 48) và Trường Sa (Khánh Hòa · 56).
         </Text>
       </View>
 
@@ -645,52 +577,25 @@ const styles = StyleSheet.create({
   centerText: {
     textAlign: "center",
   },
-  summaryCard: {
-    borderRadius: RADII.lg,
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 16,
-    gap: 8,
-  },
-  summaryTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
+  headerBlock: {
+    borderBottomWidth: HAIRLINE_WIDTH,
+    paddingBottom: 14,
+    gap: 6,
   },
   summaryCopy: {
     flex: 1,
     gap: 2,
   },
-  engravedBadge: {
-    minWidth: 56,
-    height: 40,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  engravedBadgeText: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
   progressTrack: {
-    height: 6,
+    height: 5,
     width: "100%",
     borderRadius: RADII.full,
     overflow: "hidden",
-    marginVertical: 2,
+    marginVertical: 4,
   },
   progressFill: {
-    height: 6,
+    height: 5,
     borderRadius: RADII.full,
-  },
-  sovereigntyNoteCard: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 14,
-    gap: 4,
   },
   regionRow: {
     flexDirection: "row",
@@ -726,9 +631,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     width: "48%",
-    minHeight: 108,
+    minHeight: 102,
     borderRadius: RADII.md,
-    borderWidth: HAIRLINE_WIDTH,
     padding: 12,
     justifyContent: "space-between",
     gap: 6,
@@ -746,17 +650,6 @@ const styles = StyleSheet.create({
   },
   cellTitle: {
     flex: 1,
-  },
-  miniSeal: {
-    borderWidth: 1,
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  miniSealText: {
-    fontSize: 9,
-    lineHeight: 12,
-    letterSpacing: 0.6,
   },
   modalOverlay: {
     flex: 1,

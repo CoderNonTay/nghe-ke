@@ -1,6 +1,4 @@
 import {
-  BUSINESS_RULES,
-  getVietnamCanhInfo,
   haversineDistanceM,
   type ProvinceInfo,
   type RetentionStoryInput,
@@ -21,17 +19,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path, Rect } from "react-native-svg";
-import { AnimatedAudioEqualizer } from "../../components/AnimatedAudioEqualizer";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
-import { BreathingPulseDot } from "../../components/BreathingPulseDot";
-import { SettingHelpRow } from "../../components/SettingHelpRow";
 import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import {
   ELEVATION,
   HAIRLINE_WIDTH,
-  LT_AUDIO_ENABLED,
   RADII,
   SURFACE_LAYERS,
 } from "../../theme/design-system";
@@ -81,9 +74,9 @@ const FEED_CATEGORY_CHIPS: readonly {
   readonly label: string;
 }[] = [
   { key: "ALL", label: "Tất cả" },
-  { key: "CULTURE_HISTORY", label: "Văn hóa · Lịch sử" },
+  { key: "CULTURE_HISTORY", label: "Văn hóa" },
   { key: "STREET_LIFE", label: "Phố phường" },
-  { key: "LEGEND_MYSTERY", label: "Truyền thuyết · Bí ẩn" },
+  { key: "LEGEND_MYSTERY", label: "Bí ẩn" },
 ] as const;
 
 function normalizeVietnameseSearch(input: string): string {
@@ -200,7 +193,7 @@ export function buildFeedRequestPath(params: {
   return `/feed?${query.toString()}`;
 }
 
-/** Lọc danh mục 34 tỉnh/thành trên máy (hỗ trợ cả tên cũ trước sáp nhập). */
+/** Lọc danh mục tỉnh/thành trên máy (hỗ trợ cả tên cũ trước sáp nhập). */
 export function filterProvincesOffline(query: string): readonly ProvinceInfo[] {
   const normalized = normalizeVietnameseSearch(query);
   if (normalized.length === 0) return VIETNAM_PROVINCES;
@@ -215,7 +208,7 @@ export function filterProvincesOffline(query: string): readonly ProvinceInfo[] {
 }
 
 /**
- * Chuẩn hóa danh sách ứng viên cho Quẻ Đêm 3D từ `oracleStories` (toàn quốc) hoặc các truyện đang hiển thị trên Dòng Chảy.
+ * Giữ lại hàm thuần để tương thích kiểm thử hiện có khi chuẩn hóa danh sách truyện đề xuất.
  */
 export function buildFeedOracleCandidates(
   feedStories: readonly FeedStory[],
@@ -291,7 +284,8 @@ export interface FeedScreenProps {
 }
 
 /**
- * Màn hình Dòng Chảy 3 luồng: Quanh bạn · Đang theo dõi · Thịnh hành (docs/15 S5-01).
+ * Màn hình Bảng Tin 3 luồng kiểu tạp chí phẳng (Quanh bạn · Đang theo dõi · Thịnh hành).
+ * Đã gỡ bỏ hoàn toàn banner điểm danh, banner Quẻ Đêm và banner audio lặp đầu trang theo DESIGN_RULES.md.
  */
 export function FeedScreen({
   isAuthenticated,
@@ -300,14 +294,6 @@ export function FeedScreen({
   initialProvinceCode,
   sessionScanCoords = null,
   apiClient,
-  oracleStories,
-  unlockedStoryIds,
-  dailyStreak = 0,
-  dailyCheckinClaimed = false,
-  dailyCheckinBusy = false,
-  onPressDailyCheckin,
-  onSelectOracleStory,
-  renderNightOracleModal,
   onFetchFeed,
   onOpenStory,
   onOpenAuthor,
@@ -318,7 +304,6 @@ export function FeedScreen({
   const layers = SURFACE_LAYERS[mode];
   const [activeTab, setActiveTab] = useState<FeedTab>(initialTab);
   const [categoryFilter, setCategoryFilter] = useState<FeedCategoryFilter>("ALL");
-  const [oracleOpen, setOracleOpen] = useState(false);
 
   const resolvedInitialProvince = useMemo(() => {
     if (
@@ -360,13 +345,9 @@ export function FeedScreen({
     if (categoryFilter === "ALL") return stories;
     return stories.filter((story) => story.category === categoryFilter);
   }, [categoryFilter, stories]);
-  const resolvedOracleStories = useMemo(
-    () => buildFeedOracleCandidates(stories, oracleStories),
-    [oracleStories, stories],
-  );
-  const canhInfo = useMemo(() => getVietnamCanhInfo(), []);
 
-  const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
+  const primaryButtonTextColor = isDark ? colors.background : "#FDFBF7";
+  const hasMiniDock = Boolean(audioPlayer?.activeTrack);
 
   const loadFeed = useCallback(
     async (options: {
@@ -493,7 +474,7 @@ export function FeedScreen({
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.primaryAccessible} size="large" />
           <Text style={[typography.body, { color: colors.textMuted }]}>
-            Đang mở Dòng Chảy...
+            Đang mở Bảng Tin...
           </Text>
         </View>
       );
@@ -501,18 +482,12 @@ export function FeedScreen({
 
     if (activeTab === "following" && !isAuthenticated) {
       return (
-        <View
-          style={[
-            styles.emptyCard,
-            ELEVATION.card,
-            { backgroundColor: colors.surface, borderColor: layers.hairline },
-          ]}
-        >
+        <View style={styles.emptyBlock}>
           <Text style={[typography.subheading, { color: colors.textPrimary }]}>
             Theo dõi những Người Giữ Lửa
           </Text>
           <Text style={[typography.body, { color: colors.textMuted }]}>
-            Đăng nhập để lưu danh sách tác giả yêu thích và đón đọc câu chuyện mới nhất của họ ngay tại đây.
+            Đăng nhập để lưu danh sách tác giả yêu thích và đón đọc câu chuyện mới nhất của họ.
           </Text>
           {onOpenSignIn !== undefined ? (
             <TactilePressable
@@ -524,9 +499,7 @@ export function FeedScreen({
                 { backgroundColor: colors.primaryAccessible },
               ]}
             >
-              <Text
-                style={[typography.button, { color: primaryButtonTextColor }]}
-              >
+              <Text style={[typography.button, { color: primaryButtonTextColor }]}>
                 Đăng nhập
               </Text>
             </TactilePressable>
@@ -537,13 +510,7 @@ export function FeedScreen({
 
     if (errorMessage !== null) {
       return (
-        <View
-          style={[
-            styles.emptyCard,
-            ELEVATION.card,
-            { backgroundColor: colors.surface, borderColor: layers.crimsonBorder },
-          ]}
-        >
+        <View style={styles.emptyBlock}>
           <Text
             accessibilityRole="alert"
             style={[typography.body, { color: colors.alertMystery }]}
@@ -556,7 +523,7 @@ export function FeedScreen({
             onPress={handleRefresh}
             style={[
               styles.secondaryButton,
-              { backgroundColor: colors.background, borderColor: layers.hairline },
+              { backgroundColor: colors.surfaceSubtle },
             ]}
           >
             <Text style={[typography.button, { color: colors.primaryAccessible }]}>
@@ -569,12 +536,7 @@ export function FeedScreen({
 
     if (stories.length > 0 && visibleStories.length === 0 && categoryFilter !== "ALL") {
       return (
-        <View
-          style={[
-            styles.emptyCard,
-            { backgroundColor: colors.surface, borderColor: layers.hairline },
-          ]}
-        >
+        <View style={styles.emptyBlock}>
           <Text style={[typography.body, { color: colors.textMuted }]}>
             Chưa có câu chuyện nào thuộc thể loại đang chọn trong danh sách này.
           </Text>
@@ -584,7 +546,7 @@ export function FeedScreen({
             onPress={() => setCategoryFilter("ALL")}
             style={[
               styles.secondaryButton,
-              { backgroundColor: colors.background, borderColor: layers.hairline },
+              { backgroundColor: colors.surfaceSubtle },
             ]}
           >
             <Text style={[typography.label, { color: colors.primaryAccessible }]}>
@@ -597,18 +559,13 @@ export function FeedScreen({
 
     const emptyCopy =
       activeTab === "nearby"
-        ? `Chưa có câu chuyện nào ở ${currentProvince.name} lúc này. Bạn có thể đổi sang tỉnh/thành khác trong 34 tỉnh/thành Việt Nam hoặc trở thành Người Khai Mở tại đây.`
+        ? `Chưa có câu chuyện nào ở ${currentProvince.name} lúc này. Bạn có thể đổi sang tỉnh/thành khác để khám phá thêm.`
         : activeTab === "following"
-          ? "Bạn chưa theo dõi tác giả nào hoặc họ chưa đăng câu chuyện mới. Ghé tab Thịnh hành để khám phá thêm nhé."
-          : "Chưa có câu chuyện thịnh hành nào lúc này. Kéo xuống để làm mới nhé.";
+          ? "Bạn chưa theo dõi tác giả nào hoặc họ chưa đăng câu chuyện mới."
+          : "Chưa có câu chuyện thịnh hành nào lúc này. Kéo xuống để làm mới.";
 
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: colors.surface, borderColor: layers.hairline },
-        ]}
-      >
+      <View style={styles.emptyBlock}>
         <Text style={[typography.body, { color: colors.textMuted }]}>
           {emptyCopy}
         </Text>
@@ -620,192 +577,13 @@ export function FeedScreen({
     <SafeAreaView
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
-      <View style={styles.topHeader}>
-        <View style={styles.titleLine}>
-          <SettingHelpRow
-            helpEffect="Quanh bạn: xem truyện theo tỉnh/thành chọn; Đang theo dõi: bài mới từ tác giả bạn thích; Thịnh hành: truyện được đọc nhiều nhất toàn quốc. Chạm bất kỳ thẻ nào để đọc thử 20%."
-            helpSummary="Bảng Tin giúp bạn đọc nhanh toàn bộ câu chuyện cộng đồng dạng danh sách mà không cần tìm từng ghim trên bản đồ."
-            styleMode={mode}
-            title="Bảng Tin Truyện"
-            valueLabel="34 tỉnh/thành"
-            valueTone="primary"
-          />
-        </View>
-
-        {/* Thanh Dấu Đêm Hôm Nay & 1 chạm Quẻ Đêm 3D */}
-        <View
-          style={[
-            styles.retentionBar,
-            {
-              backgroundColor: colors.surface,
-              borderColor: dailyCheckinClaimed ? layers.jadeBorder : layers.hairline,
-            },
-          ]}
-        >
-          <TactilePressable
-            accessibilityLabel={
-              dailyCheckinClaimed
-                ? `Dấu Đêm Hôm Nay đã thắp, chuỗi ${dailyStreak} trên ${BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS} đêm`
-                : "Thắp Dấu Đêm Hôm Nay để nhận Đốm Lửa"
-            }
-            accessibilityRole="button"
-            accessibilityState={{ disabled: dailyCheckinBusy }}
-            disabled={dailyCheckinBusy}
-            onPress={() => {
-              if (onPressDailyCheckin !== undefined) {
-                onPressDailyCheckin();
-              } else {
-                onOpenSignIn?.();
-              }
-            }}
-            style={styles.streakTrigger}
-          >
-            <BreathingPulseDot
-              active={!dailyCheckinClaimed}
-              color={
-                dailyCheckinClaimed
-                  ? colors.secondaryField
-                  : colors.primaryAccessible
-              }
-              size={7}
-            />
-            <View style={styles.streakCopy}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  typography.label,
-                  styles.tabularText,
-                  {
-                    color: dailyCheckinClaimed
-                      ? colors.secondaryField
-                      : colors.textPrimary,
-                  },
-                ]}
-              >
-                {dailyCheckinBusy
-                  ? "Đang thắp đèn..."
-                  : dailyCheckinClaimed
-                    ? `Dấu Đêm Hôm Nay · Đã sáng (${dailyStreak}/${BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS})`
-                    : `Dấu Đêm Hôm Nay · Chuỗi ${dailyStreak}/${BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS}`}
-              </Text>
-              <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                {dailyCheckinClaimed
-                  ? `${canhInfo.canhLabel} · Giữ nhịp thắp đèn bên hiên trà`
-                  : `${canhInfo.canhLabel} · Chạm để điểm danh +${BUSINESS_RULES.QUEST_DAILY_CHECKIN_REWARD} Đốm Lửa`}
-              </Text>
-            </View>
-          </TactilePressable>
-
-          <TactilePressable
-            accessibilityLabel="Mở Quẻ Đêm 3D gieo duyên câu chuyện"
-            accessibilityRole="button"
-            onPress={() => setOracleOpen(true)}
-            style={[
-              styles.oracleButton,
-              {
-                backgroundColor: layers.amberTint,
-                borderColor: layers.amberBorder,
-              },
-            ]}
-          >
-            <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-              Quẻ Đêm 3D
-            </Text>
-          </TactilePressable>
-        </View>
-
-        {LT_AUDIO_ENABLED && audioPlayer !== null ? (
-          <TactilePressable
-            accessibilityLabel="Mở Đài Nghe Kể nghe truyện âm thanh từ máy chủ"
-            accessibilityRole="button"
-            onPress={() => audioPlayer.openRadioSheet("radio")}
-            style={[
-              styles.radioStrip,
-              {
-                backgroundColor: audioPlayer.isPlaying ? layers.amberTint : colors.surface,
-                borderColor: audioPlayer.isPlaying ? layers.amberBorder : layers.jadeBorder,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.radioStripIcon,
-                {
-                  backgroundColor: audioPlayer.isPlaying ? layers.amberTint : layers.jadeTint,
-                  borderColor: audioPlayer.isPlaying ? layers.amberBorder : layers.jadeBorder,
-                },
-              ]}
-            >
-              <Svg fill="none" height={16} viewBox="0 0 24 24" width={16}>
-                <Path
-                  d="M4 13V12a8 8 0 0 1 16 0v1"
-                  stroke={
-                    audioPlayer.isPlaying ? colors.primaryAccessible : colors.secondaryField
-                  }
-                  strokeLinecap="round"
-                  strokeWidth={2}
-                />
-                <Rect
-                  fill={
-                    audioPlayer.isPlaying ? colors.primaryAccessible : colors.secondaryField
-                  }
-                  height={7}
-                  rx={2}
-                  width={3.6}
-                  x={3.2}
-                  y={12.2}
-                />
-                <Rect
-                  fill={
-                    audioPlayer.isPlaying ? colors.primaryAccessible : colors.secondaryField
-                  }
-                  height={7}
-                  rx={2}
-                  width={3.6}
-                  x={17.2}
-                  y={12.2}
-                />
-              </Svg>
-            </View>
-            <View style={styles.radioStripCopy}>
-              <View style={styles.radioTitleRow}>
-                <Text numberOfLines={1} style={[typography.label, styles.radioTitleText, { color: colors.textPrimary }]}>
-                  {audioPlayer.activeTrack
-                    ? audioPlayer.activeTrack.title
-                    : "Đài Nghe Kể · 13 tập & 5 giọng 3 miền"}
-                </Text>
-                {audioPlayer.isPlaying ? (
-                  <AnimatedAudioEqualizer
-                    active
-                    barCount={4}
-                    color={colors.primaryAccessible}
-                    height={13}
-                  />
-                ) : null}
-              </View>
-              <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                {audioPlayer.isPlaying
-                  ? `Đang phát · ${audioPlayer.activeTrack?.subtitle ?? "Máy chủ LAN"}`
-                  : "Nghe kể chuyện đêm khuya trực tiếp từ máy chủ"}
-              </Text>
-            </View>
-            <Text
-              style={[
-                typography.caption,
-                {
-                  color: audioPlayer.isPlaying
-                    ? colors.primaryAccessible
-                    : colors.secondaryField,
-                },
-              ]}
-            >
-              {audioPlayer.isPlaying ? "Đang phát →" : "Mở Đài →"}
-            </Text>
-          </TactilePressable>
-        ) : null}
+      <View style={[styles.topHeader, { borderBottomColor: colors.border }]}>
+        <Text style={[typography.heading, { color: colors.textPrimary }]}>
+          Bảng Tin
+        </Text>
 
         <AnimatedSegmentedControl
-          accessibilityLabel="Chọn mục Bảng Tin Truyện"
+          accessibilityLabel="Chọn mục Bảng Tin"
           onChange={setActiveTab}
           options={FEED_TABS.map((tab) => ({
             value: tab.key,
@@ -828,19 +606,10 @@ export function FeedScreen({
               accessibilityRole="button"
               onPress={() => setPickerVisible(true)}
               style={[
-                styles.provinceChip,
-                {
-                  backgroundColor: layers.amberTint,
-                  borderColor: layers.amberBorder,
-                },
+                styles.filterChip,
+                { backgroundColor: colors.surfaceSubtle },
               ]}
             >
-              <View
-                style={[
-                  styles.provinceDot,
-                  { backgroundColor: colors.primaryAccessible },
-                ]}
-              />
               <Text
                 numberOfLines={1}
                 style={[typography.label, { color: colors.primaryAccessible }]}
@@ -860,10 +629,9 @@ export function FeedScreen({
                 key={chip.key}
                 onPress={() => setCategoryFilter(chip.key)}
                 style={[
-                  styles.categoryFilterChip,
+                  styles.filterChip,
                   {
-                    backgroundColor: active ? colors.textPrimary : colors.surface,
-                    borderColor: active ? colors.textPrimary : layers.hairline,
+                    backgroundColor: active ? colors.textPrimary : colors.surfaceSubtle,
                   },
                 ]}
               >
@@ -883,7 +651,10 @@ export function FeedScreen({
       </View>
 
       <FlatList
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: hasMiniDock ? 116 : 36 },
+        ]}
         data={visibleStories}
         initialNumToRender={6}
         keyExtractor={(item) => item.id}
@@ -921,7 +692,7 @@ export function FeedScreen({
         windowSize={7}
       />
 
-      {/* Bộ chọn 34 tỉnh/thành chạy hoàn toàn trên máy */}
+      {/* Bộ chọn tỉnh/thành chạy hoàn toàn trên máy */}
       <Modal
         animationType="slide"
         onRequestClose={() => setPickerVisible(false)}
@@ -940,27 +711,25 @@ export function FeedScreen({
               styles.pickerSheet,
               ELEVATION.sheet,
               {
-                backgroundColor: colors.background,
-                borderColor: layers.hairline,
+                backgroundColor: colors.surface,
               },
             ]}
           >
-            <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
+            <View style={[styles.handle, { backgroundColor: colors.border }]} />
             <Text style={[typography.heading, { color: colors.textPrimary }]}>
-              Chọn tỉnh/thành ({VIETNAM_PROVINCES.length} đơn vị)
+              Chọn tỉnh/thành
             </Text>
             <TextInput
               accessibilityLabel="Tìm tỉnh hoặc thành phố"
               onChangeText={setProvinceQuery}
-              placeholder="Gõ tên tỉnh/thành (ví dụ: Hà Nội, Đà Nẵng, Hội An...)"
+              placeholder="Gõ tên tỉnh/thành (Hà Nội, Đà Nẵng, Hội An...)"
               placeholderTextColor={colors.textMuted}
               style={[
                 typography.body,
                 styles.searchInput,
                 {
                   color: colors.textPrimary,
-                  backgroundColor: colors.surface,
-                  borderColor: layers.hairline,
+                  backgroundColor: colors.surfaceSubtle,
                 },
               ]}
               value={provinceQuery}
@@ -986,12 +755,8 @@ export function FeedScreen({
                     style={[
                       styles.provinceRow,
                       {
-                        backgroundColor: selected
-                          ? layers.amberTint
-                          : "transparent",
-                        borderColor: selected
-                          ? layers.amberBorder
-                          : layers.hairline,
+                        borderBottomColor: colors.border,
+                        backgroundColor: selected ? layers.amberTint : "transparent",
                       },
                     ]}
                   >
@@ -1055,13 +820,10 @@ export function FeedScreen({
             style={[
               styles.actionSheet,
               ELEVATION.sheet,
-              {
-                backgroundColor: colors.background,
-                borderColor: layers.hairline,
-              },
+              { backgroundColor: colors.surface },
             ]}
           >
-            <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
+            <View style={[styles.handle, { backgroundColor: colors.border }]} />
             <TactilePressable
               accessibilityLabel="Báo cáo câu chuyện này"
               accessibilityRole="button"
@@ -1071,10 +833,7 @@ export function FeedScreen({
                 setActionStory(null);
                 setReportStory(target);
               }}
-              style={[
-                styles.actionItem,
-                { backgroundColor: colors.surface, borderColor: layers.crimsonBorder },
-              ]}
+              style={[styles.actionItem, { borderBottomColor: colors.border }]}
             >
               <Text
                 style={[typography.bodySemiBold, { color: colors.alertMystery }]}
@@ -1082,7 +841,7 @@ export function FeedScreen({
                 Báo cáo câu chuyện
               </Text>
               <Text style={[typography.caption, { color: colors.textMuted }]}>
-                Có tùy chọn tạm ẩn ngay nếu nội dung liên quan đến bạn / nơi ở của bạn
+                Có tùy chọn tạm ẩn ngay nếu nội dung liên quan đến bạn
               </Text>
             </TactilePressable>
 
@@ -1098,13 +857,7 @@ export function FeedScreen({
                   setActionStory(null);
                   setBlockTarget(author);
                 }}
-                style={[
-                  styles.actionItem,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: layers.hairline,
-                  },
-                ]}
+                style={[styles.actionItem, { borderBottomColor: colors.border }]}
               >
                 <Text
                   style={[
@@ -1178,79 +931,6 @@ export function FeedScreen({
         }
         visible={shareStory !== null}
       />
-
-      {(() => {
-        const oracleProps: NightOracleModalProps = {
-          onClose: () => setOracleOpen(false),
-          onSelectStory: (picked) => {
-            setOracleOpen(false);
-            if (onSelectOracleStory !== undefined) {
-              onSelectOracleStory(picked);
-              return;
-            }
-            const matched = stories.find((s) => s.id === picked.id);
-            if (matched) {
-              onOpenStory(matched);
-              return;
-            }
-            onOpenStory({
-              id: picked.id,
-              slug: picked.slug,
-              title: picked.title,
-              category: picked.category,
-              origin_declaration: picked.origin_declaration ?? "ORAL_FOLKLORE",
-              location_type: picked.location_type ?? "FUZZY_ZONE",
-              province_code: picked.province_code,
-              province_name:
-                picked.province_name ??
-                PROVINCE_BY_CODE.get(picked.province_code)?.name ??
-                "Việt Nam",
-              ward_display_name:
-                picked.ward_display_name ?? picked.ward_or_commune_name ?? "",
-              ward_or_commune_name: picked.ward_or_commune_name,
-              place_label: picked.place_label ?? picked.province_name ?? "Việt Nam",
-              lat: picked.lat,
-              lng: picked.lng,
-              unlock_radius_m: picked.unlock_radius_m,
-              hook_preview_content: picked.hook_preview_content,
-              hook_preview: picked.hook_preview ?? picked.preview_excerpt,
-              word_count: picked.word_count ?? 450,
-              reading_time_sec: picked.reading_time_sec ?? 140,
-              cover_image_url: null,
-              author: {
-                id: "oracle-narrator",
-                username: "nguoi_ke",
-                display_name: "Người kể Nghe Kể",
-                avatar_url: null,
-                is_system_account: false,
-                is_founding_creator: true,
-                is_deleted: false,
-              },
-              reaction_count: 0,
-              comment_count: 0,
-              published_at: new Date().toISOString(),
-              viewer: {
-                unlock_state: picked.viewer?.unlock_state ?? picked.unlock_state ?? "LOCKED",
-                my_reaction: null,
-                bookmarked: false,
-              },
-            });
-          },
-          stories: resolvedOracleStories,
-          styleMode: mode,
-          unlockedStoryIds,
-          visible: oracleOpen,
-        };
-        if (renderNightOracleModal !== undefined) {
-          return renderNightOracleModal(oracleProps);
-        }
-        if (!oracleOpen) {
-          return null;
-        }
-        const { NightOracleModal } =
-          require("../quests/NightOracleModal") as typeof import("../quests/NightOracleModal");
-        return <NightOracleModal {...oracleProps} />;
-      })()}
     </SafeAreaView>
   );
 }
@@ -1260,103 +940,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topHeader: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 10,
     gap: 10,
-  },
-  titleLine: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  retentionBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  streakTrigger: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  streakDot: {
-    width: 9,
-    height: 9,
-    borderRadius: RADII.full,
-  },
-  streakCopy: {
-    flex: 1,
-    gap: 1,
-  },
-  tabularText: {
-    fontVariant: ["tabular-nums"],
-  },
-  oracleButton: {
-    minHeight: 40,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioStrip: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  radioStripIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioStripCopy: {
-    flex: 1,
-    gap: 1,
-  },
-  radioTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  radioTitleText: {
-    flex: 1,
-  },
-  tabBar: {
-    flexDirection: "row",
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 4,
-    gap: 4,
-  },
-  tabButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
+    borderBottomWidth: HAIRLINE_WIDTH,
   },
   filterStrip: {
     flexDirection: "row",
@@ -1364,51 +952,30 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 2,
   },
-  provinceChip: {
-    minHeight: 44,
+  filterChip: {
+    minHeight: 38,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  provinceDot: {
-    width: 7,
-    height: 7,
-    borderRadius: RADII.full,
-  },
-  categoryFilterChip: {
-    minHeight: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     alignItems: "center",
     justifyContent: "center",
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 96,
-    gap: 12,
+    paddingTop: 0,
   },
   centerState: {
     paddingVertical: 48,
     alignItems: "center",
     gap: 12,
   },
-  emptyCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 20,
+  emptyBlock: {
+    paddingHorizontal: 20,
+    paddingVertical: 32,
     gap: 12,
-    marginTop: 12,
   },
   primaryButton: {
-    minHeight: 48,
+    alignSelf: "flex-start",
+    minHeight: 44,
     borderRadius: RADII.full,
     borderCurve: "continuous",
     alignItems: "center",
@@ -1416,10 +983,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   secondaryButton: {
+    alignSelf: "flex-start",
     minHeight: 44,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
@@ -1444,16 +1011,13 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: RADII.sheet,
     borderTopRightRadius: RADII.sheet,
     borderCurve: "continuous",
-    borderTopWidth: HAIRLINE_WIDTH,
-    borderLeftWidth: HAIRLINE_WIDTH,
-    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
     gap: 12,
   },
   handle: {
-    width: 40,
+    width: 38,
     height: 4,
     borderRadius: RADII.full,
     alignSelf: "center",
@@ -1462,17 +1026,13 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingHorizontal: 14,
   },
   provinceRow: {
     minHeight: 48,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     paddingVertical: 10,
-    marginBottom: 8,
+    borderBottomWidth: HAIRLINE_WIDTH,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1486,26 +1046,21 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: RADII.sheet,
     borderTopRightRadius: RADII.sheet,
     borderCurve: "continuous",
-    borderTopWidth: HAIRLINE_WIDTH,
-    borderLeftWidth: HAIRLINE_WIDTH,
-    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 10,
+    gap: 4,
   },
   actionItem: {
     minHeight: 54,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 14,
     paddingVertical: 12,
+    borderBottomWidth: HAIRLINE_WIDTH,
     gap: 4,
   },
   cancelSheetButton: {
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 4,
   },
 });

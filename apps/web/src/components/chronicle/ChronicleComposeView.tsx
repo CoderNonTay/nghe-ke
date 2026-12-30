@@ -232,7 +232,7 @@ export function ChronicleComposeView({
       <div className="chr-cp-container">
         <header className="chr-cp-head">
           <div>
-            <p className="chr-cp-eyebrow chr-t-micro">Bàn Viết Ký Ức · 34 Tỉnh/Thành</p>
+            <p className="chr-cp-eyebrow chr-t-micro">Kể Chuyện · 34 Tỉnh/Thành</p>
             <h1 className="chr-cp-title chr-t-display">Kể Một Câu Chuyện Mới</h1>
           </div>
 
@@ -295,7 +295,7 @@ export function ChronicleComposeView({
                 <div className="chr-cp-step-head">
                   <span className="chr-cp-step-num chr-t-micro chr-tabular">01</span>
                   <h2 id="chr-cp-step-1" className="chr-cp-step-title chr-t-label">
-                    Chọn vị trí mờ trong 34 tỉnh/thành
+                    Chọn vị trí gắn chuyện
                   </h2>
                 </div>
 

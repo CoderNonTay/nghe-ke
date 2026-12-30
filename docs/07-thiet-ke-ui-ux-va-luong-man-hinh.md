@@ -1,6 +1,11 @@
 # ĐẶC TẢ THIẾT KẾ UI/UX & LUỒNG MÀN HÌNH — DỰ ÁN "NGHE KỂ"
 
-- **Phiên bản**: 2.5 (30/12/2026) — **Hệ Thống Chuyển Động Vật Lý Học Từ `suite.vita.day`, Hiệu Ứng Tương Tác & Tối Ưu Nút Bấm / Bố Cục Mobile (`TD-67`, Giữ Nguyên Bảng Màu `Giấy Dó` / `Đêm Phố Cổ`)**:
+- **Phiên bản**: 2.6 (30/12/2026) — **Tái thiết toàn diện Dư Địa Chí di sản & bản đồ kể chuyện thanh lịch theo [`docs/DESIGN_RULES.md`](./DESIGN_RULES.md) (`TD-68`)**:
+  - **Chế độ mặc định:** **Giấy Dó (Sáng)** `#F6F1E7`, bề mặt `#FDFBF7` / `#EFE8DA`, mực nho `#1E1915`, chữ phụ `#6B6056`, màu nhấn duy nhất Son ta / Đất nung `#9E3B28`, kẻ ngang mảnh `rgba(30,25,21,0.08)`.
+  - **Đêm Phố Cổ (Tối):** Tông nâu mực / gỗ mun ấm `#14110F`, bề mặt `#1D1815` / `#26201C`, chữ `#EFE7DA` / `#A39688`, nhấn vàng đồng ấm `#C98A3A` (cấm hoàn toàn slate/navy và `#F59E0B`).
+  - **Xóa bỏ để rõ ràng:** Gỡ tour hướng dẫn 11 bước (`WelcomeGuideModal`) thay bằng 1 dòng gợi ý `"Chạm vào một địa danh bất kỳ để đọc thử"`; giải phóng bản đồ (`>= 75%` thoáng, tối đa 2 nút tròn phải); trình đọc sách/tạp chí với Audio Bar đúng 1 hàng ngang đồng bộ theme + popover 5 giọng; bỏ banner `Dấu Đêm Hôm Nay / Quẻ Đêm 3D` & audio lặp ở `Feed`; lưới 2 cột tối giản cho Tủ Hiện Vật 3D; ẩn debug IP sau chạm 5 lần phiên bản; hợp nhất 1 nguồn đếm Hộ Chiếu 34 tỉnh (`computeCanonicalPassportSummary`).
+  - **Vô hiệu hóa:** Toàn bộ skill UI/UX cũ & quy tắc animation `suite.vita.day` (`TD-66`/`TD-67`).
+- **Phiên bản**: 2.5 (30/12/2026) — *(Đã thay thế bởi v2.6 / `docs/DESIGN_RULES.md`)* — **Hệ Thống Chuyển Động Vật Lý Học Từ `suite.vita.day`, Hiệu Ứng Tương Tác & Tối Ưu Nút Bấm / Bố Cục Mobile (`TD-67`, Giữ Nguyên Bảng Màu `Giấy Dó` / `Đêm Phố Cổ`)**:
   - **Bảo toàn 100% bảng màu cốt lõi `THEME_TOKENS` (*Giấy Dó* `#F7F3E8` & *Đêm Phố Cổ* `#121417`, nhấn Vàng Hổ Phách / Chàm Cổ / Đỏ Sơn Mài)**: chỉ tiếp thu kỹ nghệ chuyển động, hiệu ứng vật liệu, nút bấm xúc giác và kỷ luật bố cục từ `suite.vita.day` + `emil-design-eng` + `animate-expo`.
   - **Động cơ chuyển động UI-thread (`useNativeDriver: true`, 100% tôn trọng `useReducedMotion`)**:
     - Bổ sung 4 thông số lò xo chuẩn Vita trong `motion.ts` (`vitaSnappy`, `vitaBouncy`, `vitaSmooth`, `vitaGentle`), đường cong `VITA_STANDARD_EASING` (`cubic-bezier(0.24, 1, 0.4, 1)`) và lực cản dây chun logarit `computeRubberBandOffset` cho ngăn kéo.
@@ -62,16 +67,16 @@
 
 ### 1.1. Bảng Màu Chủ Đạo (Color Palette)
 
-| Vai trò màu | Chế độ Ban Ngày (*Giấy Dó Cổ*) | Chế độ Ban Đêm (*Đêm Sơn Mài* — Mặc định) | Ý nghĩa thị giác |
+| Vai trò màu | Chế độ Ban Ngày (*Giấy Dó* — Mặc định) | Chế độ Ban Đêm (*Đêm Phố Cổ*) | Ý nghĩa thị giác |
 | :--- | :---: | :---: | :--- |
-| **Nền chính (Background)** | `#ECE4D4` *(nền trang)* · bản đồ: biển `#DFD7C5`, đất `#F2ECE0`, mặt nước đô thị `#CFD9D7` | `#0A0D12` *(Sơn Then Đêm, bề mặt lì tương phản cao)* · bản đồ: biển `#070A0F`, đất `#10151B`, mặt nước đô thị `#060B11` | Đọc chữ lâu không mỏi mắt; bố cục địa đồ & chữ biên tập 2 lớp tách bạch rõ ràng; mặt nước đô thị tối sâu tạo nhận diện 0,5 giây. |
-| **Nền thẻ nổi (Surface/Card)** | `#F6F1E5` *(bề mặt giấy dó lì)* | `#12151C` *(Sơn Mài Đen)* · nổi `#181C25` | Phân lớp bằng 2 lớp bề mặt lì & viền mảnh `1px`, chỉ vàng quỳ `rgba(201,155,86,0.14)`. |
-| **Màu nhấn chính (Primary Accent)** | `#8F5D1E` *(Đồng Hun Cổ)* | `#C99B56` *(Vàng Quỳ đèn dầu)* | Tượng trưng cho **Đốm Lửa**, đèn truyện và cầu cổ. Dùng cho ánh sáng, chữ nhấn, chấm chỉ báo — **không tô khối nút**. |
-| **Màu nghi lễ (Niêm phong / Triện)** | `#9A2D22` *(Son Ta Cổ)* | `#A83429` *(Son Ta ấn sáp)*, chữ son trên nền tối `#E69486` | Ấn sáp 3D thật phá niêm phong 20%, dấu triện Hộ Chiếu 34 tỉnh, Drop-Cap. |
-| **Tín hiệu Thực địa (GPS)** | `#2A5C55` *(Chàm Cổ)* | `#4B7F78` *(Chàm Sương)*, chữ `#8CBAB2` | Chỉ dùng cho **vị trí của bạn và mở khóa thực địa miễn phí 0đ** — nét mảnh, không làm nút khối. Thay cho xanh lá cũ. |
-| **Chữ chính (Text Primary)** | `#1D1915` *(Mực Mộc Bản)* | `#EFE7D6` *(Vỏ Trứng)* | Không dùng `#000` / `#FFF` thuần. |
-| **Chữ phụ / Chữ mờ** | `#4E453B` / `#6A5F51` | `#B9AE9A` / `#8B8273` | Mô tả / metadata. |
-| **Nhãn Bí ẩn (đèn trên bản đồ)** | `#9A2D22` | `#D96857` | Đèn truyện *Truyền thuyết – Bí ẩn*. Lịch sử: `#8F5D1E` / `#DFBA7B`; Đời sống: `#52493F` / `#E9DFCB`. |
+| **Nền chính (Background)** | `#F6F1E7` *(Giấy Dó)* | `#14110F` *(Nâu mực ấm)* | Đọc chữ lâu không mỏi mắt; không dùng nền slate/navy. |
+| **Nền thẻ nổi (Surface/Card)** | `#FDFBF7` / `#EFE8DA` | `#1D1815` / `#26201C` | Phân lớp bằng độ sáng nhẹ & kẻ ngang mảnh, không viền đậm. |
+| **Màu nhấn chính (Primary Accent)** | `#9E3B28` *(Son ta / Đất nung)* | `#C98A3A` *(Vàng đồng ấm)* | Điểm nhấn duy nhất cho CTA chính và trạng thái chọn; cấm `#F59E0B`. |
+| **Đường kẻ ngăn cách mảnh** | `rgba(30, 25, 21, 0.08)` | `rgba(239, 231, 218, 0.09)` | Kẻ ngang `1px` kiểu sách/tạp chí. |
+| **Tín hiệu Thực địa (GPS)** | `#2A5C55` *(Chàm Cổ)* | `#8CBAB2` *(Chàm Sương Sáng)* | Chỉ dùng cho vị trí GPS và mở khóa thực địa miễn phí. |
+| **Chữ chính (Text Primary)** | `#1E1915` *(Mực nho)* | `#EFE7DA` *(Giấy ngà ấm)* | Không dùng `#000` / `#FFF` thuần. |
+| **Chữ phụ / Chữ mờ** | `#6B6056` | `#A39688` | Metadata, phụ đề, dòng hướng dẫn nối bằng dấu `·`. |
+| **Nhãn Bí ẩn** | `#9E3B28` | `#E07A68` | Đèn truyện *Truyền thuyết – Bí ẩn*. |
 
 > [!WARNING]
 > **Tương phản (đã đo theo công thức WCAG)**, trên nền thẻ nổi:

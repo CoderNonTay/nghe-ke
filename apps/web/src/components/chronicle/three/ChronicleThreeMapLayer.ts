@@ -88,8 +88,8 @@ function buildLandmarkGroup(spec: LandmarkSpec): {
     roughness: 0.4,
   });
   const glowMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    emissive: 0xf59e0b,
+    color: 0xc98a3a,
+    emissive: 0xc98a3a,
     emissiveIntensity: 0.9,
     roughness: 0.25,
   });
@@ -245,7 +245,7 @@ export class ChronicleThreeMapLayer {
       this.scene = new THREE.Scene();
       this.camera = new THREE.Camera();
 
-      this.hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x101822, 1.35);
+      this.hemiLight = new THREE.HemisphereLight(0xf6f1e7, 0x1d1815, 1.35);
       this.keyLight = new THREE.DirectionalLight(0xffe0b2, 1.9);
       this.keyLight.position.set(0.4, -0.6, 1.2);
       this.scene.add(this.hemiLight, this.keyLight);
@@ -268,8 +268,8 @@ export class ChronicleThreeMapLayer {
   private syncLights(): void {
     if (!this.hemiLight || !this.keyLight) return;
     if (this.state.theme === "night") {
-      this.hemiLight.color.setHex(0xffe9c8);
-      this.hemiLight.groundColor.setHex(0x0b111a);
+      this.hemiLight.color.setHex(0xefe7da);
+      this.hemiLight.groundColor.setHex(0x14110f);
       this.hemiLight.intensity = 1.35;
       this.keyLight.intensity = 1.85;
     } else {
@@ -361,8 +361,8 @@ export class ChronicleThreeMapLayer {
     const avgRadius = Math.max(0.000006, points[0].distanceTo(points[1]) * 0.012);
     const tubeGeo = new THREE.TubeGeometry(curve, 64, avgRadius, 8, false);
     const tubeMat = new THREE.MeshStandardMaterial({
-      color: this.state.theme === "night" ? 0xf59e0b : 0x9a4f12,
-      emissive: this.state.theme === "night" ? 0xd97706 : 0x7c3e0d,
+      color: this.state.theme === "night" ? 0xc98a3a : 0x9e3b28,
+      emissive: this.state.theme === "night" ? 0x9e3b28 : 0x7c2d1d,
       emissiveIntensity: 0.65,
       metalness: 0.45,
       roughness: 0.3,
@@ -401,7 +401,7 @@ export class ChronicleThreeMapLayer {
       const isActive =
         story.id === this.state.selectedStoryId || story.id === this.state.hoveredStoryId;
       const isUnlocked = story.viewer.unlock_state !== "LOCKED";
-      const color = isActive ? 0xfbbf24 : isUnlocked ? 0x8cbab2 : 0xc99b56;
+      const color = isActive ? 0xc98a3a : isUnlocked ? 0x8cbab2 : 0x9e3b28;
 
       const mat = new THREE.MeshStandardMaterial({
         color,

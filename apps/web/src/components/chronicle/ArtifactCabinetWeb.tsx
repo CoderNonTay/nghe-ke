@@ -152,43 +152,24 @@ export function ArtifactCabinetWeb({
       </header>
 
       <ul className="chr-artifacts__grid">
-        {visibleStates.map((item) => {
-          const ratio = Math.min(
-            1,
-            Math.max(0, item.progressCurrent / Math.max(1, item.progressTarget)),
-          );
-          return (
-            <li key={item.artifact.id}>
-              <button
-                type="button"
-                className={`chr-artifact-card${item.unlocked ? " is-unlocked" : ""}`}
-                data-tier={item.artifact.standTier}
-                onClick={() => setActiveId(item.artifact.id)}
-              >
-                <span className="chr-artifact-card__top">
-                  <span className="chr-artifact-card__seal" aria-hidden="true">
-                    <RegionalSealGlyph provinceCode={item.artifact.provinceCode} size={22} />
-                  </span>
-                  <span className={`chr-artifact-card__badge chr-t-micro${item.unlocked ? " is-open" : ""}`}>
-                    {item.unlocked ? "Đã sưu tầm" : `${item.progressCurrent}/${item.progressTarget}`}
-                  </span>
-                </span>
-
-                <span className="chr-artifact-card__title">{item.artifact.title}</span>
-                <span className="chr-artifact-card__origin chr-t-micro">
-                  {item.artifact.originRegion} · {STAND_TIER_LABEL[item.artifact.standTier]}
-                </span>
-                <span className="chr-artifact-card__rule chr-t-micro">
-                  {item.artifact.unlockRuleLabel}
-                </span>
-
-                <span className="chr-pp-meter-track" aria-hidden="true">
-                  <span className="chr-pp-meter-fill" style={{ transform: `scaleX(${ratio})` }} />
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {visibleStates.map((item) => (
+          <li key={item.artifact.id}>
+            <button
+              type="button"
+              className={`chr-artifact-card${item.unlocked ? " is-unlocked" : ""}`}
+              data-tier={item.artifact.standTier}
+              onClick={() => setActiveId(item.artifact.id)}
+            >
+              <span className="chr-artifact-card__icon" aria-hidden="true">
+                <RegionalSealGlyph provinceCode={item.artifact.provinceCode} size={42} />
+              </span>
+              <span className="chr-artifact-card__title">{item.artifact.title}</span>
+              <span className="chr-artifact-card__rule chr-t-micro">
+                {item.unlocked ? "Đã sưu tầm" : item.artifact.unlockRuleLabel}
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
 
       {activeEntry && inspectorSceneState && (

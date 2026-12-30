@@ -380,7 +380,7 @@ export function NightOracleModal({
                           <p className="chr-oracle-card__epigraph">“{epigraph}”</p>
                           <p className="chr-oracle-card__status">
                             {isLocked
-                              ? "Đọc thử 20% · Mở miễn phí 0đ khi đến tận nơi"
+                              ? "Đọc thử 20% · Mở miễn phí khi đến tận nơi"
                               : "Câu chuyện đã mở trong hành trình của bạn"}
                           </p>
                         </div>

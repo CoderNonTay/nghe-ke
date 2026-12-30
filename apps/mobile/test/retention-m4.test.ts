@@ -306,22 +306,19 @@ describe("M4 — Feed, Dấu Đêm Hôm Nay, Quẻ Đêm 3D & PerspectiveCard3D"
     expect(candidates[0]?.province_code).toBe("01");
   });
 
-  it("FeedScreen & StoryFeedCard tích hợp PerspectiveCard3D, Dấu Đêm Hôm Nay & NightOracleModal; app/(tabs)/feed.tsx gọi requireAuth + DAILY_CHECKIN", () => {
+  it("FeedScreen & StoryFeedCard tối giản kiểu tạp chí theo DESIGN_RULES.md (không banner Dấu Đêm / Quẻ Đêm)", () => {
     expect(typeof FeedScreen).toBe("function");
     const feedCardSrc = stripComments(readMobileFile("src/features/feed/StoryFeedCard.tsx"));
-    expect(feedCardSrc).toContain("PerspectiveCard3D");
+    expect(feedCardSrc).not.toContain("PerspectiveCard3D");
     expect(feedCardSrc).not.toContain("<Image");
 
     const feedScreenSrc = stripComments(readMobileFile("src/features/feed/FeedScreen.tsx"));
-    expect(feedScreenSrc).toContain("NightOracleModal");
-    expect(feedScreenSrc).toContain("Dấu Đêm Hôm Nay");
-    expect(feedScreenSrc).toContain("Quẻ Đêm 3D");
+    expect(feedScreenSrc).not.toContain("Dấu Đêm Hôm Nay");
+    expect(feedScreenSrc).not.toContain("Quẻ Đêm 3D");
+    expect(feedScreenSrc).not.toContain("radioStrip");
 
     const feedTabSrc = stripComments(readMobileFile("app/(tabs)/feed.tsx"));
-    expect(feedTabSrc).toContain("requireAuth");
-    expect(feedTabSrc).toContain("/quests/DAILY_CHECKIN/claim");
-    expect(feedTabSrc).toContain("/feed?tab=trending&limit=50");
-    expect(feedTabSrc).toContain("handleSandboxRequest");
+    expect(feedTabSrc).toContain("FeedScreen");
   });
 });
 
@@ -395,12 +392,11 @@ describe("M4 — Reader, NextStoryBreadcrumbs & khóa tuyệt đối 80% khi ch�
     expect(readerSrc).toContain("UnlockGate");
 
     const previewSheetSrc = stripComments(readMobileFile("src/features/story/PreviewSheet.tsx"));
-    expect(previewSheetSrc).toContain("PerspectiveCard3D");
+    expect(previewSheetSrc).not.toContain("PerspectiveCard3D");
     expect(previewSheetSrc).toContain("FadeOverlay");
-    expect(previewSheetSrc).toContain("UnlockGate");
 
     const unlockGateSrc = stripComments(readMobileFile("src/features/story/UnlockGate.tsx"));
-    expect(unlockGateSrc).toContain("PerspectiveCard3D");
+    expect(unlockGateSrc).not.toContain("PerspectiveCard3D");
     expect(unlockGateSrc).toContain("WaxSealHoldButton");
 
     const storyRouteSrc = stripComments(readMobileFile("app/story/[id].tsx"));
@@ -466,7 +462,7 @@ describe("M4 — Passport 34 tỉnh, Medallion3D, QuestStation 7 đêm & Profile
     const passportSrc = stripComments(readMobileFile("src/features/quests/PassportGrid.tsx"));
     expect(passportSrc).toContain("RegionalSealSvg");
     expect(passportSrc).toContain("Medallion3D");
-    expect(passportSrc).toContain("computeFogLightingState");
+    expect(passportSrc).toContain("computeCanonicalPassportSummary");
     expect(passportSrc).toContain("15 Bắc · 11 Trung · 8 Nam");
     expect(passportSrc).toContain("Mở bản đồ tỉnh");
     expect(passportSrc).toContain("Hoàng Sa");
@@ -498,11 +494,12 @@ describe("M4 — Passport 34 tỉnh, Medallion3D, QuestStation 7 đêm & Profile
     );
 
     const pocketSrc = stripComments(readMobileFile("src/features/pocket/PocketScreen.tsx"));
-    expect(pocketSrc).toContain("PerspectiveCard3D");
+    expect(pocketSrc).not.toContain("PerspectiveCard3D");
     expect(pocketSrc).toContain("StampSeal");
     expect(pocketSrc).toContain("onShareStory");
     expect(pocketSrc).toContain("Thẻ chia sẻ");
     expect(pocketSrc).toContain("Bưu thiếp");
+    expect(pocketSrc).not.toContain("đ Đốm Lửa");
 
     expect(typeof PocketScreen).toBe("function");
     const sampleShareable = buildPocketShareableStory(
@@ -561,7 +558,7 @@ describe("M4 — Passport 34 tỉnh, Medallion3D, QuestStation 7 đêm & Profile
 
     const stampSrc = stripComments(readMobileFile("src/features/pocket/StampSeal.tsx"));
     expect(stampSrc).toContain("secondaryField");
-    expect(stampSrc).toContain("#9A2D22");
+    expect(stampSrc).toContain("#9E3B28");
 
     const profileSrc = stripComments(readMobileFile("src/features/profile/ProfileScreen.tsx"));
     expect(profileSrc).toContain("SealAvatar");
@@ -778,7 +775,7 @@ describe("TD-59 M3 — Dư Địa Chí 34 tỉnh, Tủ Hiện Vật 3D, Sổ Tay
     const pocketRouteSrc = stripComments(readMobileFile("app/(tabs)/pocket.tsx"));
     expect(pocketRouteSrc).toContain("JourneyNotebookModal");
     expect(pocketRouteSrc).toContain("onPostcardGenerated");
-    expect(pocketRouteSrc).toContain("computeFogLightingState");
+    expect(pocketRouteSrc).toContain("computeCanonicalPassportSummary");
     expect(pocketRouteSrc).toContain("resolvePassportCellStatus");
 
     const profileRouteSrc = stripComments(readMobileFile("app/(tabs)/profile.tsx"));

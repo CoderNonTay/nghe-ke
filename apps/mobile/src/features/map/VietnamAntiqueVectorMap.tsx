@@ -186,8 +186,8 @@ function buildMobileAntiqueMapStyle(artStyle: AntiqueMapArtStyle, styleMode: "ni
           "text-padding": 4,
         },
         paint: {
-          "text-color": isNight ? "#E4CFA2" : "#3B2B1C",
-          "text-halo-color": isNight ? "rgba(10, 13, 18, 0.92)" : "rgba(246, 241, 229, 0.94)",
+          "text-color": isNight ? "#EFE7DA" : "#3B2B1C",
+          "text-halo-color": isNight ? "rgba(20, 17, 15, 0.92)" : "rgba(246, 241, 229, 0.94)",
           "text-halo-width": 1.6,
           "text-opacity": ["interpolate", ["linear"], ["zoom"], 5.4, 0.85, 10.6, 0.9, 11.4, 0],
         },
@@ -200,8 +200,8 @@ function buildMobileAntiqueMapStyle(artStyle: AntiqueMapArtStyle, styleMode: "ni
         filter: ["==", ["get", "layer"], "sovereignty_island"],
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 8, 4.2],
-          "circle-color": isNight ? "#E2BE7F" : "#8F5D1E",
-          "circle-stroke-color": isNight ? "#070A0F" : "#F6F1E5",
+          "circle-color": isNight ? "#C98A3A" : "#9E3B28",
+          "circle-stroke-color": isNight ? "#14110F" : "#F6F1E7",
           "circle-stroke-width": 1.1,
         },
       },
@@ -287,13 +287,13 @@ function buildMapLibreWebViewHtml(
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <style>${MAPLIBRE_ASSETS.maplibreCss}</style>
 <style>
-  html, body, #map { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#070A0F; -webkit-user-select:none; user-select:none; touch-action:none; }
+  html, body, #map { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#14110F; -webkit-user-select:none; user-select:none; touch-action:none; }
   .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right { display:none !important; }
   .nk-marker-btn { background:transparent; border:0; padding:0; margin:0; cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
-  .nk-pin-wrap { position:relative; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 2px 5px rgba(0,0,0,0.45)); transition:transform 160ms ease-out; }
+  .nk-pin-wrap { position:relative; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 2px 5px rgba(20,17,15,0.45)); transition:transform 160ms ease-out; }
   .nk-pin-wrap.is-selected { transform:scale(1.18) translateY(-3px); }
-  .nk-cluster-pill { min-width:34px; height:34px; padding:0 9px; border-radius:999px; border:1.5px solid rgba(201,155,86,0.75); background:rgba(18,21,28,0.92); color:#EFE7D6; font-family:sans-serif; font-size:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.42); }
-  .nk-cluster-pill.is-day { background:rgba(246,241,229,0.95); color:#1D1915; border-color:#8F5D1E; }
+  .nk-cluster-pill { min-width:34px; height:34px; padding:0 9px; border-radius:999px; border:1.5px solid rgba(201,138,58,0.72); background:rgba(29,24,21,0.94); color:#EFE7DA; font-family:sans-serif; font-size:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(20,17,15,0.42); }
+  .nk-cluster-pill.is-day { background:rgba(253,251,247,0.96); color:#1E1915; border-color:#9E3B28; }
   .nk-vignette { display:flex; flex-direction:column; align-items:center; pointer-events:none; }
   .nk-vignette-inner { display:flex; flex-direction:column; align-items:center; transform-origin:bottom center; transition:transform 180ms ease, opacity 180ms ease; pointer-events:auto; }
   .nk-vignette[data-visible="false"] .nk-vignette-inner { opacity:0 !important; visibility:hidden; pointer-events:none !important; }
@@ -301,13 +301,13 @@ function buildMapLibreWebViewHtml(
   .nk-sov-label { padding:2px 7px; border-radius:999px; font-family:serif; font-size:9.8px; white-space:nowrap; letter-spacing:0.15px; pointer-events:auto; transition:opacity 180ms ease; }
   .nk-sov-wrap[data-visible="false"] .nk-sov-label { opacity:0 !important; visibility:hidden; pointer-events:none !important; }
   .nk-vignette-label { margin-top:-3px; padding:1px 6px; border-radius:999px; font-family:serif; font-size:9.5px; white-space:nowrap; letter-spacing:0.2px; }
-  .nk-vignette-label.is-night { background:rgba(12,15,21,0.88); color:#E4CFA2; border:1px solid rgba(201,155,86,0.42); }
-  .nk-vignette-label.is-day { background:rgba(246,241,229,0.94); color:#3A2C1E; border:1px solid rgba(143,93,30,0.3); }
-  .nk-sov-label.is-night { background:rgba(12,16,22,0.88); color:#E4C488; border:1px solid rgba(201,155,86,0.52); }
-  .nk-sov-label.is-day { background:rgba(246,241,229,0.94); color:#6F4716; border:1px solid rgba(143,93,30,0.46); }
+  .nk-vignette-label.is-night { background:rgba(29,24,21,0.92); color:#EFE7DA; border:1px solid rgba(201,138,58,0.40); }
+  .nk-vignette-label.is-day { background:rgba(253,251,247,0.96); color:#1E1915; border:1px solid rgba(158,59,40,0.26); }
+  .nk-sov-label.is-night { background:rgba(29,24,21,0.92); color:#EFE7DA; border:1px solid rgba(201,138,58,0.48); }
+  .nk-sov-label.is-day { background:rgba(253,251,247,0.96); color:#9E3B28; border:1px solid rgba(158,59,40,0.42); }
   .nk-user-beacon { position:relative; width:44px; height:44px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
-  .nk-user-pulse { position:absolute; inset:4px; border-radius:50%; border:1.2px solid rgba(232,166,66,0.55); animation:nkPulse 2.6s ease-out infinite; }
-  .nk-user-glyph { position:relative; z-index:2; width:38px; height:38px; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 2px 7px rgba(201,155,86,0.48)); }
+  .nk-user-pulse { position:absolute; inset:4px; border-radius:50%; border:1.2px solid rgba(201,138,58,0.55); animation:nkPulse 2.6s ease-out infinite; }
+  .nk-user-glyph { position:relative; z-index:2; width:38px; height:38px; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 2px 7px rgba(201,138,58,0.48)); }
   @keyframes nkPulse { 0% { transform:scale(0.65); opacity:0.85; } 100% { transform:scale(1.55); opacity:0; } }
   @media (prefers-reduced-motion: reduce) {
     .nk-pin-wrap, .nk-vignette-inner, .nk-sov-label { transition:none !important; }
@@ -367,6 +367,20 @@ function buildMapLibreWebViewHtml(
   var userMarker = null;
   var emitTimer = null;
   var ignoreMoveUntil = 0;
+  var lastInteractAt = 0;
+
+  function notifyInteract() {
+    var now = Date.now();
+    if (now - lastInteractAt < 400) return;
+    lastInteractAt = now;
+    emit("MAP_INTERACTED", {});
+  }
+
+  var mapContainerEl = document.getElementById("map");
+  if (mapContainerEl) {
+    mapContainerEl.addEventListener("pointerdown", notifyInteract, { passive: true });
+    mapContainerEl.addEventListener("touchstart", notifyInteract, { passive: true });
+  }
 
   function makePatternData(kind, palette, artStyle, styleMode) {
     var size = 64;
@@ -380,7 +394,7 @@ function buildMapLibreWebViewHtml(
       ctx.fillRect(0, 0, size, size);
       if (artStyle === "inkwash") {
         for (var i = 0; i < 36; i++) {
-          ctx.fillStyle = dark ? "rgba(6,9,13,0.28)" : "rgba(42,48,54,0.12)";
+          ctx.fillStyle = dark ? "rgba(20,17,15,0.28)" : "rgba(42,48,54,0.12)";
           ctx.beginPath();
           ctx.arc((i * 37) % size, (i * 53) % size, 3 + (i % 4), 0, Math.PI * 2);
           ctx.fill();
@@ -728,6 +742,7 @@ function buildMapLibreWebViewHtml(
           }
           emit("MAP_READY", {});
         });
+        map.on("dragstart", notifyInteract);
         map.on("zoom", scheduleVignetteUpdate);
         map.on("move", scheduleVignetteUpdate);
         map.on("moveend", function() {
@@ -844,6 +859,7 @@ export function VietnamAntiqueVectorMap(props: VietnamAntiqueVectorMapProps) {
     onSelectCellCluster,
     onSelectPin,
     onFlyToIsland,
+    onMapInteract,
   } = props;
 
   const reduceMotion = useReducedMotion();
@@ -1093,6 +1109,8 @@ export function VietnamAntiqueVectorMap(props: VietnamAntiqueVectorMapProps) {
         setBridgeBooted(true);
       } else if (parsed.type === "MAP_READY") {
         setMapReady(true);
+      } else if (parsed.type === "MAP_INTERACTED") {
+        onMapInteract?.();
       } else if (parsed.type === "MAP_ERROR") {
         setFailed(true);
       } else if (parsed.type === "REGION_CHANGED") {
@@ -1137,6 +1155,7 @@ export function VietnamAntiqueVectorMap(props: VietnamAntiqueVectorMapProps) {
     [
       camera.zoom,
       onFlyToIsland,
+      onMapInteract,
       onRegionDidChange,
       onSelectCellCluster,
       onSelectPin,

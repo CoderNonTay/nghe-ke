@@ -10,7 +10,6 @@ import {
   normalizeVietnameseSearch,
   PROVINCE_BY_CODE,
 } from "../demo/demo-data";
-import { handleCardTiltPointerLeave, handleCardTiltPointerMove } from "./data/card-tilt";
 import { RegionalSealGlyph } from "./data/RegionalSealGlyphs";
 import { resolveStoryArtwork } from "./data/story-artwork";
 import {
@@ -71,12 +70,8 @@ export function ChronicleFeedView({
   selectedStoryId,
   activeProvinceCode,
   focusCoords,
-  reducedMotion = false,
-  dailyCheckin,
-  onClaimDailyCheckin,
   onSelectStory,
   onSelectProvince,
-  onOpenOracle,
 }: ChronicleFeedViewProps) {
   const [stream, setStream] = useState<FeedStreamId>("nearby");
   const [query, setQuery] = useState("");
@@ -203,38 +198,6 @@ export function ChronicleFeedView({
           </div>
 
           <div className="chr-ed-toolbar-actions">
-            {dailyCheckin && (
-              <button
-                type="button"
-                className={`chr-checkin-pill chr-t-label chr-tabular${dailyCheckin.completedToday ? " is-done" : ""}`}
-                disabled={dailyCheckin.claiming || dailyCheckin.completedToday}
-                onClick={onClaimDailyCheckin}
-              >
-                <span className="chr-checkin-pill__flame" aria-hidden="true" />
-                <span>Dấu Đêm Hôm Nay</span>
-                <span className="chr-checkin-pill__streak">
-                  {dailyCheckin.currentStreak}/{dailyCheckin.targetStreak}
-                </span>
-                <span className="chr-checkin-pill__badge">
-                  {dailyCheckin.completedToday
-                    ? "Đã thắp"
-                    : dailyCheckin.claiming
-                      ? "Đang thắp…"
-                      : `+${dailyCheckin.rewardDomLua}`}
-                </span>
-              </button>
-            )}
-
-            {onOpenOracle && (
-              <button
-                type="button"
-                className="chr-ed-oracle-btn chr-t-label"
-                onClick={onOpenOracle}
-              >
-                <span>Quẻ Đêm 3D</span>
-              </button>
-            )}
-
             <div className="chr-ed-search">
               <SearchIcon size={15} className="chr-ed-search-icon" />
               <label htmlFor="chr-editorial-search" className="chr-sr-only">
@@ -368,43 +331,13 @@ export function ChronicleFeedView({
           <>
             {heroStory && heroArt && (
               <article
-                className={`chr-ed-hero chr-tilt-card${heroStory.id === selectedStoryId ? " is-selected" : ""}`}
+                className={`chr-ed-hero${heroStory.id === selectedStoryId ? " is-selected" : ""}`}
                 data-cat={heroStory.category}
-                onPointerMove={(e) => handleCardTiltPointerMove(e, reducedMotion)}
-                onPointerLeave={handleCardTiltPointerLeave}
               >
-                <div className="chr-ed-hero-plate">
-                  <div className="chr-ed-hero-badges">
-                    <span className="chr-ed-media-pill chr-t-micro">
-                      <span
-                        className="chr-cat-dot"
-                        style={{ backgroundColor: categoryCssVar(heroStory.category) }}
-                        aria-hidden="true"
-                      />
-                      {CHRONICLE_CANONICAL_CATEGORIES[heroStory.category]}
-                    </span>
-                    <span
-                      className={`chr-ed-seal-pill chr-t-micro${heroStory.viewer.unlock_state !== "LOCKED" ? " is-open" : ""}`}
-                    >
-                      {heroStory.viewer.unlock_state !== "LOCKED" ? "Đã khai ấn" : "Đọc thử 20%"}
-                    </span>
-                  </div>
-
-                  <div className="chr-ed-hero-monograph" aria-hidden="true">
-                    <span className="chr-ed-hero-seal">
-                      <RegionalSealGlyph provinceCode={heroStory.province_code} size={42} />
-                    </span>
-                    <span className="chr-ed-hero-monogram">{heroArt.monogram}</span>
-                    <span className="chr-ed-hero-region chr-t-micro">{heroArt.regionBadge}</span>
-                    <span className="chr-ed-hero-coords chr-t-micro chr-tabular">
-                      {heroArt.coordLabel}
-                    </span>
-                  </div>
-                </div>
-
                 <div className="chr-ed-hero-body">
                   <p className="chr-ed-hero-kicker chr-t-micro">
-                    Tiêu điểm đêm nay · {heroStory.province_name}
+                    {CHRONICLE_CANONICAL_CATEGORIES[heroStory.category]} · {heroStory.province_name} ·{" "}
+                    {heroStory.viewer.unlock_state !== "LOCKED" ? "Đã mở" : "Đọc thử 20%"}
                   </p>
                   <h2 className="chr-ed-hero-title">
                     <button
@@ -416,25 +349,22 @@ export function ChronicleFeedView({
                     </button>
                   </h2>
 
-                  <p className="chr-ed-hero-place chr-t-label">
-                    <MapPinIcon size={14} />
-                    <span>
-                      {heroStory.place_label} · {heroStory.ward_display_name}
-                    </span>
-                    {stream === "nearby" && distanceByStoryId.has(heroStory.id) && (
-                      <span className="chr-tabular">
-                        · {formatDistanceVi(distanceByStoryId.get(heroStory.id) ?? 0)}
-                      </span>
-                    )}
-                  </p>
-
                   {heroStory.hook_preview_content && (
                     <p className="chr-ed-hero-excerpt">{heroStory.hook_preview_content}</p>
                   )}
 
                   <div className="chr-ed-hero-foot">
                     <div className="chr-ed-hero-byline chr-t-label chr-tabular">
+                      <MapPinIcon size={13} />
+                      <span>{heroStory.place_label}</span>
+                      <span aria-hidden="true">·</span>
                       <span>{formatAuthorDisplay(heroStory.author)}</span>
+                      {stream === "nearby" && distanceByStoryId.has(heroStory.id) && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatDistanceVi(distanceByStoryId.get(heroStory.id) ?? 0)}</span>
+                        </>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span>{formatReadingMinutes(heroStory.reading_time_sec)}</span>
                     </div>
@@ -443,7 +373,7 @@ export function ChronicleFeedView({
                       className="chr-ed-hero-cta chr-t-label"
                       onClick={() => onSelectStory(heroStory)}
                     >
-                      {heroStory.viewer.unlock_state !== "LOCKED" ? "Đọc trọn vẹn →" : "Đọc 20% →"}
+                      {heroStory.viewer.unlock_state !== "LOCKED" ? "Đọc tiếp" : "Đọc thử 20%"}
                     </button>
                   </div>
                 </div>
@@ -452,35 +382,22 @@ export function ChronicleFeedView({
 
             {visibleGridStories.length > 0 && (
               <ul className="chr-ed-grid">
-                {visibleGridStories.map((story, idx) => {
-                  const art = resolveStoryArtwork(story, {
-                    variantIndex: heroStory ? idx + 1 : idx,
-                  });
+                {visibleGridStories.map((story) => {
                   const isUnlocked = story.viewer.unlock_state !== "LOCKED";
                   const distKm = distanceByStoryId.get(story.id);
                   return (
                     <li key={story.id}>
                       <article
-                        className={`chr-ed-card chr-tilt-card${story.id === selectedStoryId ? " is-selected" : ""}`}
+                        className={`chr-ed-card${story.id === selectedStoryId ? " is-selected" : ""}`}
                         data-cat={story.category}
-                        onPointerMove={(e) => handleCardTiltPointerMove(e, reducedMotion)}
-                        onPointerLeave={handleCardTiltPointerLeave}
                       >
                         <div className="chr-ed-card-body">
-                          <div className="chr-ed-card-top">
-                            <div className="chr-ed-card-kicker chr-t-micro">
-                              <span
-                                className="chr-cat-dot"
-                                style={{ backgroundColor: categoryCssVar(story.category) }}
-                                aria-hidden="true"
-                              />
-                              <span>{CATEGORY_META[story.category].shortLabel}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="chr-ed-card-prov-name">{story.province_name}</span>
-                            </div>
-                            <span className={`chr-ed-card-seal chr-t-micro${isUnlocked ? " is-open" : ""}`}>
-                              {isUnlocked ? "Đã mở" : "20%"}
-                            </span>
+                          <div className="chr-ed-card-kicker chr-t-micro">
+                            <span>{CATEGORY_META[story.category].shortLabel}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{story.province_name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{isUnlocked ? "Đã mở" : "Đọc thử 20%"}</span>
                           </div>
 
                           <h3 className="chr-ed-card-title">
@@ -497,22 +414,15 @@ export function ChronicleFeedView({
                             <p className="chr-ed-card-excerpt">{story.hook_preview_content}</p>
                           )}
 
-                          <div className="chr-ed-card-foot chr-t-label chr-tabular">
-                            <span className="chr-ed-card-place">
-                              <MapPinIcon size={12} />
-                              <span>{story.place_label}</span>
+                          <div className="chr-ed-card-foot chr-t-micro chr-tabular">
+                            <span>
+                              {story.place_label} · {formatAuthorDisplay(story.author)}
                             </span>
                             <span>
                               {stream === "nearby" && distKm !== undefined
                                 ? formatDistanceVi(distKm)
                                 : formatReadingMinutes(story.reading_time_sec)}
                             </span>
-                          </div>
-
-                          <div className="chr-ed-card-meta-foot chr-t-micro chr-tabular">
-                            <span>{formatAuthorDisplay(story.author)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{art.monogram} · {art.coordLabel}</span>
                           </div>
                         </div>
                       </article>

@@ -5,10 +5,11 @@ import {
   buildJourneyNotebook,
   BUSINESS_RULES,
   DEFAULT_ANTIQUE_MAP_ART_STYLE,
+  type PassportProgressSummary,
   VIETNAM_PROVINCES,
 } from "@nghe-ke/shared";
 // biome-ignore lint/correctness/noUnusedImports: Vitest dùng classic JSX transform cần React ở runtime
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { FlameIcon, MoonIcon, PassportIcon, SunIcon } from "../demo/DemoIcons";
 import { WALLET_TX_LABELS } from "../demo/demo-data";
 import type { ChronicleProfileViewProps } from "./types";
@@ -48,6 +49,10 @@ function formatTxTimeVi(iso: string): string {
   }
 }
 
+type ExtendedProfileProps = ChronicleProfileViewProps & {
+  passportSummary?: PassportProgressSummary;
+};
+
 export function ChronicleProfileView({
   theme,
   onChangeTheme,
@@ -62,20 +67,22 @@ export function ChronicleProfileView({
   wallet,
   ledger,
   passport,
+  passportSummary,
   stories = [],
   trails = [],
   postcardArchive = [],
   onOpenPassport,
   onOpenArtifacts,
   onOpenQuests,
-}: ChronicleProfileViewProps) {
+}: ExtendedProfileProps) {
+  const [versionTapCount, setVersionTapCount] = useState(0);
   const safeDisplayName = sanitizeDisplayName(displayName);
   const safeUsername = sanitizeUsername(username);
   const balance = wallet?.dom_lua_balance ?? 0;
   const cap = wallet?.dom_lua_cap ?? BUSINESS_RULES.DOM_LUA_BALANCE_CAP;
   const balanceRatio = Math.min(1, Math.max(0, balance / Math.max(1, cap)));
-  const visited = passport?.visited ?? 0;
-  const total = passport?.total ?? VIETNAM_PROVINCES.length;
+  const visited = passportSummary?.illuminatedCount ?? passport?.visited ?? 0;
+  const total = passportSummary?.totalProvinces ?? passport?.total ?? VIETNAM_PROVINCES.length;
 
   const activeMapArtMeta =
     ANTIQUE_MAP_ART_STYLES.find((item) => item.id === mapArtStyle) ?? ANTIQUE_MAP_ART_STYLES[2];
@@ -226,7 +233,7 @@ export function ChronicleProfileView({
                 <span className="chr-pr-nav-copy">
                   <strong className="chr-t-card">Sổ Hộ Chiếu 34 Tỉnh/Thành</strong>
                   <span className="chr-t-label chr-tabular">
-                    {visited}/{total} tỉnh, thành đã đóng triện · Riêng tư tuyệt đối
+                    {visited}/{total} tỉnh, thành đã sáng đèn
                   </span>
                 </span>
                 <span className="chr-pr-nav-arrow" aria-hidden="true">
@@ -253,10 +260,9 @@ export function ChronicleProfileView({
             </article>
 
             <aside className="chr-pr-privacy-card" aria-label="Cam kết quyền riêng tư vị trí">
-              <p className="chr-t-micro chr-cp-eyebrow">Quyền riêng tư &amp; dữ liệu vị trí</p>
+              <p className="chr-t-micro chr-cp-eyebrow">Quyền riêng tư</p>
               <p className="chr-t-body">
-                Nghe Kể không lưu lịch sử di chuyển của bạn — hệ thống chỉ đối chiếu một lần quét gần
-                nhất để mở khóa thực địa 0đ, và không bao giờ hiển thị tọa độ gốc hay số điện thoại.
+                Nghe Kể không lưu lịch sử di chuyển và không bao giờ hiển thị tọa độ gốc.
               </p>
             </aside>
           </div>
@@ -265,7 +271,7 @@ export function ChronicleProfileView({
             <article className="chr-pr-card chr-pr-wallet-card">
               <div className="chr-pr-wallet-top">
                 <div>
-                  <p className="chr-cp-eyebrow chr-t-micro">Ví Đốm Lửa · Miễn phí 0đ</p>
+                  <p className="chr-cp-eyebrow chr-t-micro">Ví Đốm Lửa · Hoàn toàn miễn phí</p>
                   <div className="chr-pr-wallet-figure chr-tabular">
                     <FlameIcon size={22} className="chr-pr-wallet-flame" />
                     <strong>{wallet ? balance : "—"}</strong>
@@ -286,8 +292,7 @@ export function ChronicleProfileView({
               </div>
 
               <p className="chr-pr-wallet-note chr-t-label">
-                Mở khóa từ xa {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa/truyện, hoặc đặt chân đến
-                tận nơi mở miễn phí 0đ kèm ấn triện Hộ Chiếu. Trần tích lũy tối đa {cap} Đốm Lửa.
+                Mở từ xa bằng {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa hoặc mở miễn phí tại chỗ.
               </p>
             </article>
 
@@ -299,7 +304,7 @@ export function ChronicleProfileView({
 
               {ledger.length === 0 ? (
                 <p className="chr-pr-ledger-empty chr-t-body">
-                  Chưa có biến động Đốm Lửa gần đây. Ghé Trạm Đốm Lửa để thắp đèn nhận thưởng miễn phí 0đ mỗi ngày.
+                  Chưa có biến động Đốm Lửa gần đây.
                 </p>
               ) : (
                 <ul className="chr-pr-ledger-list">
@@ -335,7 +340,7 @@ export function ChronicleProfileView({
               <h2 className="chr-t-title">Dấu Ấn &amp; Mốc Khám Phá ({notebook.travelerRankTitle})</h2>
             </div>
             <span className="chr-t-micro chr-tabular">
-              {notebook.illuminatedProvincesCount}/34 tỉnh sáng đèn · {notebook.completedTrailsCount} tuyến hoàn tất
+              {visited}/{total} tỉnh sáng đèn · {notebook.completedTrailsCount} tuyến hoàn tất
             </span>
           </header>
 
@@ -417,6 +422,21 @@ export function ChronicleProfileView({
             </div>
           </div>
         </section>
+
+        <footer className="chr-pr-version-footer">
+          <button
+            type="button"
+            className="chr-pr-version-btn chr-t-micro"
+            onClick={() => setVersionTapCount((c) => c + 1)}
+          >
+            Nghe Kể · Phiên bản 1.0 (Phase 1A)
+          </button>
+          {versionTapCount >= 5 && (
+            <p className="chr-pr-debug-note chr-t-micro chr-tabular">
+              Chẩn đoán kỹ thuật đã mở · Hộ chiếu đồng bộ {visited}/{total} tỉnh
+            </p>
+          )}
+        </footer>
       </div>
     </section>
   );

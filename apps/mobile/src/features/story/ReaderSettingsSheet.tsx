@@ -34,7 +34,7 @@ const LINE_HEIGHT_LABELS: Readonly<Record<ReaderLineHeightMultiplier, string>> =
 };
 
 /**
- * Tấm chỉnh nền đọc (Giấy Dó / Sáng / Đêm Khuya), 5 cỡ chữ (16-24 pt) và giãn dòng (docs/15 S2-04).
+ * Tấm chỉnh nền đọc (Giấy Dó / Sáng / Đêm Phố Cổ), 5 cỡ chữ (16-24 pt) và giãn dòng (docs/15 S2-04).
  */
 export function ReaderSettingsSheet({
   visible,
@@ -92,7 +92,6 @@ export function ReaderSettingsSheet({
               styles.previewCard,
               {
                 backgroundColor: activeTheme.background,
-                borderColor: layers.hairline,
               },
             ]}
           >
@@ -296,7 +295,6 @@ const styles = StyleSheet.create({
   previewCard: {
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     padding: 16,
   },
   section: {
@@ -346,20 +344,6 @@ const styles = StyleSheet.create({
     borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
-  },
-  lineHeightRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  lineHeightChip: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: RADII.sm,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
   },
   doneButton: {
     minHeight: 48,

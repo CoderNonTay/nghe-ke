@@ -326,8 +326,9 @@ describe("M2 — Nghi lễ Khai Ấn WaxSealHoldButton & Giảm chuyển động
       "utf8",
     );
     expect(unlockGateSrc).toContain("WaxSealHoldButton");
-    expect(unlockGateSrc).toContain("Mở chỉ đường tới vùng truyện");
-    expect(unlockGateSrc).toContain("Giữ triện mở bằng");
+    expect(unlockGateSrc).toContain("Mở chỉ đường");
+    expect(unlockGateSrc).toContain("gpsOption.ctaLabel");
+    expect(unlockGateSrc).toContain("domLuaOption.ctaLabel");
   });
 
   it("hành vi nhấn giữ < 950ms rồi thả tự thu hồi và KHÔNG gọi onCommit", () => {
@@ -452,7 +453,6 @@ describe("M2 — Bản đồ khởi tạo tập trung, Hoàng Sa/Trường Sa & 
     expect(mapScreenSrc).toContain("MONOGRAPH_METRICS.mapTopBarMaxHeight");
     expect(mapScreenSrc).toContain("Phóng to xem ghim (14.5×)");
     expect(mapScreenSrc).toContain("Toàn cảnh VN");
-    expect(mapScreenSrc).toMatch(/>\s*VN\s*</);
     expect(mapScreenSrc).toContain("SOVEREIGNTY_LABELS");
     expect(mapScreenSrc).toContain("topOverlayHeight");
     expect(mapScreenSrc).toContain('overflow: "hidden"');

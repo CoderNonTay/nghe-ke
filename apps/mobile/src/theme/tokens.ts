@@ -1,33 +1,34 @@
 /**
- * Bảng màu & token thiết kế Cartographic Editorial Monograph ("Giấy Dó" / "Đêm Phố Cổ", docs/07 mục 1).
+ * Bảng màu & token thiết kế Nghe Kể (nguồn chân lý: docs/DESIGN_RULES.md).
  *
- * Quy tắc tương phản (test/tokens.test.ts kiểm tự động):
- * - Mọi màu dùng cho CHỮ THƯỜNG phải đạt ≥ 4,5:1 trên nền của chế độ đó.
- * - day.primaryAccent (#C86D1F) chỉ đạt ~3,3:1 trên Giấy Dó → CHỈ dùng cho biểu tượng, viền, chữ đậm ≥ 17 px.
- *   Chữ nhấn trên nền sáng dùng day.primaryAccessible (#9A4F12).
+ * - Giấy Dó (Sáng) là chế độ mặc định khi mở app lần đầu.
+ * - Đêm Phố Cổ (Tối) là tông nâu mực/gỗ mun ấm (#14110F / #1D1815 / #C98A3A).
+ * - Tuyệt đối cấm nền slate/navy và vàng cam neon.
  */
 export const THEME_TOKENS = {
   day: {
-    background: "#F7F3E8", // Giấy Dó
-    surface: "#FFFDF9",
-    primaryAccent: "#C86D1F", // Vàng Hổ Phách — biểu tượng, chữ lớn
-    primaryAccessible: "#9A4F12", // chữ nhấn, nút chính trên nền sáng
-    secondaryField: "#2A5C55", // Chàm Cổ — đang ở trong vùng mở khóa
-    textPrimary: "#1F2328",
-    textMuted: "#5B5F66",
-    border: "#E2DCCB",
-    alertMystery: "#991B1B", // Đỏ Sơn Mài
+    background: "#F6F1E7", // Giấy Dó
+    surface: "#FDFBF7", // Bề mặt nâng sáng nhẹ
+    surfaceSubtle: "#EFE8DA", // Bề mặt phụ (dải audio, chip nhẹ)
+    primaryAccent: "#9E3B28", // Son ta / Đất nung — màu nhấn duy nhất
+    primaryAccessible: "#9E3B28", // Tương phản 6,00:1 trên Giấy Dó
+    secondaryField: "#2A5C55", // Chàm Cổ — tín hiệu thực địa GPS
+    textPrimary: "#1E1915", // Mực nho
+    textMuted: "#6B6056", // Chữ phụ
+    border: "rgba(30, 25, 21, 0.08)", // Đường kẻ ngăn cách mảnh
+    alertMystery: "#9E3B28", // Son ta
   },
   night: {
-    background: "#121417", // Đêm Phố Cổ
-    surface: "#1C2026",
-    primaryAccent: "#F59E0B", // Ánh Đèn Lồng Ấm
-    primaryAccessible: "#F59E0B",
-    secondaryField: "#8CBAB2", // Chàm Sương Sáng — đạt ≥ 4,5:1 trên Đêm Phố Cổ & Sơn Mài
-    textPrimary: "#EAE6DF",
-    textMuted: "#9CA3AF",
-    border: "#2C313A",
-    alertMystery: "#EF4444",
+    background: "#14110F", // Đêm Phố Cổ (nâu mực ấm)
+    surface: "#1D1815", // Gỗ mun ấm
+    surfaceSubtle: "#26201C", // Bề mặt phụ
+    primaryAccent: "#C98A3A", // Vàng đồng ấm / đèn lồng trầm
+    primaryAccessible: "#C98A3A", // Tương phản 6,02:1 trên #1D1815
+    secondaryField: "#8CBAB2", // Chàm Sương Sáng — tín hiệu thực địa GPS
+    textPrimary: "#EFE7DA", // Giấy ngà ấm
+    textMuted: "#A39688", // Chữ phụ ấm
+    border: "rgba(239, 231, 218, 0.10)", // Đường kẻ mảnh
+    alertMystery: "#E07A68", // Đất nung sáng ấm
   },
   /** Tên họ phông đăng ký trong app/_layout.tsx (Lora, Be Vietnam Pro — giấy phép SIL OFL 1.1). */
   fonts: {

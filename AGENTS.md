@@ -12,7 +12,7 @@ Nghe Kể là mạng xã hội kể chuyện gắn với địa điểm ở Vi�
 | Việc của từng Sprint (mã `S<n>-<nn>`) & thiết kế code chi tiết | `docs/08-ke-hoach-trien-khai-sprint-va-kiem-thu.md`, `docs/15-ke-hoach-code-chi-tiet.md` |
 | Kế hoạch Go-Live, cấu hình VPS Việt Nam, duyệt Store & Rollback | `docs/16-ke-hoach-golive-chi-tiet.md` |
 | Kiểm duyệt: ngưỡng, prompt, rubric | `docs/11-chinh-sach-noi-dung-va-rubric-kiem-duyet.md` |
-| Giao diện, lời nhắn & nguồn tile bản đồ | `docs/07-thiet-ke-ui-ux-va-luong-man-hinh.md`, `docs/10a-danh-gia-nguon-tile-ban-do.md` |
+| Giao diện, màu sắc & luật chống AI slop (nguồn chân lý duy nhất) | `docs/DESIGN_RULES.md`, `docs/07-thiet-ke-ui-ux-va-luong-man-hinh.md`, `docs/10a-danh-gia-nguon-tile-ban-do.md` |
 | Ràng buộc pháp lý & quy trình tự làm thủ tục 100% | `docs/09-phap-ly-va-tuan-thu.md`, `docs/09a-so-tay-tu-lam-thu-tuc-phap-ly.md` |
 | Việc tồn đọng, việc phát sinh, việc chờ quyết | `CHECKLIST-TON-DONG.md` |
 
@@ -33,13 +33,14 @@ Mục lục đầy đủ và bảng "tài liệu nào quyết định khi mâu t
 11. **Endpoint đặt đúng tên ở `docs/06` mục 5.** Cần endpoint mới thì thêm vào `docs/06` trước.
 12. **Luôn cập nhật `CHECKLIST-TON-DONG.md`.** Đọc file này khi bắt đầu phiên. Xong một việc `TD-xx` (đã kiểm chứng) thì đánh dấu `[x]` kèm ngày ngay trong cùng commit. Phát sinh việc mới, việc làm dở hoặc việc chờ quyết thì thêm dòng với mã `TD-xx` kế tiếp. Chi tiết ở phần "Quy tắc dùng file này" đầu file.
 
-## Quy trình thiết kế giao diện & chặn lỗi trải nghiệm (UX vs Visual)
+## Quy trình thiết kế giao diện (Khóa theo `docs/DESIGN_RULES.md`)
 
-Các trang kiểu Awwwards thường rất đẹp nhưng dễ hy sinh khả năng sử dụng nếu bê nguyên sang ứng dụng thực tế. Quy trình hiệu quả nhất là tách riêng nguồn học UX và nguồn học Visual:
+Toàn bộ skill UI/UX cũ, rule thiết kế mặc định trước đây và các quy tắc animation học từ `suite.vita.day` đã được **gỡ bỏ / vô hiệu hóa** ngày 2026-12-30.
 
-1. **Học luồng tương tác (UX Flow):** Dùng Mobbin MCP hoặc `/design-ref` để xem cách các app top đầu xử lý luồng nhập liệu, phân cấp thông tin và điều hướng.
-2. **Trích xuất ngôn ngữ thị giác (Visual DNA):** Lấy file mẫu từ `awesome-design-md` hoặc chạy `/taste [url]` (cùng Playwright MCP) trên 1–2 trang web bạn thấy ấn tượng nhất để rút ra nguyên tắc phối màu, khoảng trống và nhịp điệu chữ.
-3. **Chặn lỗi trải nghiệm trước khi ship:** Chạy `ux-audit` (Review Mode) hoặc `eagle-ux-review` để rà lại toàn bộ luồng, đảm bảo hiệu ứng đẹp mắt không làm mờ CTA chính, không tăng thao tác thừa và giữ tốt trên màn hình điện thoại.
+1. **Nguồn chân lý duy nhất:** Mọi màn hình Mobile (`apps/mobile`) và Web (`apps/web` `/demo`) tuân thủ tuyệt đối [`docs/DESIGN_RULES.md`](docs/DESIGN_RULES.md).
+2. **Nguyên tắc:** **Xóa bớt để rõ ràng, không cộng dồn.** Dừng thêm tính năng mới và dừng nhồi hiệu ứng animation.
+3. **Chế độ mặc định:** Giấy Dó (`#F6F1E7`, bề mặt `#FDFBF7` / `#EFE8DA`, chữ `#1E1915` / `#6B6056`, nhấn `#9E3B28`); Đêm Phố Cổ dùng tông nâu mực / gỗ mun ấm (`#14110F` / `#1D1815` / `#C98A3A`), cấm slate/navy và cấm `#F59E0B`.
+4. **Kiểm định trực quan:** Chụp ảnh kiểm chứng các màn hình lõi và đối chiếu trực tiếp checklist trong `docs/DESIGN_RULES.md` trước khi báo xong.
 
 ## Điều phối đa luồng: Antigravity (3 luồng Gemini) & Claude (Sonnet / Opus)
 

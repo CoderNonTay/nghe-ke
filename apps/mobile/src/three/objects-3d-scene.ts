@@ -217,8 +217,8 @@ export function mountMedallion3DScene(params: {
           : 0x9a2d22
         : status === "remote_unlocked"
           ? isNight
-            ? 0xf59e0b
-            : 0x9a4f12
+            ? 0xc98a3a
+            : 0x9e3b28
           : isNight
             ? 0x3b4252
             : 0x9ca3af;
@@ -232,20 +232,20 @@ export function mountMedallion3DScene(params: {
             ? "#251F14"
             : "#FCF8EE"
           : isNight
-            ? "#161A22"
-            : "#F3EFE5";
+            ? "#1D1815"
+            : "#EFE8DA";
     const crestHex =
       status === "field_stamped"
         ? isNight
-          ? "#F5C26B"
-          : "#9A2D22"
+          ? "#C98A3A"
+          : "#9E3B28"
         : status === "remote_unlocked"
           ? isNight
-            ? "#F59E0B"
-            : "#9A4F12"
+            ? "#C98A3A"
+            : "#9E3B28"
           : isNight
-            ? "#9CA3AF"
-            : "#5B5F66";
+            ? "#A39688"
+            : "#6B6056";
 
     rimMat.color.setHex(rimHex);
     rimMat.metalness = status === "unexplored" ? 0.25 : 0.8;
@@ -474,7 +474,7 @@ export function mountOracle3DScene(params: {
   const key = new DirectionalLight(0xfde68a, 1.4);
   key.position.set(3, 5, 4);
   scene.add(key);
-  const lamp = new PointLight(0xf59e0b, 1.6, 10);
+  const lamp = new PointLight(0xc98a3a, 1.6, 10);
   lamp.position.set(-2, 2.2, 2.5);
   scene.add(lamp);
 
@@ -558,9 +558,9 @@ export function mountOracle3DScene(params: {
       fc.height = 512;
       const fCtx = fc.getContext("2d");
       if (fCtx) {
-        fCtx.fillStyle = isNight ? "#1D1712" : "#FCF8EE";
+        fCtx.fillStyle = isNight ? "#1D1815" : "#FDFBF7";
         fCtx.fillRect(0, 0, 256, 512);
-        fCtx.strokeStyle = isNight ? "#F59E0B" : "#9A4F12";
+        fCtx.strokeStyle = isNight ? "#C98A3A" : "#9E3B28";
         fCtx.lineWidth = 6;
         fCtx.strokeRect(14, 14, 228, 484);
 
@@ -568,16 +568,16 @@ export function mountOracle3DScene(params: {
         fCtx.arc(128, 175, 58, 0, Math.PI * 2);
         fCtx.stroke();
 
-        fCtx.fillStyle = isNight ? "#F59E0B" : "#9A4F12";
+        fCtx.fillStyle = isNight ? "#C98A3A" : "#9E3B28";
         fCtx.font = "700 44px serif";
         fCtx.textAlign = "center";
         fCtx.fillText(numeral, 128, 190);
 
-        fCtx.fillStyle = isNight ? "#EAE6DF" : "#1F2328";
+        fCtx.fillStyle = isNight ? "#EFE7DA" : "#1E1915";
         fCtx.font = "600 28px sans-serif";
         fCtx.fillText(label, 128, 320);
 
-        fCtx.fillStyle = isNight ? "#9CA3AF" : "#5B5F66";
+        fCtx.fillStyle = isNight ? "#A39688" : "#6B6056";
         fCtx.font = "500 20px sans-serif";
         fCtx.fillText("Chạm lật thẻ", 128, 380);
       }
@@ -592,25 +592,25 @@ export function mountOracle3DScene(params: {
       bc.height = 512;
       const bCtx = bc.getContext("2d");
       if (bCtx) {
-        bCtx.fillStyle = isNight ? "#1C2026" : "#FFFDF9";
+        bCtx.fillStyle = isNight ? "#1D1815" : "#FDFBF7";
         bCtx.fillRect(0, 0, 256, 512);
-        bCtx.strokeStyle = isNight ? "#C99B56" : "#9A4F12";
+        bCtx.strokeStyle = isNight ? "#C98A3A" : "#9E3B28";
         bCtx.lineWidth = 6;
         bCtx.strokeRect(14, 14, 228, 484);
 
-        bCtx.fillStyle = isNight ? "#F59E0B" : "#9A4F12";
+        bCtx.fillStyle = isNight ? "#C98A3A" : "#9E3B28";
         bCtx.font = "600 20px sans-serif";
         bCtx.textAlign = "center";
         bCtx.fillText(provinceName, 128, 72);
 
-        bCtx.fillStyle = isNight ? "#EAE6DF" : "#1F2328";
+        bCtx.fillStyle = isNight ? "#EFE7DA" : "#1E1915";
         bCtx.font = "700 22px serif";
         const tLines = wrapLines(bCtx, title, 200).slice(0, 3);
         tLines.forEach((ln, li) => {
           bCtx.fillText(ln, 128, 128 + li * 28);
         });
 
-        bCtx.fillStyle = isNight ? "#9CA3AF" : "#5B5F66";
+        bCtx.fillStyle = isNight ? "#A39688" : "#6B6056";
         bCtx.font = "400 18px serif";
         const hLines = wrapLines(bCtx, hookPreview, 204).slice(0, 4);
         hLines.forEach((ln, li) => {
@@ -744,7 +744,7 @@ export function mountWaxSeal3DScene(params: {
 
   const waxMat = new MeshStandardMaterial({ color: 0xa83429, roughness: 0.34, metalness: 0.18 });
   const crestMat = new MeshStandardMaterial({ color: 0xf7f3e8, roughness: 0.32, metalness: 0.45 });
-  const ringMat = new MeshBasicMaterial({ color: 0xf59e0b, side: DoubleSide });
+  const ringMat = new MeshBasicMaterial({ color: 0xc98a3a, side: DoubleSide });
 
   const disc = new Mesh(new CylinderGeometry(1.06, 1.14, 0.24, 36), waxMat);
   disc.rotation.x = Math.PI / 2;
@@ -848,7 +848,7 @@ export function mountWaxSeal3DScene(params: {
         ringMat.color.setHex(0xfcd34d);
       } else {
         waxMat.color.setHex(0xa83429);
-        ringMat.color.setHex(0xf59e0b);
+        ringMat.color.setHex(0xc98a3a);
       }
 
       if (nextPhase === "committed" && phase !== "committed") {
@@ -942,8 +942,8 @@ export function buildArtifactMesh(kind: ArtifactMeshKind, isNight: boolean): Gro
       const body = new Mesh(
         new LatheGeometry(pts, 18),
         new MeshStandardMaterial({
-          color: 0xf59e0b,
-          emissive: 0x92400e,
+          color: 0xc98a3a,
+          emissive: 0x6b3a0d,
           emissiveIntensity: 0.55,
           roughness: 0.42,
         }),
@@ -1122,8 +1122,8 @@ export function mountArtifact3DScene(params: {
   camera.position.set(0, 1.45, 4.3);
   camera.lookAt(0, 0.65, 0);
 
-  scene.add(new HemisphereLight(0xfef3c7, 0x1e293b, 0.85));
-  const oilLamp = new PointLight(0xf59e0b, 2.1, 10);
+  scene.add(new HemisphereLight(0xf6f1e7, 0x26201c, 0.85));
+  const oilLamp = new PointLight(0xc98a3a, 2.1, 10);
   oilLamp.position.set(1.8, 2.4, 2.2);
   scene.add(oilLamp);
   const rim = new DirectionalLight(0x8cbab2, 0.9);
@@ -1133,7 +1133,7 @@ export function mountArtifact3DScene(params: {
   const stageGroup = new Group();
   scene.add(stageGroup);
 
-  const plinthMat = new MeshStandardMaterial({ color: 0x161a22, roughness: 0.35, metalness: 0.35 });
+  const plinthMat = new MeshStandardMaterial({ color: 0x1d1815, roughness: 0.35, metalness: 0.35 });
   const plinthTrim = new MeshStandardMaterial({ color: 0xc99b56, roughness: 0.28, metalness: 0.78 });
   const plinth = new Mesh(new CylinderGeometry(1.22, 1.32, 0.22, 36), plinthMat);
   plinth.position.y = -0.11;

@@ -6,15 +6,8 @@ import {
 } from "@nghe-ke/shared";
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
-import { resolveCategoryAccent } from "../../lib/story-artwork";
-import {
-  ELEVATION,
-  HAIRLINE_WIDTH,
-  MONOGRAPH_METRICS,
-  RADII,
-  SURFACE_LAYERS,
-} from "../../theme/design-system";
+import { TactilePressable } from "../../components/TactilePressable";
+import { HAIRLINE_WIDTH } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import { getCategoryEditorialLabel, type ReaderThemeSpec } from "./useReaderPrefs";
@@ -54,9 +47,7 @@ export function buildNextStoryBreadcrumbItems(params: {
 }
 
 /**
- * Cụm manh mối nối mạch đọc sau khi mở khóa (`docs/07` mục 3.3 & 4.1):
- * - Chỉ hiển thị khi câu chuyện hiện tại đã mở khóa (`UNLOCKED` hoặc `OWN`).
- * - Gợi ý 2–3 truyện tiếp theo kèm hướng la bàn (`"320 m · Đông Bắc"`), chặng cung đường hoặc tỉnh chưa sáng đèn.
+ * Cụm manh mối nối mạch đọc dạng hàng phẳng ngăn cách đường kẻ mảnh sau khi mở khóa.
  */
 export function NextStoryBreadcrumbs({
   anchorStory,
@@ -84,122 +75,59 @@ export function NextStoryBreadcrumbs({
   }
 
   const isDark = themeSpec?.isDark ?? false;
-  const styleMode: "night" | "day" = isDark ? "night" : "day";
-  const layers = SURFACE_LAYERS[styleMode];
   const palette = isDark ? THEME_TOKENS.night : THEME_TOKENS.day;
   const textPrimary = themeSpec?.textPrimary ?? palette.textPrimary;
   const textMuted = themeSpec?.textMuted ?? palette.textMuted;
-  const surfaceColor = themeSpec?.surface ?? palette.surface;
-  const borderColor = themeSpec?.border ?? layers.hairline;
+  const borderColor = themeSpec?.border ?? palette.border;
   const accentColor = themeSpec?.accent ?? palette.primaryAccessible;
   const fieldColor = themeSpec?.secondaryField ?? palette.secondaryField;
 
   return (
     <View
       accessibilityLabel="Manh mối tiếp theo gần đây"
-      style={[
-        styles.section,
-        {
-          borderTopColor: borderColor,
-        },
-      ]}
+      style={[styles.section, { borderTopColor: borderColor }]}
     >
-      <View style={styles.headerRow}>
-        <Text style={[TYPOGRAPHY.caption, styles.eyebrow, { color: accentColor }]}>
-          MANH MỐI TIẾP THEO GẦN ĐÂY
-        </Text>
-        <Text style={[TYPOGRAPHY.subheading, { color: textPrimary }]}>
-          Nối mạch hành trình địa chí
-        </Text>
-      </View>
+      <Text style={[TYPOGRAPHY.subheading, { color: textPrimary }]}>
+        Đọc tiếp gần đây
+      </Text>
 
-      <View style={styles.cardsColumn}>
+      <View>
         {clues.map((clue) => {
-          const catAccent = resolveCategoryAccent(clue.story.category, styleMode);
           const compassText = formatClueCompassLabel(clue);
           const provinceText =
             clue.story.province_name ?? `Tỉnh mã ${clue.story.province_code}`;
+          const statusNote = clue.isNextTrailStop
+            ? "Chặng kế tiếp"
+            : clue.isUnilluminatedProvince
+              ? "Tỉnh chưa sáng đèn"
+              : provinceText;
 
           return (
-            <PerspectiveCard3D
+            <TactilePressable
               accessibilityHint="Chạm để mở câu chuyện tiếp theo"
               accessibilityLabel={`${clue.story.title}, ${compassText}`}
               accessibilityRole="button"
-              contentStyle={styles.cardInner}
+              feedback="tint"
               key={clue.story.id}
-              maxTiltDeg={4}
               onPress={() => onSelectStory(clue.story)}
-              style={[
-                styles.clueCard,
-                ELEVATION.card,
-                {
-                  backgroundColor: surfaceColor,
-                  borderColor,
-                },
-              ]}
-              styleMode={styleMode}
+              style={[styles.clueRow, { borderTopColor: borderColor }]}
             >
-              <View
-                pointerEvents="none"
-                style={[styles.categoryStripe, { backgroundColor: catAccent }]}
-              />
+              <Text
+                numberOfLines={1}
+                style={[TYPOGRAPHY.caption, styles.tabularNums, { color: clue.isUnilluminatedProvince ? fieldColor : accentColor }]}
+              >
+                {compassText} · {statusNote}
+              </Text>
 
-              <View style={styles.clueTopRow}>
-                <Text
-                  numberOfLines={1}
-                  style={[TYPOGRAPHY.caption, styles.tabularNums, { color: accentColor }]}
-                >
-                  {compassText}
-                </Text>
-
-                {clue.isNextTrailStop ? (
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor: layers.amberTint,
-                        borderColor: layers.amberBorder,
-                      },
-                    ]}
-                  >
-                    <Text style={[TYPOGRAPHY.caption, { color: accentColor }]}>
-                      Chặng kế tiếp
-                    </Text>
-                  </View>
-                ) : clue.isUnilluminatedProvince ? (
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor: layers.jadeTint,
-                        borderColor: layers.jadeBorder,
-                      },
-                    ]}
-                  >
-                    <Text style={[TYPOGRAPHY.caption, { color: fieldColor }]}>
-                      Tỉnh chưa sáng đèn
-                    </Text>
-                  </View>
-                ) : (
-                  <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: textMuted }]}>
-                    {provinceText}
-                  </Text>
-                )}
-              </View>
-
-              <Text numberOfLines={2} style={[TYPOGRAPHY.subheading, { color: textPrimary }]}>
+              <Text style={[TYPOGRAPHY.subheading, { color: textPrimary }]}>
                 {clue.story.title}
               </Text>
 
-              <View style={styles.clueMetaRow}>
-                <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: catAccent }]}>
-                  {getCategoryEditorialLabel(clue.story.category)}
-                </Text>
-                <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: textMuted }]}>
-                  · {clue.story.place_label ?? provinceText}
-                </Text>
-              </View>
-            </PerspectiveCard3D>
+              <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: textMuted }]}>
+                {getCategoryEditorialLabel(clue.story.category)} ·{" "}
+                {clue.story.place_label ?? provinceText}
+              </Text>
+            </TactilePressable>
           );
         })}
       </View>
@@ -210,55 +138,12 @@ export function NextStoryBreadcrumbs({
 const styles = StyleSheet.create({
   section: {
     borderTopWidth: HAIRLINE_WIDTH,
-    paddingTop: 16,
-    gap: 12,
-  },
-  headerRow: {
-    gap: 2,
-  },
-  eyebrow: {
-    letterSpacing: 0.5,
-  },
-  cardsColumn: {
-    gap: 10,
-  },
-  clueCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: 1,
-  },
-  cardInner: {
-    position: "relative",
-    paddingLeft: 18,
-    paddingRight: 14,
-    paddingVertical: 14,
-    gap: 6,
-  },
-  categoryStripe: {
-    position: "absolute",
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: MONOGRAPH_METRICS.categoryStripeWidth,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  clueTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    paddingTop: 18,
     gap: 8,
   },
-  badge: {
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    paddingHorizontal: 9,
-    paddingVertical: 2,
-  },
-  clueMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
+  clueRow: {
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingVertical: 14,
     gap: 4,
   },
   tabularNums: {

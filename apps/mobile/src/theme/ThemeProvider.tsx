@@ -21,14 +21,19 @@ export { resolveTheme, resolveThemeMode } from "./resolve-theme";
 export const THEME_OVERRIDE_STORAGE_KEY = "prefs.themeOverride";
 export const MAP_ART_STYLE_STORAGE_KEY = "prefs.mapArtStyle";
 
+/**
+ * Chế độ mặc định khi mở app lần đầu là Giấy Dó ("day") theo docs/DESIGN_RULES.md.
+ * Chỉ theo hệ thống khi người dùng chủ động chọn "system".
+ */
 function readPersistedThemeOverride(): ThemeMode | null {
   try {
     const raw = storage.getString(THEME_OVERRIDE_STORAGE_KEY);
     if (raw === "day" || raw === "night") return raw;
+    if (raw === "system") return null;
   } catch {
     // Dự phòng an toàn khi chạy trong môi trường test không có MMKV native
   }
-  return null;
+  return "day";
 }
 
 function readPersistedMapArtStyle(): AntiqueMapArtStyle {
@@ -52,7 +57,7 @@ export interface ThemeControl {
 }
 
 const ThemeControlContext = createContext<ThemeControl>({
-  overrideMode: null,
+  overrideMode: "day",
   setOverrideMode: () => undefined,
   toggleTheme: () => undefined,
   mapArtStyle: DEFAULT_ANTIQUE_MAP_ART_STYLE,
@@ -64,8 +69,8 @@ export interface ThemeProviderProps {
 }
 
 /**
- * Cung cấp bộ màu (Giấy Dó / Đêm Phố Cổ), thang typography và phong cách Bản đồ 2D Cổ
- * (`woodblock` | `inkwash` | `hybrid`) tự động theo Sáng/Tối của hệ thống, lưu bền qua MMKV.
+ * Cung cấp bộ màu (Giấy Dó mặc định / Đêm Phố Cổ ấm), thang typography và phong cách Bản đồ 2D Cổ
+ * (`woodblock` | `inkwash` | `hybrid`), lưu bền qua MMKV.
  */
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const colorScheme = useColorScheme();
@@ -79,11 +84,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const setOverrideMode = useCallback((mode: ThemeMode | null) => {
     setOverrideModeState(mode);
     try {
-      if (mode === null) {
-        storage.remove(THEME_OVERRIDE_STORAGE_KEY);
-      } else {
-        storage.setString(THEME_OVERRIDE_STORAGE_KEY, mode);
-      }
+      storage.setString(THEME_OVERRIDE_STORAGE_KEY, mode === null ? "system" : mode);
     } catch {
       // Bỏ qua lỗi lưu trong test sandbox
     }
@@ -137,7 +138,7 @@ export function useThemeControl(): ThemeControl {
   return useContext(ThemeControlContext);
 }
 
-/** Lấy bộ lớp bề mặt lì, bảng màu bản đồ 2D và màu nhấn danh mục khớp với chế độ theme hiện tại. */
+/** Lấy bộ lớp bề mặt, bảng màu bản đồ 2D và màu nhấn danh mục khớp với chế độ theme hiện tại. */
 export function useThemeSurfaces() {
   const theme = useTheme();
   return {

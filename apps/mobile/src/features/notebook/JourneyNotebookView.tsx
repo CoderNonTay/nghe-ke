@@ -130,7 +130,7 @@ export function JourneyNotebookView({
               tone: colors.primaryAccessible,
             },
             {
-              label: "Thực địa 0đ",
+              label: "Thực địa",
               value: `${notebook.fieldStampedProvincesCount}`,
               tone: colors.secondaryField,
             },
@@ -176,20 +176,21 @@ export function JourneyNotebookView({
           Dấu ấn bốn phương
         </Text>
         <View style={styles.stampsGrid}>
-          {notebook.regionalStamps.map((stamp) => {
+          {notebook.regionalStamps.map((stamp, idx) => {
             const pct = `${Math.min(
               100,
               Math.round((stamp.stampedCount / Math.max(1, stamp.totalCount)) * 100),
             )}%` as `${number}%`;
             const isIsland = stamp.region === "BIEN_DAO";
+            const isLast = idx === notebook.regionalStamps.length - 1;
             return (
               <View
                 key={stamp.region}
                 style={[
                   styles.stampBox,
-                  {
-                    backgroundColor: isIsland ? layers.jadeTint : colors.background,
-                    borderColor: isIsland ? layers.jadeBorder : layers.hairline,
+                  !isLast && {
+                    borderBottomWidth: HAIRLINE_WIDTH,
+                    borderBottomColor: layers.hairline,
                   },
                 ]}
               >
@@ -236,17 +237,21 @@ export function JourneyNotebookView({
           Cột mốc hành trình ({notebook.milestones.filter((m) => m.completed).length}/{notebook.milestones.length})
         </Text>
         <View style={styles.listStack}>
-          {notebook.milestones.map((milestone) => {
+          {notebook.milestones.map((milestone, idx) => {
             const pct = `${Math.min(
               100,
               Math.round((milestone.current / Math.max(1, milestone.target)) * 100),
             )}%` as `${number}%`;
+            const isLast = idx === notebook.milestones.length - 1;
             return (
               <View
                 key={milestone.id}
                 style={[
                   styles.milestoneRow,
-                  { backgroundColor: colors.background, borderColor: layers.hairline },
+                  !isLast && {
+                    borderBottomWidth: HAIRLINE_WIDTH,
+                    borderBottomColor: layers.hairline,
+                  },
                 ]}
               >
                 <View style={styles.milestoneHead}>
@@ -302,12 +307,15 @@ export function JourneyNotebookView({
           </Text>
         ) : (
           <View style={styles.listStack}>
-            {notebook.unlockedClueLog.slice(0, 12).map((clue) => (
+            {notebook.unlockedClueLog.slice(0, 12).map((clue, idx, arr) => (
               <View
                 key={`${clue.trailId}-${clue.order}-${clue.storyTitle}`}
                 style={[
                   styles.clueItem,
-                  { backgroundColor: colors.background, borderColor: layers.hairline },
+                  idx < arr.length - 1 && {
+                    borderBottomWidth: HAIRLINE_WIDTH,
+                    borderBottomColor: layers.hairline,
+                  },
                 ]}
               >
                 <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
@@ -342,14 +350,14 @@ export function JourneyNotebookView({
           </Text>
         ) : (
           <View style={styles.listStack}>
-            {notebook.postcardArchive.map((card) => (
+            {notebook.postcardArchive.map((card, idx) => (
               <View
                 key={card.id}
                 style={[
                   styles.postcardItem,
-                  {
-                    backgroundColor: layers.amberTint,
-                    borderColor: layers.amberBorder,
+                  idx < notebook.postcardArchive.length - 1 && {
+                    borderBottomWidth: HAIRLINE_WIDTH,
+                    borderBottomColor: layers.hairline,
                   },
                 ]}
               >
@@ -479,10 +487,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stampBox: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 10,
+    paddingVertical: 10,
     gap: 6,
   },
   stampRow: {
@@ -505,13 +510,10 @@ const styles = StyleSheet.create({
     borderRadius: RADII.full,
   },
   listStack: {
-    gap: 8,
+    gap: 2,
   },
   milestoneRow: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 10,
+    paddingVertical: 10,
     gap: 4,
   },
   milestoneHead: {
@@ -521,17 +523,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   clueItem: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 10,
+    paddingVertical: 10,
     gap: 2,
   },
   postcardItem: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    padding: 12,
+    paddingVertical: 10,
     gap: 4,
   },
   tabularNums: {

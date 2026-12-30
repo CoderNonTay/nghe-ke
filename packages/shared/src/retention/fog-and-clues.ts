@@ -128,6 +128,63 @@ function isStoryUnlocked(story: RetentionStoryInput): boolean {
   return false;
 }
 
+export interface PassportProgressSummary {
+  readonly totalProvinces: number;
+  readonly fieldStampedCount: number;
+  readonly remoteUnlockedCount: number;
+  readonly illuminatedCount: number;
+  readonly fieldStampedProvinces: readonly string[];
+  readonly remoteIlluminatedProvinces: readonly string[];
+  readonly illuminatedProvinces: readonly string[];
+}
+
+export interface ComputeCanonicalPassportSummaryInput {
+  readonly stories?: readonly RetentionStoryInput[];
+  readonly unlockedStoryIds?: ReadonlySet<string> | readonly string[];
+  readonly passportEntries?: readonly RetentionPassportEntry[];
+  /** Các mã tỉnh/thành có truyện đã mở khóa lưu cục bộ (ví dụ Túi Ký Ức) nhưng không nằm trong top feed. */
+  readonly extraUnlockedProvinceCodes?: ReadonlySet<string> | readonly string[];
+}
+
+/**
+ * Nguồn chân lý duy nhất cho tiến độ Hộ Chiếu 34 tỉnh/thành trên mọi màn hình (Túi Ký Ức, Hộ Chiếu, Hồ Sơ, Bản Đồ).
+ * Khắc phục triệt để lỗi lệch số tỉnh giữa màn Túi Ký Ức và Hồ Sơ.
+ */
+export function computeCanonicalPassportSummary(
+  input: ComputeCanonicalPassportSummaryInput,
+): PassportProgressSummary {
+  const fogState = computeFogLightingState(
+    input.stories ?? [],
+    input.unlockedStoryIds ?? new Set<string>(),
+    input.passportEntries ?? [],
+  );
+  const fieldSet = new Set<string>(fogState.fieldStampedProvinces);
+  const remoteSet = new Set<string>(fogState.remoteIlluminatedProvinces);
+
+  if (input.extraUnlockedProvinceCodes) {
+    for (const code of input.extraUnlockedProvinceCodes) {
+      if (VALID_PROVINCE_CODES.has(code) && !fieldSet.has(code)) {
+        remoteSet.add(code);
+      }
+    }
+  }
+
+  const illuminatedSet = new Set<string>([...fieldSet, ...remoteSet]);
+  const fieldStampedProvinces = orderProvincesCanonically(fieldSet);
+  const remoteIlluminatedProvinces = orderProvincesCanonically(remoteSet);
+  const illuminatedProvinces = orderProvincesCanonically(illuminatedSet);
+
+  return {
+    totalProvinces: VIETNAM_PROVINCES.length,
+    fieldStampedCount: fieldStampedProvinces.length,
+    remoteUnlockedCount: remoteIlluminatedProvinces.length,
+    illuminatedCount: illuminatedProvinces.length,
+    fieldStampedProvinces,
+    remoteIlluminatedProvinces,
+    illuminatedProvinces,
+  };
+}
+
 /**
  * Tính trạng thái chiếu sáng vùng sương mù 34 tỉnh/thành:
  * - Kết hợp DUY NHẤT `unlockedStoryIds` + `passportEntries` với danh sách truyện có tọa độ hiển thị công khai.

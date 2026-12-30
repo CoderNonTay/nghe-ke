@@ -80,7 +80,7 @@ export function createWaxSealScene(
   key.position.set(2.2, 2.8, 3.8);
   const rim = new THREE.DirectionalLight(0x8cbab2, 1.1);
   rim.position.set(-2.6, -1.2, -2.5);
-  const glow = new THREE.PointLight(0xf59e0b, 1.2, 7);
+  const glow = new THREE.PointLight(0xc98a3a, 1.2, 7);
   glow.position.set(0, 0.4, 2.2);
   ctx.scene.add(hemi, key, rim, glow);
 
@@ -134,8 +134,8 @@ export function createWaxSealScene(
   const segCount = 32;
   const segGeo = new THREE.BoxGeometry(0.16, 0.048, 0.05);
   const segMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    emissive: 0xd97706,
+    color: 0xc98a3a,
+    emissive: 0x9e3b28,
     emissiveIntensity: 0.65,
     metalness: 0.72,
     roughness: 0.25,

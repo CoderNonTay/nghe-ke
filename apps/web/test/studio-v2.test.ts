@@ -567,7 +567,7 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
       }),
     );
 
-    expect(lockedHtml).toContain("Đọc thử 20%");
+    expect(lockedHtml).toContain("Còn 80% câu chuyện phía sau niêm phong");
     expect(lockedHtml).toContain("Chạm để khai ấn");
     expect(lockedHtml).not.toContain(secretMarker);
     expect(lockedHtml).not.toContain("Nghe truyện");
@@ -617,9 +617,8 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
       }),
     );
     expect(unlockedHtml).toContain(secretMarker);
-    expect(unlockedHtml).toContain("In Bưu Thiếp 9:16");
-    expect(unlockedHtml).toContain("Đã thắp sáng vùng sương mù");
-    expect(unlockedHtml).toContain("Manh mối tiếp theo quanh đây");
+    expect(unlockedHtml).toContain("In bưu thiếp");
+    expect(unlockedHtml).toContain("Cung Đường &amp; Truyện quanh đây");
     expect(unlockedHtml).toMatch(/Bắc|Đông|Nam|Tây/);
 
     const sealHtml = renderToStaticMarkup(
@@ -728,8 +727,8 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
     );
     expect(feedHtml).toContain("Bảng Tin Truyện");
     expect(feedHtml).toContain("Văn hóa – Lịch sử");
-    expect(feedHtml).toContain("Dấu Đêm Hôm Nay");
-    expect(feedHtml).toContain("Quẻ Đêm 3D");
+    expect(feedHtml).not.toContain("Dấu Đêm Hôm Nay");
+    expect(feedHtml).not.toContain("Quẻ Đêm 3D");
 
     const dockHtml = renderToStaticMarkup(
       React.createElement(StoryDiscoveryDock, {
@@ -774,8 +773,8 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
         onOpenOracle: () => {},
       }),
     );
-    expect(dockHtml).toContain("Dấu Đêm Hôm Nay");
-    expect(dockHtml).toContain("Quẻ Đêm 3D");
+    expect(dockHtml).not.toContain("Dấu Đêm Hôm Nay");
+    expect(dockHtml).not.toContain("Quẻ Đêm 3D");
     expect(dockHtml).toContain("3/34 tỉnh sáng đèn");
 
     expect(REGIONAL_SEAL_CATALOG).toHaveLength(34);
@@ -791,7 +790,8 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
         onOpenPostcard: () => {},
       }),
     );
-    expect(medalStampedHtml).toContain("Thực địa 0đ · Triện Son Ta");
+    expect(medalStampedHtml).toContain("Thực địa · Triện Son Ta");
+    expect(medalStampedHtml).not.toContain("0đ");
     expect(medalStampedHtml).toContain("Lật mặt sau");
     expect(medalStampedHtml).toContain("In Bưu Thiếp 9:16");
     if (hanoiEntry) {
@@ -1014,35 +1014,31 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
     expect(mobileImmersiveHtml).toContain("390×844");
     expect(mobileImmersiveHtml).toContain("Quần đảo Hoàng Sa (Việt Nam)");
     expect(mobileImmersiveHtml).toContain("Quần đảo Trường Sa (Việt Nam)");
-    expect(mobileImmersiveHtml).toContain("Câu chuyện quanh bạn");
-    expect(mobileImmersiveHtml).toContain("Dấu Đêm Hôm Nay");
-    expect(mobileImmersiveHtml).toContain("7/34 tỉnh sáng đèn");
-    expect(mobileImmersiveHtml).toContain("Mở 0đ");
+    expect(mobileImmersiveHtml).not.toContain("Dấu Đêm Hôm Nay");
+    expect(mobileImmersiveHtml).not.toContain("Mở 0đ");
     expect(mobileImmersiveHtml).toContain("Thoát Mobile");
   });
 
-  it("SSR DemoPage xuất đủ điều hướng 5 tab, Quần đảo Hoàng Sa/Trường Sa, Quẻ Đêm, Thắp đèn dần và sạch chữ cấm", () => {
+  it("SSR DemoPage xuất đủ điều hướng 5 tab, Quần đảo Hoàng Sa/Trường Sa, Giấy Dó mặc định và sạch chữ cấm", () => {
     const html = renderToStaticMarkup(React.createElement(DemoPage));
+    expect(html).toContain('data-theme="day"');
     expect(html).toContain('aria-label="Điều hướng 5 tab chính Nghe Kể"');
     expect(html).toContain("Bản Đồ");
     expect(html).toContain("Bảng Tin");
     expect(html).toContain("Kể Chuyện");
     expect(html).toContain("Túi Ký Ức");
     expect(html).toContain("Hồ Sơ");
-    expect(html).toContain("Câu chuyện quanh bạn");
     expect(html).toContain("Quần đảo Hoàng Sa (Việt Nam)");
     expect(html).toContain("Quần đảo Trường Sa (Việt Nam)");
-    expect(html).toContain("Quẻ Đêm");
-    expect(html).toContain("Thắp đèn dần");
-    expect(html).toContain("Toàn cảnh Việt Nam");
+    expect(html).toContain("Lớp bản đồ");
     expect(html).toContain("Chế độ Mobile");
-    expect(html).toContain("Dấu Đêm Hôm Nay");
-    expect(html).toContain("Quẻ Đêm 3D");
+    expect(html).not.toContain("Dấu Đêm Hôm Nay");
+    expect(html).not.toContain("Quẻ Đêm 3D");
     expect(html).toContain('data-art-style="hybrid"');
     expect(html).not.toContain("Chuyển 3D 40°");
     expect(html).not.toContain("Bật góc nghiêng 3D");
 
-    expect(html).toContain("Radio Đêm Khuya");
+    expect(html).toContain("Đài Nghe Kể");
     expect(html).toContain("5 giọng");
     expect(html).not.toContain("Bản đồ vector nội bộ");
     expect(html).not.toMatch(/\/art\/[^"'\s]+\.webp|<img\b/i);
@@ -1119,7 +1115,7 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
     expect(mapStageSrc).toContain("touchPitch: true");
     expect(mapStageSrc).toContain("attachThreeLayer()");
     expect(mapStageSrc).toMatch(/map\.on\("style\.load"[\s\S]*attachThreeLayer\(\)/);
-    expect(mapStageSrc).toContain("Lớp bản đồ cổ");
+    expect(mapStageSrc).toContain("Lớp bản đồ");
     expect(mapStageSrc).toContain("buildAntiqueUserBeaconSvg");
     expect(mapStageSrc).toContain("Xem Dư Địa Chí");
   });
@@ -1273,7 +1269,7 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
       }),
     );
     expect(readerWithMarginalia).toContain("Lề sách Dư Địa Chí");
-    expect(readerWithMarginalia).toContain("Hồ sơ tỉnh");
+    expect(readerWithMarginalia).toContain("Dư Địa Chí tỉnh");
     expect(readerWithMarginalia).not.toMatch(/\/art\/[^"'\s]+\.webp|<img\b/i);
   });
 });

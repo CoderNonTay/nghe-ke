@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 import { Circle, Path, Svg } from "react-native-svg";
 import { TactilePressable } from "../../components/TactilePressable";
-import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useReducedMotion } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
 
@@ -41,25 +41,25 @@ export const PHASE_1A_QUESTS: readonly QuestDefinitionItem[] = [
   {
     code: "DAILY_CHECKIN",
     title: "Điểm danh bên hiên trà",
-    description: "Ghé Nghe Kể mỗi ngày để giữ nhịp chuỗi 7 ngày liên tiếp.",
+    description: "Ghé mỗi ngày để giữ nhịp chuỗi 7 ngày.",
     rewardDomLua: BUSINESS_RULES.QUEST_DAILY_CHECKIN_REWARD,
   },
   {
     code: "READ_COMPLETE",
     title: "Đọc trọn vẹn 1 câu chuyện",
-    description: "Đọc đến cuối một truyện đã mở khóa với thời gian đọc tự nhiên.",
+    description: "Đọc hết một truyện đã mở khóa.",
     rewardDomLua: BUSINESS_RULES.QUEST_READ_COMPLETE_REWARD,
   },
   {
     code: "WALK_BY_SCAN",
     title: "Đi ngang bỏ túi thực địa",
-    description: "Quét và mở khóa hoặc bỏ túi ít nhất 1 câu chuyện quanh bước chân bạn.",
+    description: "Mở hoặc bỏ túi truyện quanh bước chân bạn.",
     rewardDomLua: BUSINESS_RULES.QUEST_WALK_BY_SCAN_REWARD,
   },
   {
     code: "SHARE_CARD",
     title: "Chia sẻ thẻ câu chuyện",
-    description: "Lan tỏa một câu chuyện vùng đất đến bạn bè của bạn.",
+    description: "Gửi một câu chuyện vùng đất đến bạn bè.",
     rewardDomLua: BUSINESS_RULES.QUEST_SHARE_CARD_REWARD,
   },
 ] as const;
@@ -299,10 +299,8 @@ export function StreakBar({
     <View
       style={[
         styles.streakCard,
-        ELEVATION.card,
         {
-          backgroundColor: colors.surface,
-          borderColor: isLit && reduceMotion ? colors.primaryAccessible : layers.hairline,
+          borderBottomColor: layers.hairline,
         },
       ]}
     >
@@ -312,8 +310,7 @@ export function StreakBar({
             style={[
               styles.oilLampStage,
               {
-                backgroundColor: isLit ? layers.oilLampGlow : colors.background,
-                borderColor: isLit ? colors.primaryAccessible : layers.hairline,
+                backgroundColor: isLit ? layers.oilLampGlow : colors.surfaceSubtle,
               },
             ]}
           >
@@ -323,7 +320,6 @@ export function StreakBar({
                 styles.oilLampHalo,
                 {
                   backgroundColor: layers.amberTint,
-                  borderColor: colors.primaryAccessible,
                   opacity: isLit ? flameHaloOpacity : 0.25,
                   transform: [{ scale: isLit && !reduceMotion ? flameScale : 1 }],
                 },
@@ -357,32 +353,21 @@ export function StreakBar({
               {formatOilLampStreakTitle(clampedStreak)}
             </Text>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
-              Chuỗi thắp đèn {streakLength} ngày{reduceMotion ? " · Tĩnh" : ""}
+              Đủ {streakLength} ngày tự thưởng +{bonusReward} Đốm Lửa
+              {reduceMotion ? " · Tĩnh" : ""}
             </Text>
           </View>
         </View>
-        <View
+        <Text
           style={[
-            styles.streakBadge,
-            { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
+            typography.label,
+            styles.tabularText,
+            { color: colors.primaryAccessible },
           ]}
         >
-          <Text
-            style={[
-              typography.label,
-              styles.tabularText,
-              { color: colors.primaryAccessible },
-            ]}
-          >
-            {clampedStreak}/{streakLength} ngày
-          </Text>
-        </View>
+          {clampedStreak}/{streakLength}
+        </Text>
       </View>
-
-      <Text style={[typography.caption, { color: colors.textMuted }]}>
-        Điểm danh liên tiếp {streakLength} ngày theo giờ Việt Nam để tự động nhận thêm +
-        {bonusReward} Đốm Lửa.
-      </Text>
 
       <View style={styles.daysTrackWrap}>
         <View
@@ -417,9 +402,7 @@ export function StreakBar({
                       ? colors.primaryAccessible
                       : isBonusDay
                         ? layers.amberTint
-                        : colors.background,
-                    borderColor:
-                      completed || isBonusDay ? colors.primaryAccessible : layers.hairline,
+                        : colors.surfaceSubtle,
                   },
                 ]}
               >
@@ -499,16 +482,14 @@ export function QuestStation({
       <View
         style={[
           styles.walletCard,
-          ELEVATION.card,
           {
-            backgroundColor: colors.surface,
-            borderColor: layers.hairline,
+            borderBottomColor: layers.hairline,
           },
         ]}
       >
         <View style={styles.walletHeader}>
           <View style={styles.walletMeta}>
-            <Text style={[typography.label, { color: colors.textMuted }]}>Túi Đốm Lửa hiện có</Text>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>Túi Đốm Lửa</Text>
             <Text
               style={[
                 typography.storyTitle,
@@ -516,7 +497,7 @@ export function QuestStation({
                 { color: colors.primaryAccessible },
               ]}
             >
-              {balance} / {cap} Đốm Lửa
+              {balance} / {cap}
             </Text>
           </View>
 
@@ -528,7 +509,6 @@ export function QuestStation({
               style={[
                 styles.passportChip,
                 {
-                  borderColor: layers.amberBorder,
                   backgroundColor: layers.amberTint,
                 },
               ]}
@@ -557,7 +537,7 @@ export function QuestStation({
         </View>
 
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Mỗi lượt mở khóa từ xa cần {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa. Mở khóa thực địa bằng GPS luôn miễn phí.
+          Mở từ xa {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa · thực địa miễn phí.
         </Text>
 
         {nearCap ? (
@@ -567,17 +547,13 @@ export function QuestStation({
               styles.nearCapBanner,
               {
                 backgroundColor: layers.amberTint,
-                borderColor: layers.amberBorder,
               },
             ]}
           >
-            <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-              {isAtCap ? "Túi Đốm Lửa đã đầy" : "Túi Đốm Lửa sắp đầy"}
-            </Text>
-            <Text style={[typography.caption, { color: colors.textPrimary }]}>
+            <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
               {isAtCap
-                ? `Bạn đang đạt trần ${cap} Đốm Lửa. Hãy dùng mở một vài câu chuyện trước khi nhận thưởng mới nhé.`
-                : `Số dư sắp chạm trần ${cap} Đốm Lửa. Bạn có thể mở vài câu chuyện yêu thích để không bị cắt bớt phần thưởng mới.`}
+                ? `Túi đã đầy (${cap} Đốm Lửa) — mở vài truyện để nhận thêm.`
+                : `Túi sắp đầy (${cap} Đốm Lửa) — dùng bớt để không bị cắt thưởng.`}
             </Text>
           </View>
         ) : null}
@@ -589,15 +565,13 @@ export function QuestStation({
         <View
           style={[
             styles.guestPrompt,
-            ELEVATION.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
             },
           ]}
         >
-          <Text style={[typography.body, { color: colors.textMuted }]}>
-            Đăng nhập để tích lũy Đốm Lửa và lưu chuỗi điểm danh hằng ngày của bạn.
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            Đăng nhập để giữ Đốm Lửa và chuỗi điểm danh.
           </Text>
           <TactilePressable
             accessibilityLabel="Đăng nhập để nhận Đốm Lửa"
@@ -617,7 +591,6 @@ export function QuestStation({
             styles.feedbackBox,
             {
               backgroundColor: layers.jadeTint,
-              borderColor: layers.jadeBorder,
             },
           ]}
         >
@@ -632,20 +605,20 @@ export function QuestStation({
           Nhiệm vụ hằng ngày
         </Text>
 
-        {visibleQuests.map((quest) => {
+        {visibleQuests.map((quest, idx) => {
           const isClaiming = claimingCode === quest.code;
           const canClaim = isAuthenticated && quest.eligible && !quest.claimedToday && !isClaiming;
           const questCode = quest.code as Phase1AQuestCode;
+          const isLast = idx === visibleQuests.length - 1;
 
           return (
             <View
               key={quest.code}
               style={[
                 styles.questRow,
-                ELEVATION.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: quest.claimedToday ? layers.jadeBorder : layers.hairline,
+                !isLast && {
+                  borderBottomWidth: HAIRLINE_WIDTH,
+                  borderBottomColor: layers.hairline,
                 },
               ]}
             >
@@ -656,31 +629,21 @@ export function QuestStation({
                   >
                     {quest.title}
                   </Text>
-                  <View
+                  <Text
                     style={[
-                      styles.rewardPill,
+                      typography.caption,
+                      styles.tabularText,
                       {
-                        backgroundColor: quest.claimedToday ? layers.jadeTint : layers.amberTint,
-                        borderColor: quest.claimedToday ? layers.jadeBorder : layers.amberBorder,
+                        color: quest.claimedToday
+                          ? colors.secondaryField
+                          : colors.primaryAccessible,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        typography.caption,
-                        styles.tabularText,
-                        {
-                          color: quest.claimedToday
-                            ? colors.secondaryField
-                            : colors.primaryAccessible,
-                        },
-                      ]}
-                    >
-                      +{quest.rewardDomLua} Đốm Lửa
-                    </Text>
-                  </View>
+                    +{quest.rewardDomLua} Đốm Lửa
+                  </Text>
                 </View>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
                   {quest.description}
                 </Text>
               </View>
@@ -704,13 +667,7 @@ export function QuestStation({
                       ? layers.jadeTint
                       : canClaim
                         ? colors.primaryAccessible
-                        : colors.background,
-                    borderColor: quest.claimedToday
-                      ? layers.jadeBorder
-                      : canClaim
-                        ? colors.primaryAccessible
-                        : layers.hairline,
-                    borderWidth: 1,
+                        : colors.surfaceSubtle,
                   },
                 ]}
               >
@@ -756,11 +713,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   walletCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 18,
-    gap: 12,
+    borderBottomWidth: HAIRLINE_WIDTH,
+    paddingBottom: 16,
+    gap: 10,
   },
   walletHeader: {
     flexDirection: "row",
@@ -782,10 +737,9 @@ const styles = StyleSheet.create({
     borderRadius: RADII.full,
   },
   passportChip: {
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -793,16 +747,13 @@ const styles = StyleSheet.create({
   nearCapBanner: {
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   streakCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 18,
-    gap: 10,
+    borderBottomWidth: HAIRLINE_WIDTH,
+    paddingBottom: 16,
+    gap: 12,
   },
   streakHeader: {
     flexDirection: "row",
@@ -820,7 +771,6 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: RADII.full,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
@@ -832,21 +782,14 @@ const styles = StyleSheet.create({
     bottom: -3,
     left: -3,
     borderRadius: RADII.full,
-    borderWidth: 1,
   },
   streakTitleCol: {
     flex: 1,
     gap: 1,
   },
-  streakBadge: {
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
   daysTrackWrap: {
     position: "relative",
-    marginTop: 4,
+    marginTop: 2,
     justifyContent: "center",
   },
   daysFilamentBase: {
@@ -873,37 +816,31 @@ const styles = StyleSheet.create({
   },
   dayPill: {
     flex: 1,
-    minHeight: 54,
+    minHeight: 52,
     borderRadius: RADII.sm,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 6,
     gap: 2,
   },
   guestPrompt: {
-    borderRadius: RADII.lg,
+    borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     padding: 16,
     gap: 10,
   },
   feedbackBox: {
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: 1,
     padding: 12,
   },
   questList: {
-    gap: 12,
+    gap: 4,
   },
   questRow: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 16,
-    gap: 12,
+    paddingVertical: 14,
+    gap: 10,
   },
   questInfo: {
     gap: 4,
@@ -913,12 +850,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
-  },
-  rewardPill: {
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
   },
   claimButton: {
     minHeight: 44,

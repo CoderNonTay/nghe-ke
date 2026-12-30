@@ -33,10 +33,10 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     regionBadge: "Kinh Kỳ · Bắc Bộ",
     regionMood: "Kinh kỳ phố cổ · Bắc Bộ",
     sealMotifId: "thap-rua",
-    accentDay: "#9A4F12",
-    accentNight: "#F59E0B",
-    tintDay: "#F4ECE0",
-    tintNight: "#181C23",
+    accentDay: "#9E3B28",
+    accentNight: "#C98A3A",
+    tintDay: "#EFE8DA",
+    tintNight: "#1D1815",
     coordLabel: "21.03°N · 105.85°E",
     provinceBadge: "Đồng Bằng Sông Hồng",
     safeTextZone: "bottom",
@@ -47,10 +47,10 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     regionBadge: "Cố Đô · Miền Trung",
     regionMood: "Sông Hương cố đô · Miền Trung",
     sealMotifId: "ngo-mon",
-    accentDay: "#9A4F12",
-    accentNight: "#F59E0B",
-    tintDay: "#F2EAE0",
-    tintNight: "#171C24",
+    accentDay: "#9E3B28",
+    accentNight: "#C98A3A",
+    tintDay: "#EFE8DA",
+    tintNight: "#1D1815",
     coordLabel: "16.46°N · 107.59°E",
     provinceBadge: "Duyên Hải Miền Trung",
     safeTextZone: "top-left",
@@ -63,8 +63,8 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     sealMotifId: "rung-thong",
     accentDay: "#2A5C55",
     accentNight: "#8CBAB2",
-    tintDay: "#ECEFE7",
-    tintNight: "#151D1B",
+    tintDay: "#EFE8DA",
+    tintNight: "#1A1714",
     coordLabel: "11.94°N · 108.44°E",
     provinceBadge: "Tây Nguyên & Miền Núi",
     safeTextZone: "top-left",
@@ -75,10 +75,10 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     regionBadge: "Bến Nghé · Đông Nam Bộ",
     regionMood: "Phố cũ Bến Nghé · Đông Nam Bộ",
     sealMotifId: "cau-vong",
-    accentDay: "#9A4F12",
-    accentNight: "#F59E0B",
-    tintDay: "#F1ECE1",
-    tintNight: "#181C22",
+    accentDay: "#9E3B28",
+    accentNight: "#C98A3A",
+    tintDay: "#EFE8DA",
+    tintNight: "#1D1815",
     coordLabel: "10.77°N · 106.70°E",
     provinceBadge: "Đông Nam Bộ",
     safeTextZone: "top",
@@ -91,8 +91,8 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     sealMotifId: "song-nuoc",
     accentDay: "#2A5C55",
     accentNight: "#8CBAB2",
-    tintDay: "#EAEFE8",
-    tintNight: "#151D1D",
+    tintDay: "#EFE8DA",
+    tintNight: "#1A1714",
     coordLabel: "9.25°N · 105.15°E",
     provinceBadge: "Đồng Bằng Sông Cửu Long",
     safeTextZone: "top",
@@ -103,10 +103,10 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     regionBadge: "Biển Đảo Việt Nam",
     regionMood: "Hải đăng sóng bạc · Biển Đảo Việt Nam",
     sealMotifId: "hai-dang",
-    accentDay: "#9A4F12",
-    accentNight: "#F59E0B",
-    tintDay: "#EBEFE9",
-    tintNight: "#141B23",
+    accentDay: "#9E3B28",
+    accentNight: "#C98A3A",
+    tintDay: "#EFE8DA",
+    tintNight: "#1D1815",
     coordLabel: "16.53°N · 111.62°E",
     provinceBadge: "Hoàng Sa · Trường Sa · Duyên Hải",
     safeTextZone: "top-left",
@@ -117,10 +117,10 @@ export const STORY_ARTWORK_ASSETS: Readonly<Record<StoryArtworkId, StoryArtworkA
     regionBadge: "Dạ Đàm Đất Việt",
     regionMood: "Ngõ cổ đèn lồng · Dạ Đàm Đất Việt",
     sealMotifId: "mai-dinh",
-    accentDay: "#991B1B",
-    accentNight: "#EF4444",
-    tintDay: "#F3EAE6",
-    tintNight: "#1C181C",
+    accentDay: "#9E3B28",
+    accentNight: "#E07A68",
+    tintDay: "#EFE8DA",
+    tintNight: "#1D1815",
     coordLabel: "15.88°N · 108.33°E",
     provinceBadge: "34 Tỉnh/Thành Việt Nam",
     safeTextZone: "left",
@@ -399,17 +399,17 @@ function enrichWithProvinceMetadata(
   const category = story.category ?? null;
   const accentDay =
     category === "LEGEND_MYSTERY"
-      ? "#991B1B"
+      ? "#9E3B28"
       : category === "CULTURE_HISTORY"
-        ? "#9A4F12"
+        ? "#9E3B28"
         : category === "STREET_LIFE"
           ? "#2A5C55"
           : base.accentDay;
   const accentNight =
     category === "LEGEND_MYSTERY"
-      ? "#EF4444"
+      ? "#E07A68"
       : category === "CULTURE_HISTORY"
-        ? "#F59E0B"
+        ? "#C98A3A"
         : category === "STREET_LIFE"
           ? "#8CBAB2"
           : base.accentNight;

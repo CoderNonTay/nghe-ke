@@ -144,7 +144,8 @@ describe("TD-60 Acceptance — Web /demo 3-Style 2D Antique Cartography & Settin
       );
       expect(html).toContain(`data-art-style="${style}"`);
       expect(html).toContain("chr-antique-frame");
-      expect(html).toContain("chr-antique-compass");
+      expect(html).toContain("chr-map-controls");
+      expect(html).toContain("Lớp bản đồ");
       expect(html).toContain("Quần đảo Hoàng Sa (Việt Nam)");
       expect(html).toContain("Quần đảo Trường Sa (Việt Nam)");
       expect(html).not.toContain("Chuyển 3D 40°");

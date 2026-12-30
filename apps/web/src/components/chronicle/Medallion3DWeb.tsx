@@ -216,7 +216,7 @@ export function Medallion3DWeb({
 
   const tierClass = stamped ? "is-stamped" : remoteIlluminated ? "is-remote" : "is-unvisited";
   const tierLabel = stamped
-    ? "Thực địa 0đ · Triện Son Ta"
+    ? "Thực địa · Triện Son Ta"
     : remoteIlluminated
       ? "Đã thắp từ xa · Ánh Vàng Quỳ"
       : "Sương mờ · Chưa đặt chân";

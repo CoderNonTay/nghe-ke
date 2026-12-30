@@ -2,9 +2,11 @@
 
 import {
   ANTIQUE_LANDMARK_VIGNETTES,
+  ANTIQUE_MAP_ART_STYLES,
   type AntiqueLandmarkVignetteSpec,
   type AntiqueMapArtStyle,
   type AntiqueVignettePalette,
+  BUSINESS_RULES,
   buildAntiqueLandmarkSvg,
   buildAntiqueUserBeaconSvg,
   DEFAULT_ANTIQUE_MAP_ART_STYLE,
@@ -24,9 +26,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckSealIcon,
   CloseIcon,
-  MinusIcon,
+  HeadphonesIcon,
+  MoonIcon,
   OverviewVietnamIcon,
-  PlusIcon,
+  SunIcon,
 } from "../demo/DemoIcons";
 import {
   buildFuzzyCircleGeoJson,
@@ -673,6 +676,13 @@ function AntiqueCompassRoseWeb({
   );
 }
 
+type ExtendedMapStageProps = ChronicleMapStageProps & {
+  onToggleTheme?: () => void;
+  onChangeMapArtStyle?: (next: AntiqueMapArtStyle) => void;
+  onOpenRadio?: () => void;
+  onOpenOracle?: () => void;
+};
+
 export function ChronicleMapStage({
   theme,
   mapArtStyle = DEFAULT_ANTIQUE_MAP_ART_STYLE,
@@ -703,6 +713,10 @@ export function ChronicleMapStage({
   onDismissScanResult,
   onSelectNearbyStoryId,
   onToggleLightPools,
+  onToggleTheme,
+  onChangeMapArtStyle,
+  onOpenRadio,
+  onOpenOracle,
   trails,
   activeTrailId,
   onSelectTrail,
@@ -710,7 +724,7 @@ export function ChronicleMapStage({
   onChangeMapLayers,
   onOpenGazetteer,
   onInspectArtifact,
-}: ChronicleMapStageProps) {
+}: ExtendedMapStageProps) {
   const [internalMapLayers, setInternalMapLayers] = useState<MapLayerVisibility>(
     DEFAULT_MAP_LAYER_VISIBILITY,
   );
@@ -726,6 +740,7 @@ export function ChronicleMapStage({
     [onChangeMapLayers],
   );
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
+  const [showFirstHint, setShowFirstHint] = useState(true);
   const [bearingDeg, setBearingDeg] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -2796,6 +2811,9 @@ export function ChronicleMapStage({
       data-zoom-ge-8-4={zoomGe84 ? "true" : "false"}
       data-zoom-ge-11-4={zoomGe114 ? "true" : "false"}
       aria-label="Bản đồ Dư Địa Chí 34 tỉnh/thành Việt Nam"
+      onPointerDown={() => {
+        if (showFirstHint) setShowFirstHint(false);
+      }}
     >
       <div
         ref={containerRef}
@@ -2817,93 +2835,34 @@ export function ChronicleMapStage({
 
       <div className="chr-antique-frame" aria-hidden="true" />
 
-      <button
-        type="button"
-        className="chr-antique-compass"
-        onClick={handleResetNorth}
-        aria-label="Hoa gió la bàn cổ — Đưa về hướng Bắc"
-        title="Hoa gió la bàn cổ — Đưa về hướng Bắc"
-      >
-        <AntiqueCompassRoseWeb artStyle={mapArtStyle} theme={theme} bearingDeg={bearingDeg} />
-      </button>
+      {showFirstHint && !previewStory && !scanResult && (
+        <div className="chr-map-hint" role="status" aria-live="polite">
+          Chạm vào một địa danh bất kỳ để đọc thử
+        </div>
+      )}
 
-      {/* Biển Báo Chủ Quyền & La Bàn (luôn hiển thị rõ, không ẩn sr-only, chạm bay thẳng tới Hoàng Sa / Trường Sa) */}
+      {/* Biển Báo Chủ Quyền (luôn hiển thị rõ, chạm bay thẳng tới Hoàng Sa / Trường Sa) */}
       <section
-        className={`chr-sovereignty-plaque chr-glass-thin${isMobileLayout ? " is-mobile" : ""}`}
+        className={`chr-sovereignty-plaque${isMobileLayout ? " is-mobile" : ""}`}
         aria-label="Chủ quyền Biển Đảo Việt Nam"
       >
         <span className="chr-sovereignty-plaque__compass chr-t-micro" aria-hidden="true">
-          Biển Đông · ↗
+          Biển Đông
         </span>
         {SOVEREIGNTY_LABELS.map((item) => (
           <button
             key={item.id}
             type="button"
             className="chr-sovereignty-plaque__btn chr-t-micro"
-            onClick={() => onSelectSovereignty(item.id, item.provinceCode, item.lat, item.lng)}
+            onClick={() => {
+              setShowFirstHint(false);
+              onSelectSovereignty(item.id, item.provinceCode, item.lat, item.lng);
+            }}
           >
             {item.nameVi}
           </button>
         ))}
       </section>
-
-      {/* Dải chip 6 đô thị & Toàn cảnh Việt Nam + Nút Thắp Đèn Dần (Desktop) */}
-      {!isMobileLayout && (
-        <div className="chr-city-bar chr-glass-thin" role="toolbar" aria-label="Chọn nhanh vùng bản đồ">
-          {CHRONICLE_CITY_PRESETS.map((city) => {
-            const active = selectedProvinceCode === city.provinceCode && mapFocus.label.includes(city.buttonLabel);
-            return (
-              <button
-                key={city.id}
-                type="button"
-                className="chr-city-chip chr-t-micro"
-                aria-pressed={active}
-                onClick={() =>
-                  onSelectProvince(city.provinceCode, {
-                    lat: city.lat,
-                    lng: city.lng,
-                    zoom: city.zoom,
-                  })
-                }
-              >
-                {city.buttonLabel}
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            className="chr-city-chip is-overview chr-t-micro"
-            aria-pressed={selectedProvinceCode === "ALL"}
-            onClick={onResetOverview}
-          >
-            <OverviewVietnamIcon size={13} />
-            <span>Toàn cảnh Việt Nam</span>
-          </button>
-
-          <button
-            type="button"
-            className="chr-city-chip is-lamp chr-t-micro"
-            aria-pressed={lightPoolsEnabled}
-            onClick={onToggleLightPools}
-            title="Thắp sáng các vùng truyện đã khai ấn trên bản đồ"
-          >
-            <OilLampToggleIcon size={13} />
-            <span>Thắp đèn dần</span>
-          </button>
-
-          {onOpenGazetteer && (
-            <button
-              type="button"
-              className="chr-city-chip is-gazetteer chr-t-micro"
-              onClick={() => onOpenGazetteer(gazetteerTargetCode)}
-              title="Mở hồ sơ Dư Địa Chí chi tiết 34 tỉnh/thành"
-            >
-              <span>{gazetteerBtnLabel}</span>
-            </button>
-          )}
-        </div>
-      )}
 
       <div
         ref={tooltipElRef}
@@ -2974,7 +2933,7 @@ export function ChronicleMapStage({
 
       {previewStory && previewArtwork && previewPlacement && (
         <article
-          className={`chr-map-preview-card chr-glass-thin is-${previewPlacement.placement}`}
+          className={`chr-map-preview-card is-${previewPlacement.placement}`}
           data-cat={previewStory.category}
           style={{
             left: `${previewPlacement.left}px`,
@@ -2985,36 +2944,29 @@ export function ChronicleMapStage({
           onMouseEnter={handlePreviewCardEnter}
           onMouseLeave={handlePreviewCardLeave}
         >
-          <div className="chr-map-preview-card__row">
-            <div className="chr-map-preview-card__seal" aria-hidden="true">
-              <RegionalSealGlyph provinceCode={previewStory.province_code} size={24} />
-              <span className="chr-t-micro">{previewArtwork.monogram}</span>
-            </div>
-
-            <div className="chr-map-preview-card__body">
-              <div className="chr-map-preview-card__meta">
-                <span
-                  className="chr-cat-dot"
-                  style={{
-                    backgroundColor:
-                      theme === "day"
-                        ? CATEGORY_META[previewStory.category].dayColor
-                        : CATEGORY_META[previewStory.category].nightColor,
-                  }}
-                  aria-hidden="true"
-                />
-                <span className="chr-t-micro">
-                  {CHRONICLE_CANONICAL_CATEGORIES[previewStory.category]}
-                </span>
-                {previewDistanceLabel && (
-                  <span className="chr-t-micro chr-tabular">· {previewDistanceLabel}</span>
-                )}
-              </div>
-
-              <h3 className="chr-map-preview-card__title">{previewStory.title}</h3>
-              <p className="chr-map-preview-card__hook">{previewStory.hook_preview_content}</p>
-            </div>
-
+          {/* Khối 1: Địa điểm & thể loại */}
+          <div className="chr-map-preview-card__top">
+            <span className="chr-map-preview-card__meta">
+              <span
+                className="chr-cat-dot"
+                style={{
+                  backgroundColor:
+                    theme === "day"
+                      ? CATEGORY_META[previewStory.category].dayColor
+                      : CATEGORY_META[previewStory.category].nightColor,
+                }}
+                aria-hidden="true"
+              />
+              <span>{previewStory.place_label}</span>
+              <span aria-hidden="true">·</span>
+              <span>{CHRONICLE_CANONICAL_CATEGORIES[previewStory.category]}</span>
+              {previewDistanceLabel && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="chr-tabular">{previewDistanceLabel}</span>
+                </>
+              )}
+            </span>
             {pinnedPreviewId === previewStory.id && (
               <button
                 type="button"
@@ -3032,10 +2984,23 @@ export function ChronicleMapStage({
             )}
           </div>
 
+          {/* Khối 2: Tiêu đề + tác giả */}
+          <div className="chr-map-preview-card__heading">
+            <h3 className="chr-map-preview-card__title">{previewStory.title}</h3>
+            <p className="chr-map-preview-card__author">
+              {previewStory.author.is_deleted
+                ? "Người kể ẩn danh"
+                : previewStory.author.display_name.trim() || "Lữ Khách Đất Việt"}
+              {" · "}
+              {previewStory.province_name}
+            </p>
+          </div>
+
+          {/* Khối 3: 3–4 dòng đọc thử 20% */}
+          <p className="chr-map-preview-card__hook">{previewStory.hook_preview_content}</p>
+
+          {/* Khối 4: Thanh hành động đáy */}
           <div className="chr-map-preview-card__foot">
-            <span className="chr-map-preview-card__place">
-              {previewStory.place_label}, {previewStory.province_name}
-            </span>
             <button
               type="button"
               className="chr-map-preview-card__cta"
@@ -3044,7 +3009,26 @@ export function ChronicleMapStage({
                 onOpenStoryReader(previewStory);
               }}
             >
-              {previewStory.viewer.unlock_state === "LOCKED" ? "Đọc 20% →" : "Đọc tiếp →"}
+              {previewStory.viewer.unlock_state !== "LOCKED"
+                ? "Đọc tiếp"
+                : previewDistanceLabel && previewDistanceLabel.endsWith(" m")
+                  ? "Mở miễn phí tại đây"
+                  : `Mở bằng ${BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa`}
+            </button>
+            <button
+              type="button"
+              className="chr-map-preview-card__secondary"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                if (onOpenRadio) {
+                  onOpenRadio();
+                } else {
+                  onOpenStoryReader(previewStory);
+                }
+              }}
+            >
+              <HeadphonesIcon size={13} />
+              <span>Nghe thử</span>
             </button>
           </div>
         </article>
@@ -3054,7 +3038,7 @@ export function ChronicleMapStage({
         <section className="chr-scan-popover chr-glass" aria-label="Kết quả quét quanh đây">
           <div className="chr-scan-popover__head">
             <div>
-              <span className="chr-t-micro chr-scan-popover__kicker">Thực địa miễn phí 0đ</span>
+              <span className="chr-t-micro chr-scan-popover__kicker">Thực địa miễn phí</span>
               <h3 className="chr-t-card chr-scan-popover__title">
                 {scanAnchorLabel ? `Quanh ${scanAnchorLabel}` : mapFocus.label}
               </h3>
@@ -3136,41 +3120,148 @@ export function ChronicleMapStage({
 
       {layerMenuOpen && (
         <section
-          className={`chr-layer-switcher chr-glass${isMobileLayout ? " is-mobile" : ""}`}
-          aria-label="Lớp hiển thị bản đồ cổ"
+          className={`chr-layer-switcher${isMobileLayout ? " is-mobile" : ""}`}
+          aria-label="Lớp bản đồ và Cài đặt"
         >
           <div className="chr-layer-switcher__head">
-            <span className="chr-t-micro">Lớp bản đồ cổ</span>
+            <span className="chr-t-micro">Lớp bản đồ &amp; Cài đặt</span>
             <button
               type="button"
               className="chr-layer-switcher__close"
               onClick={() => setLayerMenuOpen(false)}
-              aria-label="Đóng bảng lớp bản đồ"
+              aria-label="Đóng bảng lớp bản đồ và cài đặt"
             >
               <CloseIcon size={13} />
             </button>
           </div>
-          <div className="chr-layer-switcher__list">
-            {MAP_LAYER_ITEMS.map((item) => {
-              const active = mapLayers[item.key];
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  className="chr-layer-switcher__item chr-t-micro"
-                  aria-pressed={active}
-                  onClick={() =>
-                    updateMapLayers({
-                      ...mapLayers,
-                      [item.key]: !active,
-                    })
-                  }
-                >
-                  <span>{item.label}</span>
-                  <span className="chr-layer-switcher__state">{active ? "Bật" : "Tắt"}</span>
-                </button>
-              );
-            })}
+
+          {onToggleTheme && (
+            <div className="chr-layer-switcher__group">
+              <span className="chr-layer-switcher__sublabel chr-t-micro">Giao diện</span>
+              <button
+                type="button"
+                className="chr-layer-switcher__item chr-t-micro"
+                onClick={onToggleTheme}
+              >
+                <span className="chr-layer-switcher__inline">
+                  {theme === "day" ? <SunIcon size={13} /> : <MoonIcon size={13} />}
+                  <span>{theme === "day" ? "Giấy Dó (Sáng)" : "Đêm Phố Cổ (Tối)"}</span>
+                </span>
+                <span className="chr-layer-switcher__state">Đổi</span>
+              </button>
+            </div>
+          )}
+
+          {onChangeMapArtStyle && (
+            <div className="chr-layer-switcher__group">
+              <span className="chr-layer-switcher__sublabel chr-t-micro">Phong cách bản đồ cổ</span>
+              <div className="chr-layer-switcher__style-row">
+                {ANTIQUE_MAP_ART_STYLES.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="chr-layer-switcher__style-btn chr-t-micro"
+                    aria-pressed={mapArtStyle === opt.id}
+                    onClick={() => onChangeMapArtStyle(opt.id)}
+                  >
+                    {opt.shortLabelVi}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="chr-layer-switcher__group">
+            <span className="chr-layer-switcher__sublabel chr-t-micro">Các lớp bản đồ</span>
+            <div className="chr-layer-switcher__list">
+              {MAP_LAYER_ITEMS.map((item) => {
+                const active = mapLayers[item.key];
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="chr-layer-switcher__item chr-t-micro"
+                    aria-pressed={active}
+                    onClick={() =>
+                      updateMapLayers({
+                        ...mapLayers,
+                        [item.key]: !active,
+                      })
+                    }
+                  >
+                    <span>{item.label}</span>
+                    <span className="chr-layer-switcher__state">{active ? "Bật" : "Tắt"}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="chr-layer-switcher__item chr-t-micro"
+                aria-pressed={lightPoolsEnabled}
+                onClick={onToggleLightPools}
+              >
+                <span>Thắp đèn dần</span>
+                <span className="chr-layer-switcher__state">{lightPoolsEnabled ? "Bật" : "Tắt"}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="chr-layer-switcher__group">
+            <button
+              type="button"
+              className="chr-layer-switcher__item chr-t-micro"
+              onClick={() => {
+                onResetOverview();
+                setLayerMenuOpen(false);
+              }}
+            >
+              <span className="chr-layer-switcher__inline">
+                <OverviewVietnamIcon size={13} />
+                <span>Toàn cảnh Việt Nam</span>
+              </span>
+            </button>
+
+            {onOpenRadio && (
+              <button
+                type="button"
+                className="chr-layer-switcher__item chr-t-micro"
+                onClick={() => {
+                  setLayerMenuOpen(false);
+                  onOpenRadio();
+                }}
+              >
+                <span className="chr-layer-switcher__inline">
+                  <HeadphonesIcon size={13} />
+                  <span>Mở Đài Nghe Kể</span>
+                </span>
+              </button>
+            )}
+
+            {onOpenGazetteer && (
+              <button
+                type="button"
+                className="chr-layer-switcher__item chr-t-micro"
+                onClick={() => {
+                  setLayerMenuOpen(false);
+                  onOpenGazetteer(gazetteerTargetCode);
+                }}
+              >
+                <span>{gazetteerBtnLabel}</span>
+              </button>
+            )}
+
+            {onOpenOracle && (
+              <button
+                type="button"
+                className="chr-layer-switcher__item chr-t-micro"
+                onClick={() => {
+                  setLayerMenuOpen(false);
+                  onOpenOracle();
+                }}
+              >
+                <span>Mở Quẻ Đêm</span>
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -3178,58 +3269,28 @@ export function ChronicleMapStage({
       <fieldset className="chr-map-controls" aria-label="Điều khiển bản đồ">
         <button
           type="button"
-          className="chr-map-ctrl-btn chr-glass-thin"
-          onClick={handleResetNorth}
-          aria-label="Đưa la bàn về hướng Bắc"
-          title={`La bàn Bắc (${bearingDeg}°)`}
+          className={`chr-map-ctrl-btn${mapFocus.source === "gps" ? " is-gps-active" : ""}${scanning ? " is-busy" : ""}`}
+          onClick={() => {
+            if (mapFocus.source === "gps" && selectedProvinceCode === "ALL") {
+              onResetOverview();
+            } else {
+              onRequestSoftGps();
+            }
+          }}
+          aria-label="Định vị của tôi hoặc xem toàn cảnh Việt Nam"
+          title="Định vị của tôi / Toàn cảnh VN"
         >
-          <CompassNorthIcon size={16} bearingDeg={bearingDeg} />
+          <MyLocationTargetIcon size={18} />
         </button>
         <button
           type="button"
-          className="chr-map-ctrl-btn chr-glass-thin"
+          className="chr-map-ctrl-btn"
           aria-pressed={layerMenuOpen}
           onClick={() => setLayerMenuOpen((prev) => !prev)}
-          aria-label="Bật tắt lớp bản đồ cổ"
-          title="Lớp bản đồ cổ"
+          aria-label="Lớp bản đồ và Cài đặt"
+          title="Lớp bản đồ & Cài đặt"
         >
-          <LayersGlyph size={15} />
-        </button>
-        <button
-          type="button"
-          className="chr-map-ctrl-btn chr-glass-thin"
-          onClick={handleZoomIn}
-          aria-label="Phóng to bản đồ"
-          title="Phóng to"
-        >
-          <PlusIcon size={16} />
-        </button>
-        <button
-          type="button"
-          className="chr-map-ctrl-btn chr-glass-thin"
-          onClick={handleZoomOut}
-          aria-label="Thu nhỏ bản đồ"
-          title="Thu nhỏ"
-        >
-          <MinusIcon size={16} />
-        </button>
-        <button
-          type="button"
-          className={`chr-map-ctrl-btn chr-glass-thin${mapFocus.source === "gps" ? " is-gps-active" : ""}${scanning ? " is-busy" : ""}`}
-          onClick={onRequestSoftGps}
-          aria-label="Vị trí của tôi"
-          title="Vị trí của tôi (mở khóa thực địa 0đ)"
-        >
-          <MyLocationTargetIcon size={17} />
-        </button>
-        <button
-          type="button"
-          className="chr-map-ctrl-btn chr-glass-thin"
-          onClick={onResetOverview}
-          aria-label="Toàn cảnh Việt Nam 34 tỉnh/thành"
-          title="Toàn cảnh Việt Nam"
-        >
-          <OverviewVietnamIcon size={17} />
+          <LayersGlyph size={17} />
         </button>
       </fieldset>
     </section>

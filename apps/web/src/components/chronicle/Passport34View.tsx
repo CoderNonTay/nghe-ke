@@ -4,6 +4,7 @@ import {
   BUSINESS_RULES,
   computeFogLightingState,
   type FeedStory,
+  type PassportProgressSummary,
   VIETNAM_PROVINCES,
 } from "@nghe-ke/shared";
 // biome-ignore lint/style/useImportType: Vitest dùng classic JSX transform cần React ở runtime
@@ -103,6 +104,10 @@ function OilLampGlyph({ lit, milestone }: { lit: boolean; milestone: boolean }) 
   );
 }
 
+type ExtendedPassport34Props = Passport34ViewProps & {
+  passportSummary?: PassportProgressSummary;
+};
+
 export function Passport34View({
   theme,
   segment,
@@ -110,6 +115,7 @@ export function Passport34View({
   stories,
   wallet,
   passport,
+  passportSummary,
   fogLighting,
   trails = [],
   streakDays,
@@ -124,7 +130,7 @@ export function Passport34View({
   onOpenGazetteer,
   initialArtifactId = null,
   onClearInitialArtifact,
-}: Passport34ViewProps) {
+}: ExtendedPassport34Props) {
   const [passportFilter, setPassportFilter] = useState<"all" | "stamped" | "unvisited">("all");
   const [selectedProvinceCode, setSelectedProvinceCode] = useState<string | null>(null);
   const pageRef = useRef<HTMLElement | null>(null);
@@ -257,8 +263,10 @@ export function Passport34View({
     [regionProgress],
   );
 
-  const visitedCount = passport?.visited ?? provinces.filter((p) => p.stamped).length;
-  const totalProvinces = passport?.total ?? VIETNAM_PROVINCES.length;
+  const totalProvinces = passportSummary?.totalProvinces ?? passport?.total ?? VIETNAM_PROVINCES.length;
+  const illuminatedCount =
+    passportSummary?.illuminatedCount ?? effectiveFogLighting.illuminatedCount;
+  const visitedCount = passportSummary?.fieldStampedCount ?? passport?.visited ?? provinces.filter((p) => p.stamped).length;
   const currentStreak = questsData?.streak.current_streak ?? 3;
   const targetStreak = questsData?.streak.target_streak ?? BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS;
   const streakNights = Array.from({ length: targetStreak }, (_, idx) => idx + 1);
@@ -269,9 +277,9 @@ export function Passport34View({
   const balanceRatio = Math.min(1, Math.max(0, balance / Math.max(1, cap)));
 
   const segments: ReadonlyArray<{ readonly id: PassportSegment; readonly label: string }> = [
-    { id: "passport", label: `Hộ Chiếu ${visitedCount}/${totalProvinces}` },
+    { id: "passport", label: `Hộ Chiếu ${illuminatedCount}/${totalProvinces}` },
     { id: "pocket", label: `Túi Ký Ức (${pocketStories.length})` },
-    { id: "artifacts", label: "Hiện vật 3D (12)" },
+    { id: "artifacts", label: "Hiện vật 3D" },
     { id: "quests", label: "Trạm Đốm Lửa" },
   ];
 
@@ -392,11 +400,11 @@ export function Passport34View({
                   >
                     {activeProvinceEntry.stamped
                       ? activeProvinceEntry.first_stamped_at
-                        ? `Thực địa 0đ (Triện Son Ta) · ${formatDateVi(activeProvinceEntry.first_stamped_at)}`
-                        : `Thực địa 0đ (Triện Son Ta) · ${Math.max(1, activeProvinceEntry.count)} lượt`
+                        ? `Thực địa · Triện Son Ta · ${formatDateVi(activeProvinceEntry.first_stamped_at)}`
+                        : `Thực địa · Triện Son Ta · ${Math.max(1, activeProvinceEntry.count)} lượt`
                       : isRemoteIlluminated
-                        ? "Đã đọc từ xa (Ánh Vàng Quỳ) · Đến tận nơi để đóng Triện Son Ta 0đ"
-                        : "Chưa đặt chân · Mở khóa thực địa 0đ để đóng triện"}
+                        ? "Đã đọc từ xa · Đến tận nơi để đóng Triện Son Ta"
+                        : "Chưa đặt chân · Mở khóa thực địa miễn phí"}
                   </span>
                 </div>
               </div>
@@ -589,18 +597,14 @@ export function Passport34View({
 
               <div className="chr-pp-counter-block">
                 <div className="chr-pp-big-counter chr-tabular">
-                  <span className="chr-pp-big-num">{visitedCount}</span>
+                  <span className="chr-pp-big-num">{illuminatedCount}</span>
                   <span className="chr-pp-big-sep" aria-hidden="true">
                     /
                   </span>
                   <span className="chr-pp-big-den">{totalProvinces}</span>
                 </div>
                 <p className="chr-pp-counter-caption chr-t-body">
-                  tỉnh, thành đã đóng triện thực địa
-                </p>
-                <p className="chr-pp-fog-tally chr-t-micro chr-tabular">
-                  {effectiveFogLighting.illuminatedCount}/{totalProvinces} tỉnh sáng đèn ·{" "}
-                  {effectiveFogLighting.remoteIlluminatedProvinces.length} tỉnh đọc từ xa
+                  tỉnh, thành đã sáng đèn ({visitedCount} thực địa)
                 </p>
               </div>
 
@@ -625,7 +629,7 @@ export function Passport34View({
 
               <div className="chr-pp-left-foot">
                 <p className="chr-pp-privacy chr-t-label">
-                  Chỉ hiển thị riêng với bạn — Nghe Kể không lưu lịch sử vị trí di chuyển.
+                  Nghe Kể không lưu lịch sử di chuyển của bạn.
                 </p>
                 <button
                   type="button"
@@ -686,7 +690,7 @@ export function Passport34View({
                 <div className="chr-pp-right-empty">
                   <h3 className="chr-t-title">Trang triện đang chờ dấu chân đầu tiên</h3>
                   <p className="chr-t-body">
-                    Khi bạn đến gần một địa danh và mở khóa thực địa 0đ, ấn triện son ta của tỉnh thành ấy sẽ lưu dấu mãi trên trang sổ này.
+                    Đến gần địa danh và mở miễn phí để đóng dấu triện vào trang sổ này.
                   </p>
                   <button
                     type="button"
@@ -791,8 +795,8 @@ export function Passport34View({
               <div className="chr-pp-pocket-empty">
                 <h2 className="chr-t-title">Túi Ký Ức đang đợi trang truyện đầu tiên</h2>
                 <p className="chr-t-body">
-                  Mở khóa một câu chuyện trên Bản Đồ (miễn phí 0đ khi đến tận nơi hoặc{" "}
-                  {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa) hoặc đánh dấu lưu để đọc lại bất cứ lúc nào.
+                  Mở khóa một câu chuyện trên Bản Đồ (miễn phí tại chỗ hoặc{" "}
+                  {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa) để lưu lại đọc sau.
                 </p>
                 <button
                   type="button"
@@ -878,7 +882,7 @@ export function Passport34View({
           <div className="chr-pp-quests">
             <div className="chr-pp-wallet-banner">
               <div className="chr-pp-wallet-copy">
-                <p className="chr-pp-eyebrow chr-t-micro">Ví Đốm Lửa · Thưởng trải nghiệm 0đ</p>
+                <p className="chr-pp-eyebrow chr-t-micro">Ví Đốm Lửa · Hoàn toàn miễn phí</p>
                 <div className="chr-pp-wallet-num chr-tabular">
                   <FlameIcon size={22} className="chr-pp-wallet-flame" />
                   <strong>{balance}</strong>

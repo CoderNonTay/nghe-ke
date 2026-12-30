@@ -7,26 +7,11 @@ import {
   type StoryCategory,
 } from "@nghe-ke/shared";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
-import { AnimatedAudioEqualizer } from "../../components/AnimatedAudioEqualizer";
-import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
 import { TactilePressable } from "../../components/TactilePressable";
 import type { ApiClient } from "../../lib/api-client";
-import {
-  resolveCategoryAccent,
-  resolveRegionCodeMonogram,
-} from "../../lib/story-artwork";
-import {
-  ELEVATION,
-  HAIRLINE_WIDTH,
-  LT_AUDIO_ENABLED,
-  MONOGRAPH_METRICS,
-  RADII,
-  SURFACE_LAYERS,
-} from "../../theme/design-system";
+import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { buildMobileAudioStreamUrl, useOptionalAudioPlayer } from "../audio";
-import { SealAvatar } from "../profile/SealAvatar";
 import { BookmarkButton } from "../social/BookmarkButton";
 import { FollowButton } from "../social/FollowButton";
 import { ReactionBar, type ReactionType } from "../social/ReactionBar";
@@ -86,16 +71,14 @@ export function getFeedStoryPreviewText(
 }
 
 const CATEGORY_LABELS: Readonly<Record<StoryCategory, string>> = {
-  CULTURE_HISTORY: "Văn hóa · Lịch sử",
-  STREET_LIFE: "Chuyện phố phường",
-  LEGEND_MYSTERY: "Truyền thuyết · Bí ẩn",
+  CULTURE_HISTORY: "Văn hóa",
+  STREET_LIFE: "Phố phường",
+  LEGEND_MYSTERY: "Bí ẩn",
 };
 
-const ORIGIN_LABELS: Readonly<Record<OriginDeclaration, string>> = {
-  REAL_HISTORICAL: "Tư liệu",
-  ORAL_FOLKLORE: "Lời đồn truyền miệng",
-  INSPIRED_FICTION: "Sáng tác",
-};
+function formatShortProvinceName(name: string): string {
+  return name.replace(/^(Thành phố|Tỉnh)\s+/i, "").trim();
+}
 
 function formatPublishedDate(iso: string): string {
   const date = new Date(iso);
@@ -124,9 +107,10 @@ export interface StoryFeedCardProps {
 }
 
 /**
- * Thẻ truyện Editorial Monograph thuần chữ trên bảng tin Dòng Chảy (0 ảnh AI `.webp`, 0 emoji):
- * - Bề mặt lì 2 lớp (`surface` + viền `1px` `border`) kèm vạch nhấn danh mục `3px` bên trái.
- * - Dòng eyebrow `PROVINCE · WARD` + trạng thái mở khóa, tiêu đề `Lora-Bold`, 2 dòng mở đầu và chân thẻ gọn.
+ * Mục truyện kiểu tạp chí phẳng trên Bảng Tin:
+ * - Không khung viền ngoài, không bóng thẻ, không vạch màu dọc, không monogram.
+ * - Ngăn cách bằng đường kẻ ngang mảnh `1px`.
+ * - Tối đa 1 pill trạng thái (`Đã mở` / `Của bạn` / `20%`).
  */
 export function StoryFeedCard({
   story,
@@ -139,8 +123,7 @@ export function StoryFeedCard({
   onPressShare,
   onFollowingChange,
 }: StoryFeedCardProps) {
-  const { colors, typography, mode } = useTheme();
-  const layers = SURFACE_LAYERS[mode];
+  const { colors, typography } = useTheme();
   const audioPlayer = useOptionalAudioPlayer();
   const isAudioCurrent = audioPlayer?.activeTrack?.id === story.id;
   const isAudioPlaying = isAudioCurrent && Boolean(audioPlayer?.isPlaying);
@@ -182,122 +165,64 @@ export function StoryFeedCard({
       voiceId,
     );
   };
-  const isOwnStory =
-    currentUserId !== null && story.author.id === currentUserId;
+
+  const isOwnStory = currentUserId !== null && story.author.id === currentUserId;
   const displayAuthorName = story.author.is_deleted
     ? "Người kể ẩn danh"
     : story.author.display_name;
   const unlockState = story.viewer?.unlock_state ?? "LOCKED";
-  const categoryColor = resolveCategoryAccent(story.category, mode);
-  const monogram = resolveRegionCodeMonogram(
-    story.province_code,
-    story.province_name,
-  );
+  const shortProvince = formatShortProvinceName(story.province_name);
+
   const statusLabel =
     unlockState === "OWN"
-      ? "Truyện của bạn"
+      ? "Của bạn"
       : unlockState === "UNLOCKED"
-        ? "Đã mở khóa"
-        : "Đọc thử 20%";
+        ? "Đã mở"
+        : "20%";
   const statusColor =
     unlockState === "OWN" || unlockState === "UNLOCKED"
       ? colors.secondaryField
       : colors.primaryAccessible;
 
-  const wardLabel = story.ward_display_name || story.ward_or_commune_name || "";
+  const dateText = formatPublishedDate(story.published_at);
+  const authorMetaLine = [
+    displayAuthorName,
+    formatReadingMinutes(story.reading_time_sec),
+    dateText,
+  ]
+    .filter((part) => part.length > 0)
+    .join(" · ");
 
   return (
-    <PerspectiveCard3D
-      contentStyle={styles.cardInner}
-      maxTiltDeg={4}
-      style={[
-        styles.card,
-        ELEVATION.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: layers.hairline,
-          borderRadius: RADII.lg,
-          borderCurve: "continuous",
-        },
-      ]}
-      styleMode={mode}
-    >
-      {/* Vạch nhấn danh mục 3px bên trái theo quy chuẩn Editorial Monograph */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.categoryStripe,
-          {
-            backgroundColor: isHeroSpotlight ? colors.alertMystery : categoryColor,
-          },
-        ]}
-      />
-
-      {/* Dòng eyebrow vùng đất & trạng thái mở khóa */}
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowLeft}>
-          <View
-            style={[
-              styles.monogramBadge,
-              {
-                backgroundColor: colors.background,
-                borderColor: layers.hairline,
-              },
-            ]}
-          >
-            <Text style={[typography.caption, { color: categoryColor }]}>
-              {monogram}
-            </Text>
-          </View>
-          <Text
-            numberOfLines={1}
-            style={[typography.caption, styles.eyebrowPlace, { color: colors.textMuted }]}
-          >
-            {story.province_name.toLocaleUpperCase("vi-VN")}
-            {wardLabel.length > 0 ? ` · ${wardLabel.toLocaleUpperCase("vi-VN")}` : ""}
-          </Text>
-        </View>
+    <View style={[styles.entry, { borderBottomColor: colors.border }]}>
+      {/* Dòng 1: metadata nối dấu · + tối đa 1 pill trạng thái */}
+      <View style={styles.topLine}>
+        <Text
+          numberOfLines={1}
+          style={[typography.caption, styles.metaText, { color: colors.textMuted }]}
+        >
+          {story.place_label} · {shortProvince} · {CATEGORY_LABELS[story.category]}
+        </Text>
 
         <View
-          style={[
-            styles.statusPill,
-            {
-              backgroundColor: colors.background,
-              borderColor: layers.hairline,
-            },
-          ]}
+          style={[styles.statusPill, { backgroundColor: colors.surfaceSubtle }]}
         >
-          {isHeroSpotlight ? (
-            <Text style={[typography.caption, { color: colors.alertMystery }]}>
-              TIÊU ĐIỂM
-            </Text>
-          ) : (
-            <Text style={[typography.caption, { color: statusColor }]}>
-              {statusLabel}
-            </Text>
-          )}
+          <Text style={[typography.caption, { color: statusColor }]}>
+            {statusLabel}
+          </Text>
         </View>
       </View>
 
-      {/* Thân thẻ: Danh mục, Tiêu đề Lora-Bold & 2 dòng đọc thử */}
+      {/* Thân bài: tiêu đề Serif + 2 dòng đọc thử */}
       <Pressable
         accessibilityLabel={`Đọc thử truyện ${story.title}`}
         accessibilityRole="button"
         onPress={() => onPressStory(story)}
-        style={styles.storyBodyArea}
+        style={styles.bodyArea}
       >
-        <View style={styles.metaStrip}>
-          <Text style={[typography.caption, { color: categoryColor }]}>
-            {CATEGORY_LABELS[story.category]}
-          </Text>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            · {ORIGIN_LABELS[story.origin_declaration]} · {story.place_label}
-          </Text>
-        </View>
-
         <Text
           style={[
-            isHeroSpotlight ? typography.storyTitle : typography.subheading,
+            isHeroSpotlight ? typography.storyTitle : typography.heading,
             { color: colors.textPrimary },
           ]}
         >
@@ -312,13 +237,8 @@ export function StoryFeedCard({
         </Text>
       </Pressable>
 
-      {/* Hàng tác giả & thao tác theo dõi / tùy chọn */}
-      <View
-        style={[
-          styles.authorBar,
-          { borderTopColor: layers.hairline, borderTopWidth: HAIRLINE_WIDTH },
-        ]}
-      >
+      {/* 1 dòng tác giả / ngày + nút theo dõi gọn */}
+      <View style={styles.authorLine}>
         <Pressable
           accessibilityLabel={`Hồ sơ tác giả ${displayAuthorName}`}
           accessibilityRole="button"
@@ -326,26 +246,15 @@ export function StoryFeedCard({
           onPress={() => onPressAuthor?.(story.author)}
           style={styles.authorTrigger}
         >
-          <SealAvatar displayName={displayAuthorName} size={32} variant="paper" />
-          <View style={styles.authorMeta}>
-            <Text
-              numberOfLines={1}
-              style={[typography.label, { color: colors.textPrimary }]}
-            >
-              {displayAuthorName}
-              {story.author.is_founding_creator ? " · Khai mở" : ""}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}
-            >
-              {formatReadingMinutes(story.reading_time_sec)} · {story.reaction_count} đồng cảm ·{" "}
-              {story.comment_count} bình luận · {formatPublishedDate(story.published_at)}
-            </Text>
-          </View>
+          <Text
+            numberOfLines={1}
+            style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}
+          >
+            {authorMetaLine}
+          </Text>
         </Pressable>
 
-        <View style={styles.headerActions}>
+        <View style={styles.authorActions}>
           <FollowButton
             apiClient={apiClient}
             authorName={displayAuthorName}
@@ -358,10 +267,9 @@ export function StoryFeedCard({
             }
             userId={story.author.id}
           />
-
           {onPressMore !== undefined ? (
             <TactilePressable
-              accessibilityLabel={`Tùy chọn báo cáo hoặc chặn cho truyện ${story.title}`}
+              accessibilityLabel={`Tùy chọn cho truyện ${story.title}`}
               accessibilityRole="button"
               feedback="tint"
               onPress={() => onPressMore(story)}
@@ -375,199 +283,104 @@ export function StoryFeedCard({
         </View>
       </View>
 
-      {/* Dải biểu cảm & tiện ích gọn */}
-      <View
-        style={[
-          styles.footerDivider,
-          { borderTopColor: layers.hairline, borderTopWidth: HAIRLINE_WIDTH },
-        ]}
-      >
-        <ReactionBar
-          apiClient={apiClient}
-          compact
-          initialCount={story.reaction_count}
-          initialReaction={story.viewer?.my_reaction ?? null}
-          storyId={story.id}
-        />
+      {/* 1 hàng ngang biểu cảm */}
+      <ReactionBar
+        apiClient={apiClient}
+        compact
+        initialCount={story.reaction_count}
+        initialReaction={story.viewer?.my_reaction ?? null}
+        storyId={story.id}
+      />
 
-        <View style={styles.utilityRow}>
-          {LT_AUDIO_ENABLED && audioPlayer !== null ? (
-            <TactilePressable
-              accessibilityLabel={
-                isAudioPlaying
-                  ? `Tạm dừng nghe kể ${story.title}`
-                  : `Nghe kể truyện ${story.title}`
-              }
-              accessibilityRole="button"
-              haptic="light"
-              hitSlop={4}
-              onPress={handleToggleStoryAudio}
+      {/* Các liên kết thao tác nhẹ không viền pill */}
+      <View style={styles.inlineActions}>
+        {LT_AUDIO_ENABLED && audioPlayer !== null ? (
+          <TactilePressable
+            accessibilityLabel={
+              isAudioPlaying
+                ? `Tạm dừng nghe kể ${story.title}`
+                : `Nghe kể truyện ${story.title}`
+            }
+            accessibilityRole="button"
+            haptic="light"
+            onPress={handleToggleStoryAudio}
+            style={styles.inlineLink}
+          >
+            <Text
               style={[
-                styles.utilityButton,
-                styles.listenButton,
+                typography.caption,
                 {
-                  backgroundColor: isAudioPlaying ? layers.amberTint : layers.jadeTint,
-                  borderColor: isAudioPlaying ? layers.amberBorder : layers.jadeBorder,
+                  color: isAudioPlaying
+                    ? colors.primaryAccessible
+                    : colors.secondaryField,
                 },
               ]}
             >
-              {isAudioPlaying ? (
-                <AnimatedAudioEqualizer
-                  active
-                  barCount={4}
-                  color={colors.primaryAccessible}
-                  height={12}
-                />
-              ) : (
-                <Svg fill="none" height={13} viewBox="0 0 24 24" width={13}>
-                  <Path
-                    d="M4 13V12a8 8 0 0 1 16 0v1"
-                    stroke={colors.secondaryField}
-                    strokeLinecap="round"
-                    strokeWidth={2.1}
-                  />
-                  <Rect
-                    fill={colors.secondaryField}
-                    height={7.5}
-                    rx={2}
-                    width={3.8}
-                    x={3.1}
-                    y={12}
-                  />
-                  <Rect
-                    fill={colors.secondaryField}
-                    height={7.5}
-                    rx={2}
-                    width={3.8}
-                    x={17.1}
-                    y={12}
-                  />
-                </Svg>
-              )}
-              <Text
-                style={[
-                  typography.caption,
-                  {
-                    color: isAudioPlaying
-                      ? colors.primaryAccessible
-                      : colors.secondaryField,
-                  },
-                ]}
-              >
-                {isAudioPlaying ? "Đang phát" : "Nghe"}
-              </Text>
-            </TactilePressable>
-          ) : null}
-
-          <TactilePressable
-            accessibilityLabel={`Xem ${story.comment_count} bình luận`}
-            accessibilityRole="button"
-            hitSlop={4}
-            onPress={() => onPressStory(story)}
-            style={[
-              styles.utilityButton,
-              { backgroundColor: colors.background, borderColor: layers.hairline },
-            ]}
-          >
-            <Text style={[typography.caption, styles.tabularText, { color: colors.textPrimary }]}>
-              {story.comment_count} bình luận
+              {isAudioPlaying ? "Tạm dừng" : "Nghe"}
             </Text>
           </TactilePressable>
+        ) : null}
 
-          <BookmarkButton
-            apiClient={apiClient}
-            initialBookmarked={Boolean(story.viewer?.bookmarked)}
-            storyId={story.id}
-            storyTitle={story.title}
-          />
+        <TactilePressable
+          accessibilityLabel={`Xem ${story.comment_count} bình luận`}
+          accessibilityRole="button"
+          onPress={() => onPressStory(story)}
+          style={styles.inlineLink}
+        >
+          <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+            Bình luận ({story.comment_count})
+          </Text>
+        </TactilePressable>
 
-          {onPressShare !== undefined ? (
-            <TactilePressable
-              accessibilityLabel={`Chia sẻ truyện ${story.title}`}
-              accessibilityRole="button"
-              hitSlop={4}
-              onPress={() => onPressShare(story)}
-              style={[
-                styles.utilityButton,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: layers.hairline,
-                },
-              ]}
-            >
-              <Text style={[typography.caption, { color: colors.textPrimary }]}>
-                Chia sẻ
-              </Text>
-            </TactilePressable>
-          ) : null}
-        </View>
+        <BookmarkButton
+          apiClient={apiClient}
+          initialBookmarked={Boolean(story.viewer?.bookmarked)}
+          storyId={story.id}
+          storyTitle={story.title}
+        />
+
+        {onPressShare !== undefined ? (
+          <TactilePressable
+            accessibilityLabel={`Chia sẻ truyện ${story.title}`}
+            accessibilityRole="button"
+            onPress={() => onPressShare(story)}
+            style={styles.inlineLink}
+          >
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
+              Chia sẻ
+            </Text>
+          </TactilePressable>
+        ) : null}
       </View>
-    </PerspectiveCard3D>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
+  entry: {
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderBottomWidth: HAIRLINE_WIDTH,
+    gap: 10,
   },
-  cardInner: {
-    position: "relative",
-    paddingLeft: 18,
-    paddingRight: 16,
-    paddingVertical: 16,
-    gap: 12,
-  },
-  categoryStripe: {
-    position: "absolute",
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: MONOGRAPH_METRICS.categoryStripeWidth,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  eyebrowRow: {
+  topLine: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  eyebrowLeft: {
+  metaText: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  monogramBadge: {
-    minWidth: 28,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eyebrowPlace: {
-    flex: 1,
-    letterSpacing: 0.3,
   },
   statusPill: {
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
   },
-  storyBodyArea: {
+  bodyArea: {
     gap: 6,
   },
-  metaStrip: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 4,
-  },
-  authorBar: {
-    paddingTop: 10,
+  authorLine: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -575,51 +388,31 @@ const styles = StyleSheet.create({
   },
   authorTrigger: {
     flex: 1,
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    minHeight: 32,
+    justifyContent: "center",
   },
-  authorMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  tabularText: {
-    fontVariant: ["tabular-nums"],
-  },
-  headerActions: {
+  authorActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
   },
   moreButton: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 36,
+    minHeight: 36,
     alignItems: "center",
     justifyContent: "center",
   },
-  footerDivider: {
-    paddingTop: 10,
-    gap: 10,
+  tabularText: {
+    fontVariant: ["tabular-nums"],
   },
-  utilityRow: {
+  inlineActions: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 14,
   },
-  utilityButton: {
-    minHeight: 38,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 11,
-    alignItems: "center",
+  inlineLink: {
+    minHeight: 34,
     justifyContent: "center",
-  },
-  listenButton: {
-    flexDirection: "row",
-    gap: 5,
-    paddingHorizontal: 11,
   },
 });

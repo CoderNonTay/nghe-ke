@@ -7,14 +7,11 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
-  HeadphonesIcon,
   MapPinIcon,
   ScanWaveIcon,
 } from "../demo/DemoIcons";
-import { CATEGORY_META, formatProvinceDisplay, resolveStoryAudioForStory } from "../demo/demo-data";
+import { CATEGORY_META, formatProvinceDisplay } from "../demo/demo-data";
 import { LT_AUDIO_ENABLED } from "../demo/motion/lt-motion";
-import { handleCardTiltPointerLeave, handleCardTiltPointerMove } from "./data/card-tilt";
-import { RegionalSealGlyph } from "./data/RegionalSealGlyphs";
 import { resolveStoryArtwork } from "./data/story-artwork";
 import { formatMapAwakeSubtitle, getVietnamCanhInfo } from "./data/vietnam-time";
 import {
@@ -112,11 +109,8 @@ export function StoryDiscoveryDock({
   scanning,
   trails,
   activeTrailId,
-  reducedMotion = false,
-  dailyCheckin,
   illuminatedCount,
   totalProvinces = 34,
-  onClaimDailyCheckin,
   onToggleCollapsed,
   onChangeCategory,
   onClearProvinceFilter,
@@ -125,7 +119,6 @@ export function StoryDiscoveryDock({
   onOpenStory,
   onScanNearby,
   onSelectTrail,
-  onOpenOracle,
 }: StoryDiscoveryDockProps) {
   const [trailMenuOpen, setTrailMenuOpen] = useState(false);
 
@@ -191,58 +184,23 @@ export function StoryDiscoveryDock({
       </header>
 
       <div className="chr-dock__controls">
-        {dailyCheckin && (
+        {typeof illuminatedCount === "number" && (
           <div className="chr-dock__checkin">
+            <span className="chr-dock__fog-tally chr-t-micro chr-tabular">
+              {illuminatedCount}/{totalProvinces} tỉnh sáng đèn
+            </span>
             <button
               type="button"
-              className={`chr-checkin-pill chr-t-micro chr-tabular${dailyCheckin.completedToday ? " is-done" : ""}`}
-              disabled={dailyCheckin.claiming || dailyCheckin.completedToday}
-              onClick={onClaimDailyCheckin}
-              aria-label={`Dấu Đêm Hôm Nay: chuỗi ${dailyCheckin.currentStreak}/${dailyCheckin.targetStreak} đêm`}
+              className="chr-ritual-chip is-trail chr-t-micro"
+              aria-pressed={activeTrail !== null}
+              aria-expanded={trailMenuOpen}
+              onClick={() => setTrailMenuOpen((prev) => !prev)}
             >
-              <span className="chr-checkin-pill__flame" aria-hidden="true" />
-              <span>Dấu Đêm Hôm Nay</span>
-              <span className="chr-checkin-pill__streak">
-                {dailyCheckin.currentStreak}/{dailyCheckin.targetStreak} đêm
-              </span>
-              <span className="chr-checkin-pill__badge">
-                {dailyCheckin.completedToday
-                  ? "Đã thắp"
-                  : dailyCheckin.claiming
-                    ? "Đang thắp…"
-                    : `+${dailyCheckin.rewardDomLua}`}
-              </span>
+              <LanternTrailIcon size={13} />
+              <span>{activeTrail ? activeTrail.title : "Cung Đường"}</span>
             </button>
-            {typeof illuminatedCount === "number" && (
-              <span className="chr-dock__fog-tally chr-t-micro chr-tabular">
-                {illuminatedCount}/{totalProvinces} tỉnh sáng đèn
-              </span>
-            )}
           </div>
         )}
-
-        <div className="chr-dock__rituals">
-          <button
-            type="button"
-            className="chr-ritual-chip is-oracle chr-t-label"
-            onClick={onOpenOracle}
-            aria-label="Mở Quẻ Đêm 3D"
-          >
-            <OracleSlipIcon size={14} />
-            <span>Quẻ Đêm 3D</span>
-          </button>
-
-          <button
-            type="button"
-            className="chr-ritual-chip is-trail chr-t-label"
-            aria-pressed={activeTrail !== null}
-            aria-expanded={trailMenuOpen}
-            onClick={() => setTrailMenuOpen((prev) => !prev)}
-          >
-            <LanternTrailIcon size={14} />
-            <span>{activeTrail ? activeTrail.title : "5 Cung Đường Đèn Lồng"}</span>
-          </button>
-        </div>
 
         {trailMenuOpen && trails.length > 0 && (
           <section className="chr-trail-drawer" aria-label="Chọn 5 Cung Đường Đèn Lồng">
@@ -332,7 +290,7 @@ export function StoryDiscoveryDock({
       <div className="chr-dock__scroll">
         {featuredStory && featuredArt && featuredRow ? (
           <article
-            className="chr-featured chr-tilt-card"
+            className="chr-featured"
             data-cat={featuredStory.category}
             data-hovered={
               hoveredStoryId === featuredStory.id || selectedStoryId === featuredStory.id
@@ -341,49 +299,30 @@ export function StoryDiscoveryDock({
             }
             onMouseEnter={() => onHoverStory(featuredStory.id)}
             onMouseLeave={() => onHoverStory(null)}
-            onPointerMove={(e) => handleCardTiltPointerMove(e, reducedMotion)}
-            onPointerLeave={handleCardTiltPointerLeave}
           >
             <button
               type="button"
               className="chr-featured__btn"
               onClick={() => onOpenStory(featuredStory)}
             >
-              <div className="chr-featured__header">
-                <div className="chr-featured__badges chr-t-micro chr-tabular">
-                  <span className="chr-featured__badge">
-                    <span
-                      className="chr-cat-dot"
-                      style={{
-                        backgroundColor:
-                          theme === "day"
-                            ? CATEGORY_META[featuredStory.category].dayColor
-                            : CATEGORY_META[featuredStory.category].nightColor,
-                      }}
-                      aria-hidden="true"
-                    />
-                    <span>{CHRONICLE_CANONICAL_CATEGORIES[featuredStory.category]}</span>
-                  </span>
-                  <span className="chr-featured__badge">
-                    {formatDistanceLabel(featuredRow.distanceKm)}
-                  </span>
-                  <span className="chr-featured__badge is-jade">
-                    {featuredStory.viewer.unlock_state === "LOCKED" ? "Đọc thử 20%" : "Đã mở"}
-                  </span>
-                  {LT_AUDIO_ENABLED && resolveStoryAudioForStory(featuredStory).episode && (
-                    <span className="chr-featured__badge is-audio">
-                      <HeadphonesIcon size={11} />
-                      <span>Có giọng kể</span>
-                    </span>
-                  )}
-                </div>
-                <span className="chr-featured__monogram chr-t-micro chr-tabular" aria-hidden="true">
-                  <RegionalSealGlyph provinceCode={featuredStory.province_code} size={18} />
-                  <span>{featuredArt.monogram} · {featuredStory.province_name}</span>
-                </span>
-              </div>
-
               <div className="chr-featured__body">
+                <p className="chr-featured__meta-line chr-t-micro chr-tabular">
+                  <span
+                    className="chr-cat-dot"
+                    style={{
+                      backgroundColor:
+                        theme === "day"
+                          ? CATEGORY_META[featuredStory.category].dayColor
+                          : CATEGORY_META[featuredStory.category].nightColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>{CATEGORY_META[featuredStory.category].shortLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{featuredStory.province_name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatDistanceLabel(featuredRow.distanceKm)}</span>
+                </p>
                 <h3 className="chr-featured__title">{featuredStory.title}</h3>
                 {featuredStory.hook_preview_content && (
                   <p className="chr-featured__hook">{featuredStory.hook_preview_content}</p>
@@ -394,9 +333,7 @@ export function StoryDiscoveryDock({
                     <span>{featuredStory.place_label}</span>
                   </span>
                   <span className="chr-featured__cta">
-                    {featuredStory.viewer.unlock_state === "LOCKED"
-                      ? "Khai ấn đọc tiếp →"
-                      : "Mở trang đọc →"}
+                    {featuredStory.viewer.unlock_state === "LOCKED" ? "Đọc thử" : "Đọc tiếp"}
                   </span>
                 </div>
               </div>
@@ -408,15 +345,14 @@ export function StoryDiscoveryDock({
               Chưa có câu chuyện nào trong bộ lọc này. Hãy thử chuyển sang toàn cảnh 34 tỉnh/thành.
             </p>
             <button type="button" className="chr-text-cta chr-t-label" onClick={onResetOverview}>
-              Xem toàn cảnh Việt Nam →
+              Xem toàn cảnh Việt Nam
             </button>
           </div>
         )}
 
         {remainingRows.length > 0 && (
           <ul className="chr-dock__list">
-            {remainingRows.map(({ story, distanceKm }, idx) => {
-              const art = resolveStoryArtwork(story, { variantIndex: idx + 1 });
+            {remainingRows.map(({ story, distanceKm }) => {
               const isUnlocked = story.viewer.unlock_state !== "LOCKED";
               const isHighlighted = hoveredStoryId === story.id || selectedStoryId === story.id;
               const catColor =
@@ -428,21 +364,14 @@ export function StoryDiscoveryDock({
                 <li key={story.id}>
                   <button
                     type="button"
-                    className="chr-dock-card chr-tilt-card"
+                    className="chr-dock-card"
                     data-cat={story.category}
                     data-hovered={isHighlighted ? "true" : undefined}
                     onMouseEnter={() => onHoverStory(story.id)}
                     onMouseLeave={() => onHoverStory(null)}
-                    onPointerMove={(e) => handleCardTiltPointerMove(e, reducedMotion)}
-                    onPointerLeave={handleCardTiltPointerLeave}
                     onClick={() => onOpenStory(story)}
                   >
-                    <span className="chr-dock-card__monogram chr-t-micro" aria-hidden="true">
-                      <RegionalSealGlyph provinceCode={story.province_code} size={20} />
-                      <span>{art.monogram}</span>
-                    </span>
                     <span className="chr-dock-card__copy">
-                      <span className="chr-dock-card__title">{story.title}</span>
                       <span className="chr-dock-card__meta chr-t-micro chr-tabular">
                         <span
                           className="chr-cat-dot"
@@ -456,6 +385,7 @@ export function StoryDiscoveryDock({
                           <span className="chr-dock-card__audio-tag">· Có giọng kể</span>
                         )}
                       </span>
+                      <span className="chr-dock-card__title">{story.title}</span>
                     </span>
                     <span className={`chr-status-pill chr-t-micro${isUnlocked ? " is-open" : ""}`}>
                       {isUnlocked ? "Đã mở" : "20%"}
@@ -477,7 +407,7 @@ export function StoryDiscoveryDock({
           data-busy={scanning ? "true" : undefined}
         >
           <ScanWaveIcon size={17} />
-          <span>{scanning ? "Đang quét quanh đây…" : "Quét quanh đây · Mở 0đ"}</span>
+          <span>{scanning ? "Đang quét quanh đây…" : "Quét quanh đây"}</span>
         </button>
       </footer>
     </aside>

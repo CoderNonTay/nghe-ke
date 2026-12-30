@@ -139,10 +139,10 @@ describe("R1–R3 Upgrade Acceptance — @nghe-ke/web /demo", () => {
         onOpenQuests: () => {},
       }),
     );
-    expect(lockedReaderHtml).toContain("Giới thiệu vùng đất");
+    expect(lockedReaderHtml).toContain("nk-inline-audio");
+    expect(lockedReaderHtml).toContain("nk-voice-trigger");
     expect(lockedReaderHtml).toContain("Đổi giọng đọc");
     expect(lockedReaderHtml).toContain("Bắc Nam");
-    expect(lockedReaderHtml).toContain("Miền Tây");
     expect(lockedReaderHtml).not.toContain(secretMarker);
 
     const unlockedFull: StoryFull = {
@@ -379,13 +379,15 @@ describe("R1–R3 Upgrade Acceptance — @nghe-ke/web /demo", () => {
       );
     }
 
-    // Hồi quy Gate 2 CSS: Day --chr-gold-bright = #8f4910 (không dùng #c86d1f tương phản thấp) & .chr-palette-input có min-width: 0
+    // Hồi quy Gate 2 CSS: Giấy Dó mặc định chuẩn docs/DESIGN_RULES.md & .chr-palette-input có min-width: 0
     const tokensCss = readFileSync(
       path.join(WEB_ROOT, "src/app/demo/chronicle/chronicle-tokens.css"),
       "utf8",
     );
     const dayBlock = /\[data-theme="day"\][\s\S]*?\}/.exec(tokensCss)?.[0] ?? "";
-    expect(dayBlock.toLowerCase()).toContain("--chr-gold-bright: #8f4910;");
+    expect(dayBlock.toLowerCase()).toContain("--chr-bg: #f6f1e7;");
+    expect(dayBlock.toLowerCase()).toContain("--chr-ink: #1e1915;");
+    expect(dayBlock.toLowerCase()).toContain("--chr-gold-bright: #9e3b28;");
     expect(dayBlock.toLowerCase()).not.toContain("--chr-gold-bright: #c86d1f");
 
     const shellCss = readFileSync(

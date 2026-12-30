@@ -5,17 +5,14 @@ import type { FeedStory, MapLayerVisibility, StoryCategory } from "@nghe-ke/shar
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   BrushIcon,
+  ChevronUpIcon,
   HeadphonesIcon,
   LtTabFeedIcon,
   LtTabMapIcon,
   LtTabPocketIcon,
   LtTabProfileIcon,
   MapPinIcon,
-  MoonIcon,
-  OverviewVietnamIcon,
-  ScanWaveIcon,
   SearchIcon,
-  SunIcon,
 } from "../demo/DemoIcons";
 import { CATEGORY_META } from "../demo/demo-data";
 import {
@@ -29,19 +26,9 @@ import {
   ltPrefersReducedMotion,
 } from "../demo/motion/lt-motion";
 import { animateSpring, pickDetent, rubberband } from "../demo/motion/lt-spring";
-import {
-  computeDetentYs,
-  detentYList,
-  nextDetentInCycle,
-  SHEET_DETENT_ORDER,
-  type SheetDetent,
-} from "../demo/motion/sheet-detents";
+import type { SheetDetent } from "../demo/motion/sheet-detents";
 import { CHRONICLE_CITY_PRESETS } from "./data/camera";
-import { RegionalSealGlyph } from "./data/RegionalSealGlyphs";
-import { resolveStoryArtwork } from "./data/story-artwork";
-import { formatMapAwakeSubtitle, getVietnamCanhInfo } from "./data/vietnam-time";
 import {
-  CHRONICLE_CANONICAL_CATEGORIES,
   CHRONICLE_TAB_LABELS,
   CHRONICLE_TAB_ORDER,
   type ChronicleTab,
@@ -51,6 +38,36 @@ import {
   type MapFocus,
   type StoryDistanceRow,
 } from "./types";
+
+export type MobileSheetDetent = "collapsed" | SheetDetent;
+
+const MOBILE_DETENT_ORDER: readonly MobileSheetDetent[] = ["collapsed", "peek", "half", "full"];
+
+const MOBILE_CATEGORY_CHIPS: ReadonlyArray<{
+  readonly id: StoryCategory | "ALL";
+  readonly label: string;
+}> = [
+  { id: "ALL", label: "Tất cả" },
+  { id: "CULTURE_HISTORY", label: "Văn hóa" },
+  { id: "STREET_LIFE", label: "Phố phường" },
+  { id: "LEGEND_MYSTERY", label: "Bí ẩn" },
+];
+
+function computeMobileDetentYs(frameHeight: number, peekHeight: number): Record<MobileSheetDetent, number> {
+  const full = 104;
+  const tabbarHeight = 66;
+  const collapsed = Math.max(full, frameHeight - tabbarHeight - 54);
+  const peek = Math.max(full, Math.min(collapsed, frameHeight - tabbarHeight - peekHeight));
+  const half = Math.min(peek, Math.max(full, Math.round(frameHeight * 0.48)));
+  return { collapsed, peek, half, full };
+}
+
+function nextMobileDetent(current: MobileSheetDetent): MobileSheetDetent {
+  if (current === "collapsed") return "half";
+  if (current === "peek") return "half";
+  if (current === "half") return "full";
+  return "collapsed";
+}
 
 const MOBILE_TAB_ICONS: Readonly<
   Record<ChronicleTab, (props: { size?: number }) => React.ReactElement>
@@ -98,7 +115,7 @@ export interface MobileMapHudProps {
   theme: DemoTheme;
   mapFocus: MapFocus;
   reducedMotion: boolean;
-  detent: SheetDetent;
+  detent: MobileSheetDetent;
   hidden: boolean;
   loadingFeed: boolean;
   storyRows: readonly StoryDistanceRow[];
@@ -116,7 +133,7 @@ export interface MobileMapHudProps {
   onOpenOracle: () => void;
   onResetOverview: () => void;
   onSelectCity: (provinceCode: string, coords: { lat: number; lng: number; zoom: number }) => void;
-  onDetentChange: (next: SheetDetent) => void;
+  onDetentChange: (next: MobileSheetDetent) => void;
   onChangeCategory: (cat: StoryCategory | "ALL") => void;
   onOpenStory: (story: FeedStory) => void;
   onScanNearby: () => void;
@@ -138,22 +155,15 @@ export function MobileMapHud({
   storyRows,
   categoryFilter,
   selectedStoryId,
-  scanning,
   trails,
   activeTrailId,
-  dailyCheckin,
   illuminatedCount,
   totalProvinces = 34,
-  onClaimDailyCheckin,
-  onToggleTheme,
   onOpenSearch,
-  onOpenOracle,
-  onResetOverview,
   onSelectCity,
   onDetentChange,
   onChangeCategory,
   onOpenStory,
-  onScanNearby,
   onSelectTrail,
   selectedProvinceCode = "ALL",
   onOpenGazetteer,
@@ -163,7 +173,7 @@ export function MobileMapHud({
   const headRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const detentRef = useRef<SheetDetent>(detent);
+  const detentRef = useRef<MobileSheetDetent>(detent);
   const hiddenRef = useRef(hidden);
   const onChangeRef = useRef(onDetentChange);
   detentRef.current = detent;
@@ -171,14 +181,12 @@ export function MobileMapHud({
   onChangeRef.current = onDetentChange;
 
   const frameHeightRef = useRef(844);
-  const detentYsRef = useRef(
-    computeDetentYs({ frameHeight: 844, stripTop: 96, tabbarHeight: 66, peekHeight: 186 }),
-  );
+  const detentYsRef = useRef(computeMobileDetentYs(844, 186));
   const yRef = useRef(Number.NaN);
   const springRef = useRef<{ stop: () => number } | null>(null);
   const tweenTimerRef = useRef<number | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  const lastTargetRef = useRef<SheetDetent>(detent);
+  const lastTargetRef = useRef<MobileSheetDetent>(detent);
   const wasHiddenRef = useRef(hidden);
 
   const isReduced = reducedMotion || ltPrefersReducedMotion();
@@ -251,12 +259,7 @@ export function MobileMapHud({
     const frameHeight = parent.clientHeight || 844;
     const measuredHead = headRef.current?.offsetHeight ?? 0;
     frameHeightRef.current = frameHeight;
-    detentYsRef.current = computeDetentYs({
-      frameHeight,
-      stripTop: 96,
-      tabbarHeight: 66,
-      peekHeight: Math.max(176, measuredHead + 60),
-    });
+    detentYsRef.current = computeMobileDetentYs(frameHeight, Math.max(176, measuredHead + 60));
   }, []);
 
   useLayoutEffect(() => {
@@ -377,12 +380,12 @@ export function MobileMapHud({
       }
     }
 
-    const { full, peek } = detentYsRef.current;
+    const { full, collapsed } = detentYsRef.current;
     const raw = d.originSheetY + (e.clientY - d.originPointerY);
     const dim = frameHeightRef.current * 0.45;
     let clamped = raw;
     if (raw < full) clamped = full - rubberband(full - raw, dim, LT_RUBBERBAND);
-    else if (raw > peek) clamped = peek + rubberband(raw - peek, dim, LT_RUBBERBAND);
+    else if (raw > collapsed) clamped = collapsed + rubberband(raw - collapsed, dim, LT_RUBBERBAND);
 
     setY(clamped);
     d.samples.push({ t: e.timeStamp, y: e.clientY });
@@ -407,10 +410,10 @@ export function MobileMapHud({
       if (dt > 0) v = (last.y - first.y) / dt;
     }
 
-    const ys = detentYList(detentYsRef.current);
-    const fromIdx = SHEET_DETENT_ORDER.indexOf(detentRef.current);
+    const ys = MOBILE_DETENT_ORDER.map((key) => detentYsRef.current[key]);
+    const fromIdx = MOBILE_DETENT_ORDER.indexOf(detentRef.current);
     const nextIdx = pickDetent(yRef.current, v, ys, fromIdx);
-    const nextDetent = SHEET_DETENT_ORDER[nextIdx] ?? detentRef.current;
+    const nextDetent = MOBILE_DETENT_ORDER[nextIdx] ?? detentRef.current;
     const flick = Math.abs(v) >= LT_FLICK_MIN_PX_PER_MS;
 
     lastTargetRef.current = nextDetent;
@@ -420,57 +423,44 @@ export function MobileMapHud({
     }
   };
 
-  const canhInfo = getVietnamCanhInfo();
-  const awakeSubtitle = formatMapAwakeSubtitle(storyRows.length);
+  const isExpanded = detent === "half" || detent === "full";
 
   return (
     <>
-      <div className="chr-mobile-strip">
-        <button
-          type="button"
-          className="chr-mobile-strip__search chr-glass-thin chr-t-label"
-          onClick={onOpenSearch}
-          aria-label="Tìm hơn 1.000 địa danh, 34 tỉnh hoặc câu chuyện"
-        >
-          <SearchIcon size={15} />
-          <span>{mapFocus.label}</span>
-        </button>
+      <div className="chr-mobile-top">
+        <div className="chr-mobile-strip">
+          <button
+            type="button"
+            className="chr-mobile-strip__search chr-t-label"
+            onClick={onOpenSearch}
+            aria-label="Tìm địa danh, tỉnh thành hoặc câu chuyện"
+          >
+            <SearchIcon size={15} />
+            <span>{mapFocus.label}</span>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="chr-mobile-strip__btn chr-glass-thin chr-t-micro"
-          onClick={onOpenOracle}
-          aria-label="Mở Quẻ Đêm"
-        >
-          Quẻ Đêm
-        </button>
-
-        <button
-          type="button"
-          className="chr-mobile-strip__btn is-icon chr-glass-thin"
-          onClick={onResetOverview}
-          aria-label="Toàn cảnh Việt Nam"
-          title="Toàn cảnh VN"
-        >
-          <OverviewVietnamIcon size={16} />
-        </button>
-
-        <button
-          type="button"
-          className="chr-mobile-strip__btn is-icon chr-glass-thin"
-          onClick={onToggleTheme}
-          aria-label={theme === "night" ? "Đổi sang Giấy Dó" : "Đổi sang Đêm Phố Cổ"}
-        >
-          {theme === "night" ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-        </button>
+        <fieldset className="chr-mobile-cat-row" aria-label="Lọc thể loại truyện">
+          {MOBILE_CATEGORY_CHIPS.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              className="chr-mobile-cat-chip chr-t-micro"
+              aria-pressed={categoryFilter === chip.id}
+              onClick={() => onChangeCategory(chip.id)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </fieldset>
       </div>
 
       <section
         ref={sheetRef}
-        className="chr-mobile-sheet chr-glass"
+        className="chr-mobile-sheet"
         data-detent={detent}
         data-hidden={hidden ? "true" : undefined}
-        aria-label="Câu chuyện quanh bạn"
+        aria-label="Câu chuyện quanh đây"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishDrag(e, false)}
@@ -479,63 +469,24 @@ export function MobileMapHud({
         <div ref={headRef} className="chr-mobile-sheet__head">
           <button
             type="button"
-            className="chr-mobile-sheet__grabber"
-            aria-label={`Thay đổi chiều cao ngăn kéo Câu chuyện quanh bạn (hiện tại: ${detent})`}
-            onClick={() => onDetentChange(nextDetentInCycle(detent))}
+            className="chr-mobile-sheet__slim-row"
+            aria-expanded={isExpanded}
+            onClick={() => onDetentChange(nextMobileDetent(detent))}
           >
-            <span className="chr-mobile-sheet__pill" aria-hidden="true" />
+            <span className="chr-mobile-sheet__slim-label chr-tabular">
+              {storyRows.length} câu chuyện quanh đây
+            </span>
+            <span className="chr-rot" data-open={isExpanded ? "true" : "false"} aria-hidden="true">
+              <ChevronUpIcon size={16} />
+            </span>
           </button>
-
-          <div className="chr-mobile-sheet__title-row">
-            <div>
-              <p className="chr-t-micro chr-mobile-sheet__kicker">
-                {canhInfo.canhLabel} · {awakeSubtitle}
-              </p>
-              <h2 className="chr-mobile-sheet__title">Câu chuyện quanh bạn</h2>
-            </div>
-            <button
-              type="button"
-              className="chr-mobile-sheet__scan chr-t-micro"
-              onClick={onScanNearby}
-              disabled={scanning}
-            >
-              <ScanWaveIcon size={14} />
-              <span>{scanning ? "Đang quét…" : "Mở 0đ"}</span>
-            </button>
-          </div>
         </div>
 
         <div ref={scrollRef} className="chr-mobile-sheet__body">
-          {(dailyCheckin || typeof illuminatedCount === "number") && (
-            <div className="chr-dock__checkin chr-mobile-sheet__checkin">
-              {dailyCheckin && (
-                <button
-                  type="button"
-                  className={`chr-checkin-pill chr-t-micro chr-tabular${dailyCheckin.completedToday ? " is-done" : ""}`}
-                  disabled={dailyCheckin.claiming || dailyCheckin.completedToday}
-                  onClick={onClaimDailyCheckin}
-                  aria-label={`Dấu Đêm Hôm Nay: chuỗi ${dailyCheckin.currentStreak}/${dailyCheckin.targetStreak} đêm`}
-                >
-                  <span className="chr-checkin-pill__flame" aria-hidden="true" />
-                  <span>Dấu Đêm Hôm Nay</span>
-                  <span className="chr-checkin-pill__streak">
-                    {dailyCheckin.currentStreak}/{dailyCheckin.targetStreak} đêm
-                  </span>
-                  <span className="chr-checkin-pill__badge">
-                    {dailyCheckin.completedToday
-                      ? "Đã thắp"
-                      : dailyCheckin.claiming
-                        ? "Đang thắp…"
-                        : `+${dailyCheckin.rewardDomLua}`}
-                  </span>
-                </button>
-              )}
-              {typeof illuminatedCount === "number" && (
-                <span className="chr-dock__fog-tally chr-t-micro chr-tabular">
-                  {illuminatedCount}/{totalProvinces} tỉnh sáng đèn
-                </span>
-              )}
-            </div>
+          {typeof illuminatedCount === "number" && (
+            <p className="chr-mobile-sheet__tally chr-t-micro chr-tabular">
+              {illuminatedCount}/{totalProvinces} tỉnh sáng đèn
+            </p>
           )}
 
           {/* Băng chip thành phố & 5 Cung Đường Đèn Lồng */}
@@ -563,7 +514,7 @@ export function MobileMapHud({
                 aria-pressed={activeTrailId !== null}
                 onClick={() => onSelectTrail(activeTrailId ? null : trails[0].id)}
               >
-                5 Cung Đường
+                Cung Đường
               </button>
             )}
             {onOpenGazetteer && (
@@ -588,34 +539,11 @@ export function MobileMapHud({
             )}
           </div>
 
-          <div className="chr-mobile-sheet__chips">
-            <button
-              type="button"
-              className="chr-cat-chip chr-t-micro"
-              aria-pressed={categoryFilter === "ALL"}
-              onClick={() => onChangeCategory("ALL")}
-            >
-              Tất cả
-            </button>
-            {(["CULTURE_HISTORY", "STREET_LIFE", "LEGEND_MYSTERY"] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className="chr-cat-chip chr-t-micro"
-                aria-pressed={categoryFilter === cat}
-                onClick={() => onChangeCategory(cat)}
-              >
-                {CHRONICLE_CANONICAL_CATEGORIES[cat]}
-              </button>
-            ))}
-          </div>
-
           {loadingFeed && storyRows.length === 0 ? (
-            <p className="chr-t-body chr-mobile-sheet__empty">Đang tìm những ngọn đèn kể chuyện…</p>
+            <p className="chr-t-body chr-mobile-sheet__empty">Đang tìm câu chuyện quanh đây…</p>
           ) : (
             <div className="chr-mobile-deck">
-              {storyRows.map(({ story, distanceKm }, idx) => {
-                const art = resolveStoryArtwork(story, { variantIndex: idx });
+              {storyRows.map(({ story, distanceKm }) => {
                 const isUnlocked = story.viewer.unlock_state !== "LOCKED";
                 const isActive = selectedStoryId === story.id;
                 return (
@@ -626,15 +554,6 @@ export function MobileMapHud({
                     data-cat={story.category}
                     onClick={() => onOpenStory(story)}
                   >
-                    <span className="chr-mobile-card__top">
-                      <span className="chr-mobile-card__region chr-t-micro">
-                        <RegionalSealGlyph provinceCode={story.province_code} size={14} />
-                        <span>{art.monogram} · {story.province_name}</span>
-                      </span>
-                      <span className={`chr-mobile-card__seal chr-t-micro${isUnlocked ? " is-open" : ""}`}>
-                        {isUnlocked ? "Đã mở" : "20%"}
-                      </span>
-                    </span>
                     <span className="chr-mobile-card__copy">
                       <span className="chr-mobile-card__meta chr-t-micro chr-tabular">
                         <span
@@ -649,15 +568,16 @@ export function MobileMapHud({
                         />
                         <span>{story.place_label}</span>
                         <span>· {formatDistanceLabel(distanceKm)}</span>
+                        <span>· {isUnlocked ? "Đã mở" : "20%"}</span>
                       </span>
                       <span className="chr-mobile-card__title">{story.title}</span>
                       <span className="chr-mobile-card__place chr-t-micro">
                         <MapPinIcon size={11} />
-                        <span>{story.ward_display_name}</span>
+                        <span>{story.province_name}</span>
                         {LT_AUDIO_ENABLED && (
                           <span className="chr-mobile-card__audio">
                             <HeadphonesIcon size={10} />
-                            <span>Có giọng kể</span>
+                            <span>Nghe</span>
                           </span>
                         )}
                       </span>
@@ -681,7 +601,7 @@ export interface MobileTabBarProps {
 
 export function MobileTabBar({ activeTab, tabDots, onSelectTab }: MobileTabBarProps) {
   return (
-    <nav className="chr-tabbar chr-glass" aria-label="Điều hướng 5 tab chính Nghe Kể">
+    <nav className="chr-tabbar" aria-label="Điều hướng 5 tab chính Nghe Kể">
       {CHRONICLE_TAB_ORDER.map((tab) => {
         const Icon = MOBILE_TAB_ICONS[tab];
         const isActive = activeTab === tab;

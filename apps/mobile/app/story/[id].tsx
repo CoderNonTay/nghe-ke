@@ -55,7 +55,7 @@ import { handleSandboxRequest } from "../../src/lib/staging-sandbox";
 import { storage as appStorage } from "../../src/lib/storage";
 import { generateUuidV4 } from "../../src/lib/uuid";
 import { appPocketRepo } from "../../src/offline/app-pocket-repo";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../src/theme/design-system";
+import { HAIRLINE_WIDTH, RADII } from "../../src/theme/design-system";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 interface FeedTrendingPayload {
@@ -113,8 +113,7 @@ export default function StoryReaderRoute() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const storyIdOrSlug = resolveStoryIdParam(params.id);
   const authState = useAuthState(authStore);
-  const { colors, typography, isDark, mode } = useTheme();
-  const layers = SURFACE_LAYERS[mode];
+  const { colors, typography, isDark } = useTheme();
   const ownerUserId = authState.user?.id ?? null;
   const isAuthenticated = authState.status === "authenticated" && ownerUserId !== null;
   const apiClient = getSharedApiClient();
@@ -682,7 +681,7 @@ export default function StoryReaderRoute() {
     [router],
   );
 
-  const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
+  const primaryButtonTextColor = isDark ? colors.background : "#FDFBF7";
 
   if (isLoadingPreview) {
     return (
@@ -698,7 +697,7 @@ export default function StoryReaderRoute() {
             onPress={handleBack}
             style={[
               styles.secondaryButton,
-              { borderColor: layers.hairline, backgroundColor: colors.surface },
+              { backgroundColor: colors.surfaceSubtle },
             ]}
           >
             <Text style={[typography.label, { color: colors.textPrimary }]}>← Quay lại</Text>
@@ -725,7 +724,7 @@ export default function StoryReaderRoute() {
               onPress={handleBack}
               style={[
                 styles.secondaryButton,
-                { borderColor: layers.hairline, backgroundColor: colors.surface },
+                { backgroundColor: colors.surfaceSubtle },
               ]}
             >
               <Text style={[typography.label, { color: colors.textPrimary }]}>← Quay lại</Text>
@@ -756,7 +755,7 @@ export default function StoryReaderRoute() {
       : null;
 
   const socialFooter = (
-    <View style={styles.socialSection}>
+    <View style={[styles.socialSection, { borderTopColor: colors.border }]}>
       <ReactionBar
         apiClient={apiClient}
         initialCount={preview.reaction_count}
@@ -826,10 +825,7 @@ export default function StoryReaderRoute() {
           accessibilityLabel={`Chia sẻ câu chuyện ${preview.title}`}
           accessibilityRole="button"
           onPress={() => setShareVisible(true)}
-          style={[
-            styles.utilityPill,
-            { backgroundColor: colors.surface, borderColor: layers.hairline },
-          ]}
+          style={styles.utilityLink}
         >
           <Text style={[typography.label, { color: colors.textPrimary }]}>Chia sẻ</Text>
         </TactilePressable>
@@ -838,10 +834,7 @@ export default function StoryReaderRoute() {
           accessibilityLabel={`Báo cáo câu chuyện ${preview.title}`}
           accessibilityRole="button"
           onPress={() => setReportVisible(true)}
-          style={[
-            styles.utilityPill,
-            { backgroundColor: colors.surface, borderColor: layers.hairline },
-          ]}
+          style={styles.utilityLink}
         >
           <Text style={[typography.label, { color: colors.textMuted }]}>Báo cáo</Text>
         </TactilePressable>
@@ -985,27 +978,24 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
   },
   socialSection: {
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingTop: 18,
     gap: 16,
   },
   socialUtilityRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 10,
+    gap: 14,
   },
-  utilityPill: {
-    minHeight: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 16,
-    alignItems: "center",
+  utilityLink: {
+    minHeight: 40,
     justifyContent: "center",
+    paddingHorizontal: 4,
   },
 });

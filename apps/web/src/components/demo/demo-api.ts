@@ -213,7 +213,7 @@ async function apiRequest<T>(
       message:
         err instanceof Error && err.name === "AbortError"
           ? "Yêu cầu đã bị hủy."
-          : `Không kết nối được tới máy chủ API (${baseUrl}). Hãy chắc chắn backend Nghe Kể đang chạy ở cổng 4000.`,
+          : "Hiện chưa kết nối được tới dịch vụ truyện. Bạn vẫn có thể tiếp tục khám phá kho truyện có sẵn.",
     });
   }
 

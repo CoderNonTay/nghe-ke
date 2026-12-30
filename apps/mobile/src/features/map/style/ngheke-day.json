@@ -59,7 +59,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#F7F3E8"
+        "background-color": "#F6F1E7"
       }
     },
     {
@@ -68,7 +68,7 @@
       "source": "basemap",
       "source-layer": "earth",
       "paint": {
-        "fill-color": "#F2ECDD"
+        "fill-color": "#EFE8DA"
       }
     },
     {
@@ -120,7 +120,7 @@
         "minor_road"
       ],
       "paint": {
-        "line-color": "#FBF8F1",
+        "line-color": "#FDFBF7",
         "line-width": [
           "interpolate",
           [
@@ -2186,7 +2186,7 @@
         ]
       },
       "paint": {
-        "text-color": "#1F2328",
+        "text-color": "#1E1915",
         "text-halo-color": "#F7F3E8",
         "text-halo-width": 1.2
       }
@@ -2223,7 +2223,7 @@
         "text-max-width": 20
       },
       "paint": {
-        "text-color": "#9A4F12",
+        "text-color": "#9E3B28",
         "text-halo-color": "#F7F3E8",
         "text-halo-width": 1.5
       }

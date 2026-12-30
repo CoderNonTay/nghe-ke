@@ -19,7 +19,7 @@ export function isFieldUnlockMethod(method: UnlockMethod | null | undefined): bo
 }
 
 /**
- * Con dấu mộc typographic kết hợp Son Ta (ấn triện) & Chàm (tín hiệu thực địa 0đ GPS)
+ * Con dấu mộc typographic kết hợp Son Ta (ấn triện) & Chàm (tín hiệu thực địa)
  * cho truyện mở khóa thực địa (`docs/07` mục 1.1 & 4).
  */
 export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSealProps) {
@@ -30,8 +30,7 @@ export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSe
     return null;
   }
 
-  const sonTaColor = isDark ? "#E69486" : "#9A2D22";
-  const sonTaBorder = isDark ? "#A83429" : "#9A2D22";
+  const sonTaColor = isDark ? "#E07A68" : "#9E3B28";
   const chamColor = colors.secondaryField;
   const captionText =
     stampLabel && stampLabel.trim().length > 0 ? stampLabel.trim() : "Thực địa chứng kiến";
@@ -44,7 +43,6 @@ export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSe
         styles.seal,
         compact ? styles.sealCompact : styles.sealRegular,
         {
-          borderColor: sonTaBorder,
           backgroundColor: layers.crimsonTint,
         },
       ]}
@@ -61,19 +59,7 @@ export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSe
             },
           ]}
         >
-          0đ GPS
-        </Text>
-        <Text
-          numberOfLines={1}
-          style={[
-            compact ? styles.titleCompact : styles.titleRegular,
-            {
-              color: sonTaColor,
-              fontFamily: THEME_TOKENS.fonts.serifBold,
-            },
-          ]}
-        >
-          · THỰC ĐỊA
+          Thực địa
         </Text>
       </View>
       {!compact ? (
@@ -96,7 +82,6 @@ export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSe
 
 const styles = StyleSheet.create({
   seal: {
-    borderWidth: 1,
     borderRadius: RADII.xs,
     borderCurve: "continuous",
     alignSelf: "flex-start",

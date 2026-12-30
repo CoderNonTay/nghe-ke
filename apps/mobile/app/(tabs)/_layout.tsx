@@ -9,11 +9,8 @@ import { useTheme } from "../../src/theme/ThemeProvider";
 import { THEME_TOKENS } from "../../src/theme/tokens";
 
 /**
- * 5 tab chuẩn Cartographic Editorial Monograph (Apple / Corner matte bar, zero glow):
- * - Thứ tự cố định: Bản Đồ · Bảng Tin · Kể Chuyện · Túi Ký Ức · Hồ Sơ
- * - Tự thích ứng Giấy Dó / Đêm Phố Cổ theo ThemeProvider.
- * - Tab switch dùng `animation: "none"` (các tab ngang cấp không trượt ngang).
- * - Gắn `MobileAudioMiniDock` gọn ngay phía trên thanh tab, không che vùng chạm >= 44pt.
+ * 5 tab phẳng thanh lịch đồng bộ Giấy Dó (#FDFBF7) / Đêm Phố Cổ (#1D1815) kèm kẻ ngang mảnh.
+ * MiniDock chỉ gắn trong nhóm `(tabs)`, không xuất hiện trong Trình Đọc (`/story/[id]`).
  */
 export default function MainTabsLayout() {
   const { colors } = useTheme();
@@ -32,6 +29,8 @@ export default function MainTabsLayout() {
             backgroundColor: colors.surface,
             borderTopColor: colors.border,
             borderTopWidth: HAIRLINE_WIDTH,
+            elevation: 0,
+            shadowOpacity: 0,
             height: tabBarHeight,
             paddingTop: 6,
             paddingBottom: Math.max(8, bottomInset),

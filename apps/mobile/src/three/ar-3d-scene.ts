@@ -86,12 +86,12 @@ export function mountAr3DScene(params: {
   const camera = new PerspectiveCamera(58, w / h, 0.1, 120);
   camera.position.set(0, 0, 0);
 
-  scene.add(new HemisphereLight(0xfef3c7, 0x161a22, 1.0));
+  scene.add(new HemisphereLight(0xf6f1e7, 0x1d1815, 1.0));
   scene.add(new AmbientLight(0xffffff, 0.45));
   const key = new DirectionalLight(0xfde68a, 1.35);
   key.position.set(2, 4, 3);
   scene.add(key);
-  const lamp = new PointLight(0xf59e0b, 1.8, 12);
+  const lamp = new PointLight(0xc98a3a, 1.8, 12);
   lamp.position.set(0, 1.5, -2.5);
   scene.add(lamp);
 
@@ -161,10 +161,10 @@ export function mountAr3DScene(params: {
       const accentHex = b.unlocked
         ? "#8CBAB2"
         : b.category === "CULTURE_HISTORY"
-          ? "#F59E0B"
+          ? "#C98A3A"
           : b.category === "STREET_LIFE"
             ? "#8CBAB2"
-            : "#EF4444";
+            : "#E07A68";
       const colorNum = Number.parseInt(accentHex.slice(1), 16);
 
       const g = new Group();

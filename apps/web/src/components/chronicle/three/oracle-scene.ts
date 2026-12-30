@@ -119,12 +119,12 @@ export function createOracleScene(
   ctx.camera.position.set(0, 0.35, 5.2);
   ctx.camera.lookAt(0, 0.1, 0);
 
-  const hemi = new THREE.HemisphereLight(0xffe9c2, 0x0c1118, 1.15);
+  const hemi = new THREE.HemisphereLight(0xf6f1e7, 0x14110f, 1.15);
   const key = new THREE.DirectionalLight(0xffe0b5, 2.0);
   key.position.set(3, 4, 4);
   const rim = new THREE.DirectionalLight(0x8cbab2, 1.3);
   rim.position.set(-3.5, 1.5, -2.5);
-  const lanternGlow = new THREE.PointLight(0xf59e0b, 1.8, 9);
+  const lanternGlow = new THREE.PointLight(0xc98a3a, 1.8, 9);
   lanternGlow.position.set(0, 1.1, 2.2);
   ctx.scene.add(hemi, key, rim, lanternGlow);
 

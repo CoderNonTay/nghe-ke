@@ -33,8 +33,8 @@ const CAMERA_AR_PERMISSION_VI =
 
 // Giữ hằng số màu tại đây thay vì import từ src/ để expo config luôn chạy thuần trong Node;
 // test/app-config.test.ts khóa hai màu này trùng khớp với THEME_TOKENS (tokens.ts).
-const DAY_BACKGROUND = "#F7F3E8"; // Giấy Dó — trùng THEME_TOKENS.day.background
-const NIGHT_BACKGROUND = "#121417"; // Đêm Phố Cổ — trùng THEME_TOKENS.night.background
+const DAY_BACKGROUND = "#F6F1E7"; // Giấy Dó — trùng THEME_TOKENS.day.background
+const NIGHT_BACKGROUND = "#14110F"; // Đêm Phố Cổ — trùng THEME_TOKENS.night.background
 
 function withNonProdCleartextTraffic(config: ExpoConfig): ExpoConfig {
   return withAndroidManifest(config, (mod) => {

@@ -37,20 +37,20 @@ const TIER_PALETTES: Readonly<Record<MedallionSceneState["tier"], TierColors>> =
     roughness: 0.3,
   },
   remote_unlocked: {
-    base: "#C99B56",
-    rim: "#E7C27B",
-    plateBg: "#1F242D",
-    plateAccent: "#E2B86B",
-    ink: "#F7EFE0",
+    base: "#C98A3A",
+    rim: "#E0B272",
+    plateBg: "#26201C",
+    plateAccent: "#C98A3A",
+    ink: "#EFE7DA",
     metalness: 0.72,
     roughness: 0.28,
   },
   unexplored: {
-    base: "#2A303C",
-    rim: "#5D6575",
-    plateBg: "#161A22",
+    base: "#332B25",
+    rim: "#6B6056",
+    plateBg: "#1D1815",
     plateAccent: "#8CBAB2",
-    ink: "#C7CED9",
+    ink: "#CFC5B6",
     metalness: 0.38,
     roughness: 0.56,
   },
@@ -239,7 +239,7 @@ function createFrontTextures(
     const grad = ctx.createRadialGradient(size * 0.35, size * 0.3, 24, size / 2, size / 2, size * 0.5);
     grad.addColorStop(0, palette.base);
     grad.addColorStop(0.75, palette.plateBg);
-    grad.addColorStop(1, "#0B0E14");
+    grad.addColorStop(1, "#14110F");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
@@ -313,7 +313,7 @@ function createBackTextures(
   if (ctx) {
     const grad = ctx.createRadialGradient(size * 0.65, size * 0.3, 20, size / 2, size / 2, size * 0.5);
     grad.addColorStop(0, palette.plateBg);
-    grad.addColorStop(1, "#0B0E14");
+    grad.addColorStop(1, "#14110F");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
@@ -371,12 +371,12 @@ export function createMedallionScene(
   ctx.camera.position.set(0, 0.15, 4.1);
   ctx.camera.lookAt(0, 0, 0);
 
-  const hemi = new THREE.HemisphereLight(0xfff1d6, 0x101820, 1.15);
+  const hemi = new THREE.HemisphereLight(0xf6f1e7, 0x1d1815, 1.15);
   const keyLight = new THREE.DirectionalLight(0xffdfb0, 2.2);
   keyLight.position.set(2.8, 3.2, 4.2);
   const rimLight = new THREE.DirectionalLight(0x8cbab2, 1.45);
   rimLight.position.set(-3.2, 1.2, -3.6);
-  const warmFill = new THREE.PointLight(0xf59e0b, 1.4, 8);
+  const warmFill = new THREE.PointLight(0xc98a3a, 1.4, 8);
   warmFill.position.set(0, -1.8, 2.4);
   ctx.scene.add(hemi, keyLight, rimLight, warmFill);
 

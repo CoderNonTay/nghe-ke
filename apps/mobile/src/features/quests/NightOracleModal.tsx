@@ -349,7 +349,7 @@ export function NightOracleModal({
                         ]}
                       >
                         {isLocked
-                          ? "Đọc thử 20% · Mở miễn phí 0đ khi đến tận nơi"
+                          ? "Đọc thử 20% · Mở miễn phí khi đến tận nơi"
                           : "Câu chuyện đã mở trong hành trình của bạn"}
                       </Text>
                       <View style={styles.revealedActions}>
@@ -620,7 +620,7 @@ export function NightOracleModal({
                         ]}
                       >
                         {isLocked
-                          ? "Đọc thử 20% · Mở miễn phí 0đ khi đến tận nơi"
+                          ? "Đọc thử 20% · Mở miễn phí khi đến tận nơi"
                           : "Câu chuyện đã mở trong hành trình của bạn"}
                       </Text>
 

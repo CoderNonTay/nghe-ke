@@ -39,6 +39,8 @@ export {
   computeArtifactUnlockStates,
 } from "./artifacts.js";
 export {
+  type ComputeCanonicalPassportSummaryInput,
+  computeCanonicalPassportSummary,
   computeCompassBearingDeg,
   computeFogLightingState,
   findNextStoryClues,
@@ -46,6 +48,7 @@ export {
   formatDistanceVi,
   formatMapAwakeSubtitle,
   getVietnamCanhInfo,
+  type PassportProgressSummary,
 } from "./fog-and-clues.js";
 export {
   getProvinceGazetteer,

@@ -1,3 +1,6 @@
+> [!WARNING]
+> **ĐÃ VÔ HIỆU HÓA (2026-12-30)** — Thay thế hoàn toàn bởi [`docs/DESIGN_RULES.md`](../DESIGN_RULES.md). Không áp dụng các skill UI/UX hay hướng dẫn thiết kế/animation cũ trong tài liệu này.
+
 # 01 — Nghiên Cứu UI Skills, Art Direction & Công Thức Kỹ Thuật 60fps cho Nghe Kể (`/demo`)
 
 > **Tác giả:** `@scout` (GitHub UI Skills & Visual Inspiration Scout)  

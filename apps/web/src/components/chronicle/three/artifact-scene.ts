@@ -29,7 +29,7 @@ function buildArtifactMesh(meshKind: ArtifactMeshKind, unlocked: boolean): THREE
     roughness: unlocked ? 0.34 : 0.62,
   });
   const lacquerMat = new THREE.MeshStandardMaterial({
-    color: desat(0x1b1d24),
+    color: desat(0x26201c),
     metalness: 0.2,
     roughness: 0.36,
   });
@@ -39,8 +39,8 @@ function buildArtifactMesh(meshKind: ArtifactMeshKind, unlocked: boolean): THREE
     roughness: unlocked ? 0.32 : 0.62,
   });
   const warmGlowMat = new THREE.MeshStandardMaterial({
-    color: desat(0xf59e0b),
-    emissive: unlocked ? 0xd97706 : 0x111418,
+    color: desat(0xc98a3a),
+    emissive: unlocked ? 0x9e3b28 : 0x1d1815,
     emissiveIntensity: unlocked ? 0.85 : 0.08,
     roughness: 0.3,
   });
@@ -346,12 +346,12 @@ export function createArtifactScene(
   ctx.camera.position.set(0, 1.45, zoomDist);
   ctx.camera.lookAt(0, 0.65, 0);
 
-  const hemi = new THREE.HemisphereLight(0xfff0d4, 0x101820, 1.1);
+  const hemi = new THREE.HemisphereLight(0xf6f1e7, 0x1d1815, 1.1);
   const key = new THREE.DirectionalLight(0xffe1b5, 2.2);
   key.position.set(3.2, 4.4, 3.6);
   const rim = new THREE.DirectionalLight(0x8cbab2, 1.4);
   rim.position.set(-3.4, 2.2, -3.2);
-  const oilLamp = new THREE.PointLight(0xf59e0b, 1.7, 8);
+  const oilLamp = new THREE.PointLight(0xc98a3a, 1.7, 8);
   oilLamp.position.set(1.2, 1.8, 1.8);
   ctx.scene.add(hemi, key, rim, oilLamp);
 
@@ -360,7 +360,7 @@ export function createArtifactScene(
 
   // Lacquer/bronze/jade plinth
   const standMat = new THREE.MeshStandardMaterial({
-    color: 0x161a22,
+    color: 0x1d1815,
     metalness: 0.4,
     roughness: 0.35,
   });
@@ -382,7 +382,7 @@ export function createArtifactScene(
 
   const rebuildArtifact = (next: ArtifactSceneState) => {
     const standColors = {
-      lacquer: 0x181c24,
+      lacquer: 0x26201c,
       bronze: 0x6b4b22,
       jade: 0x224843,
     } as const;

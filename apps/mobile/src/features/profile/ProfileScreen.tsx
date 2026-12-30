@@ -9,6 +9,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,8 +23,9 @@ import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import type { ApiClient } from "../../lib/api-client";
 import type { AuthStatus, MeProfile, SessionMode } from "../../lib/auth-store";
-import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme, useThemeControl } from "../../theme/ThemeProvider";
+import { useOptionalAudioPlayer } from "../audio";
 import { JourneyNotebookModal, loadPostcardArchive } from "../notebook/JourneyNotebookView";
 import { ReferralInviteCard } from "../share/ReferralInviteCard";
 import { SealAvatar } from "./SealAvatar";
@@ -142,12 +144,28 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { colors, typography, isDark, mode } = useTheme();
   const { overrideMode, setOverrideMode, mapArtStyle, setMapArtStyle } = useThemeControl();
+  const audioPlayer = useOptionalAudioPlayer();
+  const hasMiniAudioDock = Boolean(audioPlayer?.activeTrack);
+  const scrollPaddingBottom = hasMiniAudioDock ? 116 : 40;
   const layers = SURFACE_LAYERS[mode];
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
   const provinceTotal = VIETNAM_PROVINCES.length;
 
   const [internalNotebookOpen, setInternalNotebookOpen] = useState(false);
   const [lanDraft, setLanDraft] = useState(lanUrl ?? "");
+  const [versionTapCount, setVersionTapCount] = useState(0);
+  const [debugSectionOpen, setDebugSectionOpen] = useState(false);
+
+  const handleVersionTap = () => {
+    setVersionTapCount((prev) => {
+      const next = prev + 1;
+      if (next >= 5) {
+        setDebugSectionOpen((open) => !open);
+        return 0;
+      }
+      return next;
+    });
+  };
 
   const resolvedNotebook = useMemo<JourneyNotebookEntry>(
     () =>
@@ -200,16 +218,14 @@ export function ProfileScreen({
           styles.card,
           {
             backgroundColor: colors.surface,
-            borderColor: layers.hairline,
             borderRadius: RADII.lg,
             borderCurve: "continuous",
           },
-          ELEVATION.card,
         ]}
       >
         <SettingHelpRow
-          helpEffect="Giấy Dó hiển thị nền giấy sáng ấm dễ đọc ban ngày; Đêm Phố Cổ dịu mắt buổi tối với chữ vàng quỳ; Hệ thống tự đổi theo chế độ sáng/tối của điện thoại."
-          helpSummary="Đổi tông màu nền sáng hoặc tối cho toàn bộ ứng dụng và bản đồ Nghe Kể."
+          helpEffect="Giấy Dó hiển thị nền giấy sáng ấm dễ đọc ban ngày; Đêm Phố Cổ dịu mắt buổi tối; Hệ thống tự đổi theo điện thoại."
+          helpSummary="Đổi tông màu sáng hoặc tối cho toàn bộ ứng dụng."
           styleMode={mode}
           title="Chất liệu giao diện"
           valueLabel={mode === "night" ? "Đêm Phố Cổ" : "Giấy Dó"}
@@ -233,12 +249,12 @@ export function ProfileScreen({
         <View
           style={[
             styles.lanBox,
-            { borderTopColor: layers.hairline, marginTop: 14, paddingTop: 14 },
+            { borderTopColor: layers.hairline, marginTop: 12, paddingTop: 14 },
           ]}
         >
           <SettingHelpRow
-            helpEffect="Khắc Gỗ Cổ vẽ đường phố nét hải đồ sắc; Thủy Mặc Âm U phủ sương mực trầm liêu trai; Bích Họa Pha Hợp kết hợp phố rõ GPS cùng 113 tiểu họa địa danh tô màu sơn mài."
-            helpSummary="Chọn phong cách mỹ thuật vẽ bản đồ 2D toàn quốc — áp dụng ngay lập tức khi quay lại tab Bản Đồ."
+            helpEffect="Khắc Gỗ Cổ, Thủy Mặc và Bích Họa áp dụng ngay khi mở tab Bản Đồ."
+            helpSummary="Chọn phong cách mỹ thuật vẽ bản đồ 2D."
             styleMode={mode}
             title="Phong cách bản đồ cổ"
             valueLabel={activeMapStyleMeta.shortLabelVi}
@@ -256,129 +272,151 @@ export function ProfileScreen({
             tone="jade"
             value={mapArtStyle}
           />
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            {activeMapStyleMeta.labelVi}: {activeMapStyleMeta.subtitleVi}.
+          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            {activeMapStyleMeta.subtitleVi}
           </Text>
         </View>
       </View>
     );
   };
 
-  const renderSessionAndLanCard = () => (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: layers.hairline,
-          borderRadius: RADII.lg,
-          borderCurve: "continuous",
-        },
-        ELEVATION.card,
-      ]}
-    >
-      <SettingHelpRow
-        helpEffect="Máy chủ LAN đồng bộ truyện & tài khoản với máy tính chạy demo; Chế độ cục bộ dùng dữ liệu mẫu sẵn trên máy khi mất mạng; Chế độ khách cho đọc thử chưa lưu tiến trình."
-        helpSummary="Hiển thị nguồn dữ liệu ứng dụng đang kết nối ở bản thử nghiệm."
-        styleMode={mode}
-        title="Phiên làm việc"
-        valueLabel={sessionMeta.label}
-        valueTone={sessionMeta.tone === "jade" ? "jade" : sessionMeta.tone === "amber" ? "primary" : "muted"}
-      />
-      <Text style={[typography.caption, { color: colors.textMuted }]}>{sessionMeta.hint}</Text>
+  const renderVersionFooterAndDebug = () => (
+    <View style={styles.footerBlock}>
+      <Pressable
+        accessibilityLabel="Phiên bản ứng dụng Nghe Kể 0.1.0"
+        accessibilityRole="button"
+        hitSlop={10}
+        onPress={handleVersionTap}
+        style={styles.versionFooterBtn}
+      >
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          Nghe Kể · Phiên bản 0.1.0
+        </Text>
+      </Pressable>
 
-      {isNonProd && onSaveLanUrl !== undefined ? (
-        <View style={[styles.lanBox, { borderTopColor: layers.hairline }]}>
-          <SettingHelpRow
-            compact
-            helpEffect="Lưu địa chỉ IP Wi-Fi nội bộ (ví dụ http://192.168.1.192:4000/api/v1) để điện thoại kết nối tới máy chủ chạy trên máy tính; bấm Mặc định để khôi phục."
-            helpSummary="Đổi địa chỉ máy chủ API thử nghiệm trong cùng mạng Wi-Fi."
-            styleMode={mode}
-            title="Địa chỉ máy chủ LAN (Thử nghiệm)"
-          />
-          <TextInput
-            accessibilityLabel="Địa chỉ máy chủ LAN API"
-            autoCapitalize="none"
-            autoComplete="off"
-            autoCorrect={false}
-            keyboardType="url"
-            onChangeText={(value) => {
-              setLanDraft(value);
-              if (lanNotice !== null) setLanNotice(null);
-            }}
-            placeholder="http://192.168.1.25:4000/api/v1"
-            placeholderTextColor={colors.textMuted}
-            style={[
-              styles.lanInput,
-              typography.caption,
-              {
-                color: colors.textPrimary,
-                backgroundColor: colors.background,
-                borderColor: layers.hairline,
-              },
-            ]}
-            value={lanDraft}
-          />
-          {lanNotice !== null ? (
+      {debugSectionOpen ? (
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderRadius: RADII.lg,
+              borderCurve: "continuous",
+            },
+          ]}
+        >
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[typography.label, { color: colors.textPrimary }]}>
+              Thông tin kỹ thuật
+            </Text>
             <Text
-              accessibilityRole={lanNotice.isError ? "alert" : "text"}
               style={[
                 typography.caption,
                 {
-                  color: lanNotice.isError ? colors.alertMystery : colors.secondaryField,
+                  color:
+                    sessionMeta.tone === "jade"
+                      ? colors.secondaryField
+                      : sessionMeta.tone === "amber"
+                        ? colors.primaryAccessible
+                        : colors.textMuted,
                 },
               ]}
             >
-              {lanNotice.text}
+              {sessionMeta.label}
             </Text>
-          ) : null}
-          <View style={styles.lanActionsRow}>
-            <TactilePressable
-              accessibilityLabel="Lưu địa chỉ máy chủ LAN"
-              accessibilityRole="button"
-              onPress={() => {
-                const res = onSaveLanUrl(lanDraft);
-                if (res.ok) {
-                  setLanDraft(res.url);
-                  setLanNotice({
-                    text: `Đã lưu máy chủ: ${res.url}`,
-                    isError: false,
-                  });
-                } else {
-                  setLanNotice({ text: res.errorMessage, isError: true });
-                }
-              }}
-              style={[
-                styles.lanButton,
-                { backgroundColor: colors.primaryAccessible, borderColor: colors.primaryAccessible },
-              ]}
-            >
-              <Text style={[typography.caption, { color: primaryButtonTextColor }]}>
-                Lưu địa chỉ
-              </Text>
-            </TactilePressable>
-
-            {onResetLanUrl !== undefined ? (
-              <TactilePressable
-                accessibilityLabel="Khôi phục địa chỉ máy chủ mặc định"
-                accessibilityRole="button"
-                onPress={() => {
-                  const defaultUrl = onResetLanUrl();
-                  setLanDraft(defaultUrl);
-                  setLanNotice({
-                    text: `Đã khôi phục mặc định: ${defaultUrl}`,
-                    isError: false,
-                  });
-                }}
-                style={[
-                  styles.lanButton,
-                  { backgroundColor: colors.background, borderColor: layers.hairline },
-                ]}
-              >
-                <Text style={[typography.caption, { color: colors.textMuted }]}>Mặc định</Text>
-              </TactilePressable>
-            ) : null}
           </View>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>{sessionMeta.hint}</Text>
+
+          {isNonProd && onSaveLanUrl !== undefined ? (
+            <View style={[styles.lanBox, { borderTopColor: layers.hairline }]}>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                Địa chỉ máy chủ thử nghiệm
+              </Text>
+              <TextInput
+                accessibilityLabel="Địa chỉ máy chủ LAN API"
+                autoCapitalize="none"
+                autoComplete="off"
+                autoCorrect={false}
+                keyboardType="url"
+                onChangeText={(value) => {
+                  setLanDraft(value);
+                  if (lanNotice !== null) setLanNotice(null);
+                }}
+                placeholder="http://192.168.1.25:4000/api/v1"
+                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.lanInput,
+                  typography.caption,
+                  {
+                    color: colors.textPrimary,
+                    backgroundColor: colors.background,
+                    borderColor: layers.hairline,
+                  },
+                ]}
+                value={lanDraft}
+              />
+              {lanNotice !== null ? (
+                <Text
+                  accessibilityRole={lanNotice.isError ? "alert" : "text"}
+                  style={[
+                    typography.caption,
+                    {
+                      color: lanNotice.isError ? colors.alertMystery : colors.secondaryField,
+                    },
+                  ]}
+                >
+                  {lanNotice.text}
+                </Text>
+              ) : null}
+              <View style={styles.lanActionsRow}>
+                <TactilePressable
+                  accessibilityLabel="Lưu địa chỉ máy chủ LAN"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const res = onSaveLanUrl(lanDraft);
+                    if (res.ok) {
+                      setLanDraft(res.url);
+                      setLanNotice({
+                        text: `Đã lưu: ${res.url}`,
+                        isError: false,
+                      });
+                    } else {
+                      setLanNotice({ text: res.errorMessage, isError: true });
+                    }
+                  }}
+                  style={[
+                    styles.lanButton,
+                    { backgroundColor: colors.primaryAccessible },
+                  ]}
+                >
+                  <Text style={[typography.caption, { color: primaryButtonTextColor }]}>
+                    Lưu địa chỉ
+                  </Text>
+                </TactilePressable>
+
+                {onResetLanUrl !== undefined ? (
+                  <TactilePressable
+                    accessibilityLabel="Khôi phục địa chỉ máy chủ mặc định"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      const defaultUrl = onResetLanUrl();
+                      setLanDraft(defaultUrl);
+                      setLanNotice({
+                        text: `Đã khôi phục: ${defaultUrl}`,
+                        isError: false,
+                      });
+                    }}
+                    style={[
+                      styles.lanButton,
+                      { backgroundColor: colors.surfaceSubtle },
+                    ]}
+                  >
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>Mặc định</Text>
+                  </TactilePressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -400,7 +438,12 @@ export function ProfileScreen({
   if (status !== "authenticated" || user === null) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: scrollPaddingBottom },
+          ]}
+        >
           <Text style={[typography.heading, { color: colors.textPrimary }]}>Hồ Sơ</Text>
 
           <View
@@ -409,20 +452,17 @@ export function ProfileScreen({
               styles.guestCard,
               {
                 backgroundColor: colors.surface,
-                borderColor: layers.hairline,
                 borderRadius: RADII.lg,
                 borderCurve: "continuous",
               },
-              ELEVATION.card,
             ]}
           >
             <SealAvatar displayName="Nghe Kể" size={72} variant="paper" />
             <Text style={[typography.subheading, styles.centerText, { color: colors.textPrimary }]}>
               Khám phá cùng con dấu của riêng bạn
             </Text>
-            <Text style={[typography.body, styles.centerText, { color: colors.textMuted }]}>
-              Bạn vẫn có thể xem bản đồ và đọc thử mọi câu chuyện mà không cần tài khoản. Đăng nhập
-              để lưu giữ Đốm Lửa, Túi Ký Ức và Hộ chiếu {provinceTotal} tỉnh/thành đã đặt chân.
+            <Text style={[typography.caption, styles.centerText, { color: colors.textMuted }]}>
+              Đăng nhập để giữ Đốm Lửa, Túi Ký Ức và Hộ chiếu {provinceTotal} tỉnh/thành.
             </Text>
 
             <TactilePressable
@@ -439,8 +479,8 @@ export function ProfileScreen({
             </TactilePressable>
           </View>
 
-          {renderSessionAndLanCard()}
           {renderThemeSelectorCard()}
+          {renderVersionFooterAndDebug()}
         </ScrollView>
       </SafeAreaView>
     );
@@ -463,7 +503,12 @@ export function ProfileScreen({
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: scrollPaddingBottom },
+        ]}
+      >
         <Text style={[typography.heading, { color: colors.textPrimary }]}>Hồ Sơ</Text>
 
         <View
@@ -471,11 +516,9 @@ export function ProfileScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
               borderRadius: RADII.lg,
               borderCurve: "continuous",
             },
-            ELEVATION.card,
           ]}
         >
           <View style={styles.identityRow}>
@@ -490,10 +533,13 @@ export function ProfileScreen({
             </View>
           </View>
 
-          <Text style={[typography.body, { color: user.bio ? colors.textPrimary : colors.textMuted }]}>
+          <Text
+            numberOfLines={2}
+            style={[typography.body, { color: user.bio ? colors.textPrimary : colors.textMuted }]}
+          >
             {user.bio && user.bio.trim().length > 0
               ? user.bio
-              : "Chưa có lời giới thiệu. Chạm Chỉnh sửa hồ sơ để thêm vài dòng về bạn."}
+              : "Chạm Chỉnh sửa hồ sơ để thêm lời giới thiệu."}
           </Text>
 
           <TactilePressable
@@ -504,8 +550,7 @@ export function ProfileScreen({
             style={[
               styles.secondaryButton,
               {
-                borderColor: layers.hairline,
-                backgroundColor: colors.background,
+                backgroundColor: colors.surfaceSubtle,
                 borderCurve: "continuous",
               },
             ]}
@@ -521,11 +566,9 @@ export function ProfileScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
               borderRadius: RADII.lg,
               borderCurve: "continuous",
             },
-            ELEVATION.card,
           ]}
         >
           <View style={styles.sectionHeaderRow}>
@@ -544,12 +587,12 @@ export function ProfileScreen({
           </View>
           <AnimatedProgressBar
             fillColor={colors.primaryAccessible}
-            height={7}
+            height={6}
             progress={balanceRatio}
             trackColor={layers.hairline}
           />
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            Dùng Đốm Lửa để mở khóa truyện từ xa, hoặc đến tận nơi để mở miễn phí bằng thực địa.
+          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            Mở truyện từ xa bằng Đốm Lửa · thực địa miễn phí.
           </Text>
 
           {recentLedger.length > 0 ? (
@@ -560,8 +603,8 @@ export function ProfileScreen({
               {recentLedger.map((entry) => {
                 const isCredit = entry.delta_amount >= 0;
                 const amountLabel = isCredit
-                  ? `+${entry.delta_amount}đ`
-                  : `${entry.delta_amount}đ`;
+                  ? `+${entry.delta_amount} Đốm Lửa`
+                  : `${entry.delta_amount} Đốm Lửa`;
                 return (
                   <View key={entry.id} style={styles.ledgerRow}>
                     <Text
@@ -591,11 +634,9 @@ export function ProfileScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
               borderRadius: RADII.lg,
               borderCurve: "continuous",
             },
-            ELEVATION.card,
           ]}
         >
           <View style={styles.sectionHeaderRow}>
@@ -615,8 +656,8 @@ export function ProfileScreen({
           <Text style={[typography.body, styles.tabularNums, { color: colors.textPrimary }]}>
             {passportSummaryLine}
           </Text>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            Chỉ hiển thị riêng với bạn · danh sách tỉnh/thành đã đặt chân không công khai.
+          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            Chỉ riêng bạn xem được danh sách tỉnh đã đặt chân.
           </Text>
         </View>
 
@@ -625,35 +666,26 @@ export function ProfileScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
               borderRadius: RADII.lg,
               borderCurve: "continuous",
             },
-            ELEVATION.card,
           ]}
         >
           <View style={styles.sectionHeaderRow}>
             <Text style={[typography.subheading, { color: colors.textPrimary }]}>
               Sổ Tay Hành Trình
             </Text>
-            <View
-              style={[
-                styles.statusPill,
-                { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
-              ]}
-            >
-              <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
-                {resolvedNotebook.travelerRankTitle}
-              </Text>
-            </View>
+            <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+              {resolvedNotebook.travelerRankTitle}
+            </Text>
           </View>
           <Text style={[typography.body, styles.tabularNums, { color: colors.textPrimary }]}>
-            {resolvedNotebook.illuminatedProvincesCount}/34 tỉnh sáng ·{" "}
+            {resolvedIlluminatedCount}/{provinceTotal} tỉnh sáng ·{" "}
             {resolvedNotebook.unlockedArtifactsCount}/12 hiện vật 3D ·{" "}
             {resolvedNotebook.postcardArchive.length} bưu thiếp
           </Text>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
-            Lưu dấu bốn phương Bắc – Trung – Nam – Biển Đảo, nhật ký manh mối cung đường và bưu thiếp Giấy Dó.
+          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            Dấu ấn bốn phương, manh mối và tập bưu thiếp đã lưu.
           </Text>
           <TactilePressable
             accessibilityLabel="Mở Sổ Tay Hành Trình Lữ Khách"
@@ -669,7 +701,6 @@ export function ProfileScreen({
             style={[
               styles.secondaryButton,
               {
-                borderColor: layers.jadeBorder,
                 backgroundColor: layers.jadeTint,
                 borderCurve: "continuous",
               },
@@ -683,7 +714,6 @@ export function ProfileScreen({
 
         <ReferralInviteCard apiClient={apiClient} referralCode={user.referral_code} />
 
-        {renderSessionAndLanCard()}
         {renderThemeSelectorCard()}
 
         <View
@@ -691,21 +721,19 @@ export function ProfileScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: layers.hairline,
               borderRadius: RADII.lg,
               borderCurve: "continuous",
             },
-            ELEVATION.card,
           ]}
         >
           <SettingHelpRow
-            helpEffect="Nghe Kể chỉ lưu duy nhất 1 tọa độ quét gần nhất (không lưu lịch sử di chuyển) và dùng vùng mờ 300–500m bảo vệ địa chỉ; bạn có thể thu hồi quyền hoặc xóa tài khoản bất cứ lúc nào."
-            helpSummary="Quản lý quyền vị trí GPS, danh sách người đã chặn, điều khoản và xóa tài khoản."
+            helpEffect="Nghe Kể chỉ lưu duy nhất 1 tọa độ quét gần nhất và dùng vùng mờ 300–500m bảo vệ địa chỉ."
+            helpSummary="Quản lý quyền vị trí GPS, danh sách đã chặn và xóa tài khoản."
             styleMode={mode}
             title="Quyền riêng tư & Tài khoản"
           />
-          <Text style={[typography.body, { color: colors.textMuted }]}>
-            Quản lý quyền vị trí, danh sách đã chặn, văn bản pháp lý và yêu cầu xóa tài khoản vĩnh viễn.
+          <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+            Quyền vị trí, danh sách đã chặn và xóa tài khoản.
           </Text>
           <TactilePressable
             accessibilityLabel="Quyền riêng tư & Xóa tài khoản"
@@ -715,8 +743,7 @@ export function ProfileScreen({
             style={[
               styles.secondaryButton,
               {
-                borderColor: layers.hairline,
-                backgroundColor: colors.background,
+                backgroundColor: colors.surfaceSubtle,
                 borderCurve: "continuous",
               },
             ]}
@@ -738,7 +765,6 @@ export function ProfileScreen({
           style={[
             styles.logoutButton,
             {
-              borderColor: colors.alertMystery,
               backgroundColor: colors.surface,
               borderCurve: "continuous",
               opacity: isLoggingOut ? 0.6 : 1,
@@ -751,6 +777,8 @@ export function ProfileScreen({
             <Text style={[typography.button, { color: colors.alertMystery }]}>Đăng xuất</Text>
           )}
         </TactilePressable>
+
+        {renderVersionFooterAndDebug()}
       </ScrollView>
 
       {onOpenNotebook === undefined ? (
@@ -778,12 +806,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 96,
-    gap: 12,
+    gap: 14,
   },
   card: {
     borderRadius: RADII.lg,
-    borderWidth: HAIRLINE_WIDTH,
     padding: 18,
     gap: 12,
   },
@@ -791,6 +817,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 28,
     gap: 14,
+  },
+  footerBlock: {
+    gap: 10,
+    marginTop: 6,
+  },
+  versionFooterBtn: {
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   centerText: {
     textAlign: "center",
@@ -809,13 +844,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-  },
-  statusPill: {
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
   },
   segmentedBar: {
     flexDirection: "row",
@@ -855,7 +883,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -901,7 +928,6 @@ const styles = StyleSheet.create({
   secondaryButton: {
     minHeight: 44,
     borderRadius: RADII.md,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
@@ -909,7 +935,6 @@ const styles = StyleSheet.create({
   logoutButton: {
     minHeight: 48,
     borderRadius: RADII.md,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

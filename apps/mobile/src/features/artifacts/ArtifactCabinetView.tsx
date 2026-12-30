@@ -12,9 +12,8 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Circle, Path, Svg } from "react-native-svg";
 import { TactilePressable } from "../../components/TactilePressable";
-import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
-import { TYPOGRAPHY } from "../../theme/typography";
 
 export interface ArtifactTierTone {
   readonly label: string;
@@ -33,7 +32,7 @@ export function resolveArtifactTierTone(
   if (tier === "lacquer") {
     return {
       label: "Sơn Mài",
-      accent: isNight ? "#E69486" : "#9A2D22",
+      accent: isNight ? "#E07A68" : "#9E3B28",
       bg: layers.crimsonTint,
       border: layers.crimsonBorder,
     };
@@ -41,7 +40,7 @@ export function resolveArtifactTierTone(
   if (tier === "bronze") {
     return {
       label: "Đồng Hun",
-      accent: isNight ? "#F59E0B" : "#9A4F12",
+      accent: isNight ? "#C98A3A" : "#9E3B28",
       bg: layers.amberTint,
       border: layers.amberBorder,
     };
@@ -153,49 +152,21 @@ export function ArtifactCabinetView({
 
   const unlockedCount = states.filter((s) => s.unlocked).length;
   const totalCount = ARTIFACT_CATALOG.length;
-  const pct = `${Math.round((unlockedCount / Math.max(1, totalCount)) * 100)}%` as `${number}%`;
 
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.summaryCard,
-          ELEVATION.card,
-          { backgroundColor: colors.surface, borderColor: layers.hairline },
-        ]}
-      >
-        <View style={styles.summaryTopRow}>
-          <View style={styles.summaryCopy}>
-            <Text style={[typography.heading, { color: colors.textPrimary }]}>
-              Tủ Hiện Vật 3D
-            </Text>
-            <Text style={[typography.subheading, styles.tabularNums, { color: colors.primaryAccessible }]}>
-              {unlockedCount}/{totalCount} hiện vật đã khai mở
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.countBadge,
-              { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
-            ]}
-          >
-            <Text style={[typography.label, styles.tabularNums, { color: colors.secondaryField }]}>
-              12 MẪU 3D
-            </Text>
-          </View>
-        </View>
-
-        <View style={[styles.progressTrack, { backgroundColor: layers.hairline }]}>
-          <View
-            style={[
-              styles.progressFill,
-              { backgroundColor: colors.primaryAccessible, width: pct },
-            ]}
-          />
-        </View>
-
+      <View style={styles.headerBlock}>
+        <Text
+          style={[
+            typography.subheading,
+            styles.tabularNums,
+            { color: colors.textPrimary },
+          ]}
+        >
+          {unlockedCount}/{totalCount} hiện vật đã mở
+        </Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Mở khóa hoàn toàn qua hành trình khám phá tỉnh/thành, giữ chuỗi đêm và đi trọn cung đường. Chạm vào hiện vật để soi mô hình 3D 360° hoặc đặt vào AR.
+          Chạm vào hiện vật để xem mô hình 3D 360°.
         </Text>
       </View>
 
@@ -203,87 +174,49 @@ export function ArtifactCabinetView({
         {states.map((item) => {
           const { artifact, unlocked, progressCurrent, progressTarget } = item;
           const tier = resolveArtifactTierTone(artifact.standTier, resolvedMode);
-          const itemPct = `${Math.min(
-            100,
-            Math.round((progressCurrent / Math.max(1, progressTarget)) * 100),
-          )}%` as `${number}%`;
 
           return (
             <TactilePressable
-              accessibilityLabel={`${artifact.title}, ${unlocked ? "đã sưu tầm" : `${progressCurrent} trên ${progressTarget}`}`}
+              accessibilityLabel={`${artifact.title}, ${unlocked ? "đã mở" : `${progressCurrent} trên ${progressTarget}`}`}
               accessibilityRole="button"
               key={artifact.id}
               onPress={() => onInspectArtifact(item)}
               style={[
                 styles.card,
-                ELEVATION.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: unlocked ? tier.border : layers.hairline,
                 },
               ]}
             >
-              <View style={styles.cardTopRow}>
-                <View
-                  style={[
-                    styles.tierBadge,
-                    { backgroundColor: tier.bg, borderColor: tier.border },
-                  ]}
-                >
-                  <Text style={[TYPOGRAPHY.caption, { color: tier.accent }]}>{tier.label}</Text>
-                </View>
-                <Text
-                  style={[
-                    TYPOGRAPHY.caption,
-                    { color: unlocked ? colors.secondaryField : colors.textMuted },
-                  ]}
-                >
-                  {unlocked ? "Đã mở ✓" : "Chưa mở"}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.glyphStage,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: unlocked ? tier.border : layers.hairline,
-                  },
-                ]}
-              >
+              <View style={styles.glyphWrap}>
                 <ArtifactMiniGlyph
                   color={unlocked ? tier.accent : colors.textMuted}
                   kind={artifact.meshKind}
-                  size={34}
+                  size={54}
                 />
               </View>
 
-              <Text numberOfLines={2} style={[typography.bodySemiBold, { color: colors.textPrimary }]}>
+              <Text
+                numberOfLines={2}
+                style={[
+                  typography.bodySemiBold,
+                  styles.centeredText,
+                  { color: colors.textPrimary },
+                ]}
+              >
                 {artifact.title}
               </Text>
-              <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
-                {artifact.originRegion}
-              </Text>
 
-              <View style={styles.itemProgressWrap}>
-                <View style={[styles.itemProgressTrack, { backgroundColor: layers.hairline }]}>
-                  <View
-                    style={[
-                      styles.itemProgressFill,
-                      {
-                        backgroundColor: unlocked ? colors.secondaryField : colors.primaryAccessible,
-                        width: itemPct,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={[typography.caption, styles.tabularNums, { color: colors.textMuted }]}>
-                  {progressCurrent}/{progressTarget}
-                </Text>
-              </View>
-
-              <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
-                {artifact.unlockRuleLabel}
+              <Text
+                numberOfLines={2}
+                style={[
+                  typography.caption,
+                  styles.centeredText,
+                  styles.tabularNums,
+                  { color: colors.textMuted },
+                ]}
+              >
+                {artifact.unlockRuleLabel} · {progressCurrent}/{progressTarget}
               </Text>
             </TactilePressable>
           );
@@ -295,89 +228,35 @@ export function ArtifactCabinetView({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    gap: 16,
   },
-  summaryCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 16,
-    gap: 10,
-  },
-  summaryTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  summaryCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  countBadge: {
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  progressTrack: {
-    height: 6,
-    width: "100%",
-    borderRadius: RADII.full,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 6,
-    borderRadius: RADII.full,
+  headerBlock: {
+    gap: 4,
+    paddingHorizontal: 2,
   },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 12,
   },
   card: {
     width: "48%",
     borderRadius: RADII.lg,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 12,
-    gap: 8,
-  },
-  cardTopRow: {
-    flexDirection: "row",
+    paddingHorizontal: 14,
+    paddingVertical: 18,
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 4,
+    gap: 10,
   },
-  tierBadge: {
-    borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  glyphStage: {
-    height: 58,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
+  glyphWrap: {
+    height: 64,
     alignItems: "center",
     justifyContent: "center",
   },
-  itemProgressWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  itemProgressTrack: {
-    flex: 1,
-    height: 5,
-    borderRadius: RADII.full,
-    overflow: "hidden",
-  },
-  itemProgressFill: {
-    height: 5,
-    borderRadius: RADII.full,
+  centeredText: {
+    textAlign: "center",
   },
   tabularNums: {
     fontVariant: ["tabular-nums"],

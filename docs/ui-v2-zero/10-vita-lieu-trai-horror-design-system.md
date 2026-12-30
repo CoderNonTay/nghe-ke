@@ -1,3 +1,6 @@
+> [!WARNING]
+> **ĐÃ VÔ HIỆU HÓA (2026-12-30)** — Thay thế hoàn toàn bởi [`docs/DESIGN_RULES.md`](../DESIGN_RULES.md). Toàn bộ quy tắc học animation/token từ `suite.vita.day` không còn được áp dụng cho Nghe Kể.
+
 # HỆ THỐNG THIẾT KẾ "LIÊU TRAI · KINH DỊ DÂN GIAN" (CHUYỂN THỂ KỸ NGHỆ `suite.vita.day`)
 
 - **Ngày ban hành:** 2026-12-29 (`TD-66`)

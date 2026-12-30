@@ -60,13 +60,13 @@ export function resolveMedallionTone(
 
   if (status === "field_stamped") {
     return {
-      statusLabel: "Thực địa 0đ (Triện Son Ta)",
-      rimColor: isNight ? "#D97706" : "#9A2D22",
-      faceBg: isNight ? "#271415" : "#FDF5F3",
-      innerRingColor: isNight ? "rgba(245, 158, 11, 0.55)" : "rgba(154, 45, 34, 0.42)",
-      crestColor: isNight ? "#F5C26B" : "#9A2D22",
+      statusLabel: "Thực địa (Triện Son Ta)",
+      rimColor: isNight ? "#C98A3A" : "#9E3B28",
+      faceBg: isNight ? "#241915" : "#FAF2EE",
+      innerRingColor: isNight ? "rgba(201, 138, 58, 0.55)" : "rgba(158, 59, 40, 0.42)",
+      crestColor: isNight ? "#E4B673" : "#9E3B28",
       badgeBg: layers.crimsonTint,
-      badgeText: isNight ? "#E69486" : "#9A2D22",
+      badgeText: isNight ? "#E07A68" : "#9E3B28",
     };
   }
 
@@ -74,8 +74,8 @@ export function resolveMedallionTone(
     return {
       statusLabel: "Đã đọc từ xa (Ánh Vàng Quỳ)",
       rimColor: palette.primaryAccessible,
-      faceBg: isNight ? "#231E15" : "#FCF8EE",
-      innerRingColor: isNight ? "rgba(201, 155, 86, 0.48)" : "rgba(154, 79, 18, 0.36)",
+      faceBg: isNight ? "#211B16" : "#FAF4EA",
+      innerRingColor: isNight ? "rgba(201, 138, 58, 0.48)" : "rgba(158, 59, 40, 0.36)",
       crestColor: palette.primaryAccessible,
       badgeBg: layers.amberTint,
       badgeText: palette.primaryAccessible,
@@ -85,8 +85,8 @@ export function resolveMedallionTone(
   return {
     statusLabel: "Chưa khai ấn · Sương mờ",
     rimColor: palette.border,
-    faceBg: isNight ? "#161A22" : "#F3EFE5",
-    innerRingColor: isNight ? "rgba(156, 163, 175, 0.24)" : "rgba(91, 95, 102, 0.24)",
+    faceBg: isNight ? "#1D1815" : "#EFE8DA",
+    innerRingColor: isNight ? "rgba(163, 150, 136, 0.24)" : "rgba(107, 96, 86, 0.24)",
     crestColor: palette.textMuted,
     badgeBg: palette.surface,
     badgeText: palette.textMuted,

@@ -271,10 +271,10 @@ function createCountBadgeTexture(label: string, bgHex: string, textHex: string):
 function buildLandmarkMesh(kind: LandmarkDef["kind"], isNight: boolean): Group {
   const g = new Group();
   const goldMat = new MeshStandardMaterial({
-    color: isNight ? 0xf59e0b : 0xc86d1f,
+    color: isNight ? 0xc98a3a : 0x9e3b28,
     metalness: 0.55,
     roughness: 0.35,
-    emissive: isNight ? 0x6b3a05 : 0x2b1502,
+    emissive: isNight ? 0x5c3610 : 0x2b1502,
   });
   const lacquerMat = new MeshStandardMaterial({
     color: isNight ? 0xa83429 : 0x9a2d22,
@@ -304,7 +304,7 @@ function buildLandmarkMesh(kind: LandmarkDef["kind"], isNight: boolean): Group {
     const beamRing = new Mesh(
       new RingGeometry(0.32, 0.52, 24),
       new MeshBasicMaterial({
-        color: 0xf59e0b,
+        color: 0xc98a3a,
         side: DoubleSide,
         transparent: true,
         opacity: 0.65,
@@ -420,12 +420,12 @@ export function mountMap3DScene(params: {
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();
-  scene.background = new Color(0x0d1117);
-  scene.fog = new FogExp2(0x0a0d12, 0.0042);
+  scene.background = new Color(0x14110f);
+  scene.fog = new FogExp2(0x14110f, 0.0042);
 
   const camera = new PerspectiveCamera(42, width / height, 0.5, 420);
 
-  const hemiLight = new HemisphereLight(0xdbeafe, 0x161a22, 0.9);
+  const hemiLight = new HemisphereLight(0xefe7da, 0x1d1815, 0.9);
   scene.add(hemiLight);
 
   const ambLight = new AmbientLight(0xffffff, 0.35);
@@ -676,8 +676,8 @@ export function mountMap3DScene(params: {
 
     // Quần đảo Hoàng Sa & Trường Sa (luôn hiển thị)
     const islandMat = new MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0x7c4a03,
+      color: 0xc98a3a,
+      emissive: 0x5c3610,
       roughness: 0.35,
       metalness: 0.4,
     });
@@ -694,7 +694,7 @@ export function mountMap3DScene(params: {
       const ring = new Mesh(
         new RingGeometry(1.1, 1.32, 32),
         new MeshBasicMaterial({
-          color: 0xf59e0b,
+          color: 0xc98a3a,
           side: DoubleSide,
           transparent: true,
           opacity: 0.55,
@@ -715,13 +715,13 @@ export function mountMap3DScene(params: {
     const themeSig = `${sceneState.styleMode}|${layers.terrain3d ? 1 : 0}|${layers.fogOfWar ? 1 : 0}`;
     if (themeSig !== lastThemeSig) {
       lastThemeSig = themeSig;
-      scene.background = new Color(isNight ? 0x0a0d12 : 0xdfd7c5);
+      scene.background = new Color(isNight ? 0x14110f : 0xf6f1e7);
       scene.fog = new FogExp2(
-        isNight ? 0x0a0d12 : 0xdfd7c5,
+        isNight ? 0x14110f : 0xf6f1e7,
         layers.fogOfWar ? (isNight ? 0.0044 : 0.0032) : 0.0018,
       );
-      hemiLight.color.setHex(isNight ? 0xcbd5e1 : 0xfffdf9);
-      hemiLight.groundColor.setHex(isNight ? 0x0a0d12 : 0xcbc0aa);
+      hemiLight.color.setHex(isNight ? 0xefe7da : 0xfdfbf7);
+      hemiLight.groundColor.setHex(isNight ? 0x14110f : 0xdfd4c2);
       hemiLight.intensity = isNight ? 0.88 : 1.05;
       dirLight.intensity = isNight ? 1.15 : 1.35;
       applyTerrainColors(isNight);
@@ -753,7 +753,7 @@ export function mountMap3DScene(params: {
         entry.material.emissive.setHex(isNight ? 0x291e0e : 0x1e1305);
         entry.group.position.y = layers.terrain3d ? 0.07 : 0.02;
       } else {
-        entry.material.color.setHex(isNight ? 0x1c232d : 0xf4eee0);
+        entry.material.color.setHex(isNight ? 0x26201c : 0xf6f1e7);
         entry.material.emissive.setHex(0x000000);
         entry.group.position.y = 0;
       }
@@ -806,7 +806,7 @@ export function mountMap3DScene(params: {
           const halo = new Mesh(
             new RingGeometry(0.15, 0.72, 20),
             new MeshBasicMaterial({
-              color: isNight ? 0xf59e0b : 0x2a5c55,
+              color: isNight ? 0xc98a3a : 0x2a5c55,
               side: DoubleSide,
               transparent: true,
               opacity: 0.36,
@@ -872,8 +872,8 @@ export function mountMap3DScene(params: {
           const tube = new Mesh(
             new TubeGeometry(curve, 56, 0.12, 6, false),
             new MeshStandardMaterial({
-              color: isNight ? 0xf59e0b : 0x9a4f12,
-              emissive: isNight ? 0x92400e : 0x451a03,
+              color: isNight ? 0xc98a3a : 0x9e3b28,
+              emissive: isNight ? 0x5c3610 : 0x3b120c,
               roughness: 0.35,
               metalness: 0.5,
             }),
@@ -887,8 +887,8 @@ export function mountMap3DScene(params: {
           const pylon = new Mesh(
             new CylinderGeometry(0.18, 0.22, 0.65, 6),
             new MeshStandardMaterial({
-              color: st.unlocked ? (isNight ? 0x8cbab2 : 0x2a5c55) : 0xf59e0b,
-              emissive: st.unlocked ? 0x1e423d : 0x6b3a05,
+              color: st.unlocked ? (isNight ? 0x8cbab2 : 0x2a5c55) : 0xc98a3a,
+              emissive: st.unlocked ? 0x1e423d : 0x5c3610,
               roughness: 0.35,
             }),
           );
@@ -930,7 +930,7 @@ export function mountMap3DScene(params: {
         const orb = new Mesh(
           new CylinderGeometry(0.46, 0.38, 0.55, 8),
           new MeshStandardMaterial({
-            color: isNight ? 0xf59e0b : 0x9a4f12,
+            color: isNight ? 0xc98a3a : 0x9e3b28,
             emissive: isNight ? 0x5c3004 : 0x291102,
             roughness: 0.38,
           }),
@@ -939,8 +939,8 @@ export function mountMap3DScene(params: {
         orb.userData = { tapKind: "provinceCluster", cluster: cl };
         const badgeTex = createCountBadgeTexture(
           String(cl.story_count),
-          isNight ? "#F59E0B" : "#9A4F12",
-          isNight ? "#121417" : "#FFFFFF",
+          isNight ? "#C98A3A" : "#9E3B28",
+          isNight ? "#14110F" : "#FDFBF7",
         );
         const sprite = new Sprite(new SpriteMaterial({ map: badgeTex, depthTest: false }));
         sprite.position.set(wz.x, y + 1.05, wz.z);
@@ -956,7 +956,7 @@ export function mountMap3DScene(params: {
         const orb = new Mesh(
           new CylinderGeometry(0.34, 0.28, 0.42, 6),
           new MeshStandardMaterial({
-            color: isNight ? 0x1c2026 : 0xfffdf9,
+            color: isNight ? 0x1d1815 : 0xfdfbf7,
             roughness: 0.42,
           }),
         );
@@ -964,8 +964,8 @@ export function mountMap3DScene(params: {
         orb.userData = { tapKind: "cellCluster", cluster: cl };
         const badgeTex = createCountBadgeTexture(
           String(cl.story_count),
-          isNight ? "#1C2026" : "#FFFDF9",
-          isNight ? "#F59E0B" : "#9A4F12",
+          isNight ? "#1D1815" : "#FDFBF7",
+          isNight ? "#C98A3A" : "#9E3B28",
         );
         const sprite = new Sprite(new SpriteMaterial({ map: badgeTex, depthTest: false }));
         sprite.position.set(wz.x, y + 0.86, wz.z);
@@ -987,15 +987,15 @@ export function mountMap3DScene(params: {
             : 0x2a5c55
           : pin.category === "CULTURE_HISTORY"
             ? isNight
-              ? 0xf59e0b
-              : 0x9a4f12
+              ? 0xc98a3a
+              : 0x9e3b28
             : pin.category === "STREET_LIFE"
               ? isNight
                 ? 0x8cbab2
                 : 0x2a5c55
               : isNight
-                ? 0xef4444
-                : 0x991b1b;
+                ? 0xc45844
+                : 0x9e3b28;
 
         const beaconScale = isSelected ? 1.32 : 1.0;
         const stem = new Mesh(

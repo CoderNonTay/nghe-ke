@@ -221,6 +221,7 @@ export interface VietnamGeoMap2DProps {
   readonly onSelectCellCluster: (cluster: MapCellCluster) => void;
   readonly onSelectPin: (pin: MapPin) => void;
   readonly onFlyToIsland: (anchor: SovereigntyAnchor) => void;
+  readonly onMapInteract?: () => void;
 }
 
 interface StaticCartographyLayerProps {
@@ -259,7 +260,7 @@ const StaticVietnamCartographyLayer = React.memo(function StaticVietnamCartograp
     styleMode === "night" ? "rgba(217, 147, 59, 0.2)" : "rgba(168, 52, 41, 0.12)";
   const slabOffsetX = (is3dRelief ? 3.2 : 1.5) * invScale;
   const slabOffsetY = (is3dRelief ? 5.6 : 2.3) * invScale;
-  const coastStroke = styleMode === "night" ? "#5A6B78" : antique.stroke;
+  const coastStroke = styleMode === "night" ? "#6B5E52" : antique.stroke;
 
   return (
     <>
@@ -293,10 +294,10 @@ const StaticVietnamCartographyLayer = React.memo(function StaticVietnamCartograp
         {PROVINCE_CARTOGRAPHY.map((province) => (
           <Path
             d={province.d}
-            fill={styleMode === "night" ? "#05090D" : "#1F4742"}
+            fill={styleMode === "night" ? "#0F0C0A" : "#1F4742"}
             fillOpacity={0.38}
             key={`slab-${province.code}`}
-            stroke={styleMode === "night" ? "#05090D" : "#1F4742"}
+            stroke={styleMode === "night" ? "#0F0C0A" : "#1F4742"}
             strokeLinejoin="round"
             strokeOpacity={0.38}
             strokeWidth={1.1 * invScale}
@@ -307,7 +308,7 @@ const StaticVietnamCartographyLayer = React.memo(function StaticVietnamCartograp
             d={ring.d}
             fill="none"
             key={`slab-ring-${ring.id}`}
-            stroke={styleMode === "night" ? "#05090D" : "#1F4742"}
+            stroke={styleMode === "night" ? "#0F0C0A" : "#1F4742"}
             strokeOpacity={0.28}
             strokeWidth={1.5 * invScale}
           />
@@ -613,6 +614,7 @@ export function VietnamGeoMap2D({
   onSelectCellCluster,
   onSelectPin,
   onFlyToIsland,
+  onMapInteract,
 }: VietnamGeoMap2DProps) {
   const reduceMotion = useReducedMotion();
   const effectivePitchDeg = resolveEffectivePitchDeg(pitchMode, reduceMotion);
@@ -647,6 +649,9 @@ export function VietnamGeoMap2D({
 
   const onRegionDidChangeRef = useRef(onRegionDidChange);
   onRegionDidChangeRef.current = onRegionDidChange;
+
+  const onMapInteractRef = useRef(onMapInteract);
+  onMapInteractRef.current = onMapInteract;
 
   useEffect(() => {
     if (!isGesturingRef.current) {
@@ -695,12 +700,16 @@ export function VietnamGeoMap2D({
     }
 
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponder: () => {
+        onMapInteractRef.current?.();
+        return false;
+      },
       onMoveShouldSetPanResponder: (evt, gesture) => {
         const touchCount = evt?.nativeEvent?.touches?.length ?? 1;
         return touchCount >= 2 || Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5;
       },
       onPanResponderGrant: () => {
+        onMapInteractRef.current?.();
         isGesturingRef.current = true;
         startCameraRef.current = localCameraRef.current;
         panOriginOffsetRef.current = { dx: 0, dy: 0 };
@@ -1080,17 +1089,17 @@ export function VietnamGeoMap2D({
             <RadialGradient cx="50%" cy="50%" id="nk-ink-mist" r="50%">
               <Stop
                 offset="0%"
-                stopColor={styleMode === "night" ? "#080D12" : "#DDD4C0"}
+                stopColor={styleMode === "night" ? "#14110F" : "#DDD4C0"}
                 stopOpacity={artStyle === "inkwash" ? 0.62 : 0.42}
               />
               <Stop
                 offset="65%"
-                stopColor={styleMode === "night" ? "#111A22" : "#EAE2D0"}
+                stopColor={styleMode === "night" ? "#1D1815" : "#EAE2D0"}
                 stopOpacity={artStyle === "inkwash" ? 0.3 : 0.16}
               />
               <Stop
                 offset="100%"
-                stopColor={styleMode === "night" ? "#080D12" : "#F4EDE0"}
+                stopColor={styleMode === "night" ? "#14110F" : "#F6F1E7"}
                 stopOpacity={0}
               />
             </RadialGradient>
@@ -1479,8 +1488,8 @@ export function VietnamGeoMap2D({
               {
                 backgroundColor:
                   styleMode === "night"
-                    ? "rgba(245, 182, 76, 0.22)"
-                    : "rgba(226, 152, 52, 0.22)",
+                    ? "rgba(201, 138, 58, 0.22)"
+                    : "rgba(158, 59, 40, 0.18)",
                 borderColor: antiquePalette.ember,
                 opacity: gpsPulseOpacity,
                 transform: [{ scale: gpsPulseScale }],

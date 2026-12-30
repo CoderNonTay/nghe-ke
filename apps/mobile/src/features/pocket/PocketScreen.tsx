@@ -5,6 +5,7 @@ import {
   BUSINESS_RULES,
   cutStoryPreview,
   type LanternTrail,
+  type PassportProgressSummary,
   type PostcardArchiveItem,
   type RetentionStoryInput,
   type StoryCategory,
@@ -21,25 +22,19 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
-import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
 import { TactilePressable } from "../../components/TactilePressable";
-import {
-  resolveCategoryAccent,
-  resolveRegionCodeMonogram,
-} from "../../lib/story-artwork";
+import { resolveCategoryAccent } from "../../lib/story-artwork";
 import type { PocketStoryRecord } from "../../offline/pocket-repo";
 import {
-  ELEVATION,
   HAIRLINE_WIDTH,
   LT_AUDIO_ENABLED,
-  MONOGRAPH_METRICS,
   RADII,
   SURFACE_LAYERS,
 } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { ArtifactCabinetView } from "../artifacts/ArtifactCabinetView";
 import { ArtifactInspectorModal } from "../artifacts/ArtifactInspectorModal";
-import { StoryAudioPlayerCard } from "../audio";
+import { StoryAudioPlayerCard, useOptionalAudioPlayer } from "../audio";
 import { JourneyNotebookModal, loadPostcardArchive } from "../notebook/JourneyNotebookView";
 import {
   type PassportCellItem,
@@ -113,6 +108,7 @@ export interface PocketScreenProps {
   readonly claimingQuestCode?: string | null;
   readonly questStatusMessage?: string | null;
   readonly passportEntries?: readonly PassportProvinceEntry[];
+  readonly passportSummary?: PassportProgressSummary;
   readonly nationalStories?: readonly RetentionStoryInput[];
   readonly unlockedStoryIds?: ReadonlySet<string> | readonly string[];
   readonly trails?: readonly LanternTrail[];
@@ -130,9 +126,9 @@ export interface PocketScreenProps {
 }
 
 /**
- * Màn hình Tab 4: Túi Ký Ức ngoại tuyến, Hộ chiếu 34 tỉnh & Trạm Nhiệm Vụ (0 ảnh AI `.webp`):
- * - Bộ chuyển đoạn kiểu Apple (`Đã mở khóa` | `Hộ chiếu 34 tỉnh` | `Trạm Nhiệm Vụ`).
- * - Thẻ truyện Editorial Monograph 2 lớp với vạch nhấn 3px và dấu mộc `0đ GPS` vs `20đ Đốm Lửa`.
+ * Màn hình Tab 4: Túi Ký Ức ngoại tuyến, Hộ chiếu 34 tỉnh & Trạm Nhiệm Vụ:
+ * - Bộ chuyển đoạn (`Đã mở` | `Hộ chiếu` | `Hiện vật 3D` | `Nhiệm vụ`).
+ * - Danh sách truyện phẳng ngăn cách kẻ ngang mảnh, tối đa 1 nhãn trạng thái (`Thực địa` hoặc `20 Đốm Lửa`).
  */
 export function PocketScreen({
   isAuthenticated,
@@ -149,6 +145,7 @@ export function PocketScreen({
   claimingQuestCode = null,
   questStatusMessage = null,
   passportEntries = [],
+  passportSummary,
   nationalStories = [],
   unlockedStoryIds,
   trails,
@@ -166,6 +163,8 @@ export function PocketScreen({
 }: PocketScreenProps) {
   const { colors, typography, isDark, mode } = useTheme();
   const layers = SURFACE_LAYERS[mode];
+  const audioPlayer = useOptionalAudioPlayer();
+  const hasMiniAudioDock = Boolean(audioPlayer?.activeTrack);
   const [section, setSection] = useState<PocketTabSection>(initialSection);
   const [readingStory, setReadingStory] = useState<PocketStoryRecord | null>(null);
   const [selectedProvinceFilter, setSelectedProvinceFilter] = useState<string | null>(null);
@@ -173,6 +172,19 @@ export function PocketScreen({
   const [internalNotebookOpen, setInternalNotebookOpen] = useState(false);
 
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
+  const scrollPaddingBottom = hasMiniAudioDock ? 116 : 40;
+  const readerThemeSpec = useMemo(
+    () => ({
+      background: colors.background,
+      surface: colors.surface,
+      textPrimary: colors.textPrimary,
+      textMuted: colors.textMuted,
+      accent: colors.primaryAccessible,
+      border: colors.border,
+      isDark,
+    }),
+    [colors, isDark],
+  );
 
   const unlockedSet = useMemo(
     () => (unlockedStoryIds instanceof Set ? unlockedStoryIds : new Set(unlockedStoryIds ?? [])),
@@ -186,18 +198,30 @@ export function PocketScreen({
     () => postcards ?? loadPostcardArchive(),
     [postcards],
   );
-  const notebookEntry = useMemo(
-    () =>
-      buildJourneyNotebook({
-        stories: nationalStories,
-        unlockedStoryIds: unlockedSet,
-        passportEntries,
-        trails: resolvedTrails,
-        streakDays: currentStreak,
-        postcards: resolvedPostcards,
-      }),
-    [currentStreak, nationalStories, passportEntries, resolvedPostcards, resolvedTrails, unlockedSet],
-  );
+  const notebookEntry = useMemo(() => {
+    const base = buildJourneyNotebook({
+      stories: nationalStories,
+      unlockedStoryIds: unlockedSet,
+      passportEntries,
+      trails: resolvedTrails,
+      streakDays: currentStreak,
+      postcards: resolvedPostcards,
+    });
+    if (!passportSummary) return base;
+    return {
+      ...base,
+      illuminatedProvincesCount: passportSummary.illuminatedCount,
+      fieldStampedProvincesCount: passportSummary.fieldStampedCount,
+    };
+  }, [
+    currentStreak,
+    nationalStories,
+    passportEntries,
+    passportSummary,
+    resolvedPostcards,
+    resolvedTrails,
+    unlockedSet,
+  ]);
 
   const filteredStories =
     selectedProvinceFilter !== null
@@ -211,7 +235,12 @@ export function PocketScreen({
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: scrollPaddingBottom },
+        ]}
+      >
         <View style={styles.headerRow}>
           <Text style={[typography.heading, { color: colors.textPrimary }]}>
             {section === "pocket"
@@ -274,24 +303,11 @@ export function PocketScreen({
           </View>
         </View>
 
-        {/* Tóm tắt Ví Đốm Lửa & chuỗi điểm danh */}
-        <View
-          style={[
-            styles.summaryStrip,
-            {
-              backgroundColor: colors.surface,
-              borderColor: layers.hairline,
-            },
-          ]}
-        >
-          <View style={styles.summaryStripMeta}>
-            <Text style={[typography.label, styles.tabularText, { color: colors.textPrimary }]}>
-              {formatOilLampStreakTitle(currentStreak)} · {domLuaBalance}/{domLuaCap} Đốm Lửa
-            </Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              Giữ nhịp {targetStreak} đêm liên tiếp · Tự động thưởng +{BUSINESS_RULES.QUEST_STREAK_7_REWARD} Đốm Lửa
-            </Text>
-          </View>
+        {/* Tóm tắt Ví Đốm Lửa & chuỗi điểm danh phẳng */}
+        <View style={[styles.summaryStrip, { borderBottomColor: layers.hairline }]}>
+          <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+            {formatOilLampStreakTitle(currentStreak)} · {domLuaBalance}/{domLuaCap} Đốm Lửa
+          </Text>
         </View>
 
         <AnimatedSegmentedControl
@@ -336,6 +352,7 @@ export function PocketScreen({
             onOpenProvinceGazetteer={onOpenProvinceGazetteer}
             onOpenProvinceOnMap={onOpenProvinceOnMap}
             onSelectProvince={handleSelectProvince}
+            passportSummary={passportSummary}
             stories={nationalStories}
             unlockedStoryIds={unlockedStoryIds}
           />
@@ -429,52 +446,31 @@ export function PocketScreen({
                 </TactilePressable>
               </View>
             ) : (
-              filteredStories.map((story) => {
+              filteredStories.map((story, idx) => {
                 const isReadyOffline = story.body !== null;
                 const isDownloading = downloadingStoryId === story.storyId;
                 const categoryColor = resolveCategoryAccent(story.category, mode);
-                const monogram = resolveRegionCodeMonogram(story.provinceCode, story.ward);
                 const isField = isFieldUnlockMethod(story.unlockMethod);
+                const isLast = idx === filteredStories.length - 1;
 
                 return (
-                  <PerspectiveCard3D
-                    contentStyle={styles.storyCardInner}
+                  <View
                     key={story.storyId}
-                    maxTiltDeg={4}
                     style={[
-                      styles.storyCard,
-                      ELEVATION.card,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: isField ? layers.jadeBorder : layers.hairline,
+                      styles.storyRow,
+                      !isLast && {
+                        borderBottomWidth: HAIRLINE_WIDTH,
+                        borderBottomColor: layers.hairline,
                       },
                     ]}
-                    styleMode={mode}
                   >
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.categoryStripe,
-                        { backgroundColor: isField ? colors.secondaryField : categoryColor },
-                      ]}
-                    />
-
                     <View style={styles.storyTopRow}>
-                      <View style={styles.storyMetaLeft}>
-                        <View
-                          style={[
-                            styles.monogramBadge,
-                            { backgroundColor: colors.background, borderColor: layers.hairline },
-                          ]}
-                        >
-                          <Text style={[typography.caption, { color: categoryColor }]}>
-                            {monogram}
-                          </Text>
-                        </View>
-                        <Text style={[typography.caption, { color: categoryColor }]}>
-                          {CATEGORY_LABELS[story.category]}
-                        </Text>
-                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[typography.caption, styles.storyMetaLeft, { color: categoryColor }]}
+                      >
+                        {CATEGORY_LABELS[story.category]}
+                      </Text>
 
                       {isField ? (
                         <StampSeal
@@ -483,25 +479,15 @@ export function PocketScreen({
                           unlockMethod={story.unlockMethod}
                         />
                       ) : (
-                        <View
+                        <Text
                           style={[
-                            styles.domLuaBadge,
-                            {
-                              backgroundColor: layers.amberTint,
-                              borderColor: layers.amberBorder,
-                            },
+                            typography.caption,
+                            styles.tabularText,
+                            { color: colors.primaryAccessible },
                           ]}
                         >
-                          <Text
-                            style={[
-                              typography.caption,
-                              styles.tabularText,
-                              { color: colors.primaryAccessible },
-                            ]}
-                          >
-                            {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA}đ Đốm Lửa
-                          </Text>
-                        </View>
+                          {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa
+                        </Text>
                       )}
                     </View>
 
@@ -510,7 +496,7 @@ export function PocketScreen({
                     </Text>
 
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      {story.placeLabel} · {story.ward} · Tác giả: {story.authorName}
+                      {story.placeLabel} · {story.ward} · {story.authorName}
                     </Text>
 
                     <View style={styles.storyFooter}>
@@ -524,8 +510,8 @@ export function PocketScreen({
                         ]}
                       >
                         {isReadyOffline
-                          ? `Sẵn sàng đọc ngoại tuyến · Đã đọc ${story.scrollPct}%`
-                          : "Chưa tải toàn văn về máy"}
+                          ? `Đọc ngoại tuyến · ${story.scrollPct}%`
+                          : "Chưa tải về máy"}
                       </Text>
 
                       <View style={styles.cardActionsRow}>
@@ -555,9 +541,7 @@ export function PocketScreen({
                             style={[
                               styles.cardActionButton,
                               {
-                                backgroundColor: colors.background,
-                                borderColor: colors.primaryAccessible,
-                                borderWidth: 1,
+                                backgroundColor: colors.surfaceSubtle,
                                 opacity: isOffline ? 0.5 : 1,
                               },
                             ]}
@@ -566,7 +550,7 @@ export function PocketScreen({
                               <ActivityIndicator color={colors.primaryAccessible} size="small" />
                             ) : (
                               <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-                                Tải để đọc ngoại tuyến
+                                Tải ngoại tuyến
                               </Text>
                             )}
                           </TactilePressable>
@@ -577,13 +561,7 @@ export function PocketScreen({
                             accessibilityLabel={`Thẻ chia sẻ bưu thiếp ${story.title}`}
                             accessibilityRole="button"
                             onPress={() => onShareStory(story)}
-                            style={[
-                              styles.cardShareButton,
-                              {
-                                backgroundColor: layers.amberTint,
-                                borderColor: layers.amberBorder,
-                              },
-                            ]}
+                            style={styles.cardShareButton}
                           >
                             <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                               Thẻ chia sẻ
@@ -592,7 +570,7 @@ export function PocketScreen({
                         ) : null}
                       </View>
                     </View>
-                  </PerspectiveCard3D>
+                  </View>
                 );
               })
             )}
@@ -648,7 +626,10 @@ export function PocketScreen({
 
           {readingStory !== null ? (
             <ScrollView
-              contentContainerStyle={styles.readerContent}
+              contentContainerStyle={[
+                styles.readerContent,
+                { paddingBottom: scrollPaddingBottom },
+              ]}
               onScroll={(event) => {
                 const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
                 const scrollable = Math.max(1, contentSize.height - layoutMeasurement.height);
@@ -679,11 +660,11 @@ export function PocketScreen({
                   <View
                     style={[
                       styles.offlineAudioNote,
-                      { backgroundColor: colors.surface, borderColor: layers.hairline },
+                      { backgroundColor: colors.surfaceSubtle },
                     ]}
                   >
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      Đang ngoại tuyến · chỉ đọc văn bản đã lưu, kết nối mạng để phát âm thanh kể chuyện từ máy chủ.
+                      Đang ngoại tuyến · kết nối mạng để nghe kể.
                     </Text>
                   </View>
                 ) : (
@@ -697,6 +678,7 @@ export function PocketScreen({
                       province_code: readingStory.provinceCode,
                       unlock_state: "UNLOCKED",
                     }}
+                    themeSpec={readerThemeSpec}
                   />
                 )
               ) : null}
@@ -709,7 +691,7 @@ export function PocketScreen({
                 <View
                   style={[
                     styles.sourceNoteCard,
-                    { backgroundColor: colors.surface, borderColor: layers.hairline },
+                    { borderTopColor: layers.hairline },
                   ]}
                 >
                   <Text style={[typography.label, { color: colors.primaryAccessible }]}>
@@ -776,14 +758,8 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   summaryStrip: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  summaryStripMeta: {
-    gap: 2,
+    borderBottomWidth: HAIRLINE_WIDTH,
+    paddingBottom: 10,
   },
   syncButton: {
     minHeight: 44,
@@ -795,30 +771,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  segmentBar: {
-    flexDirection: "row",
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 4,
-    gap: 4,
-  },
-  segmentButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
   pocketBody: {
-    gap: 12,
+    gap: 4,
   },
   filterChipRow: {
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 14,
     paddingVertical: 8,
     flexDirection: "row",
@@ -832,7 +790,6 @@ const styles = StyleSheet.create({
   offlineAudioNote: {
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -844,10 +801,10 @@ const styles = StyleSheet.create({
   emptyCard: {
     borderRadius: RADII.lg,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     padding: 24,
     alignItems: "center",
     gap: 12,
+    marginTop: 8,
   },
   centerText: {
     textAlign: "center",
@@ -861,26 +818,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 4,
   },
-  storyCard: {
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-  },
-  storyCardInner: {
-    position: "relative",
-    paddingLeft: 18,
-    paddingRight: 16,
+  storyRow: {
     paddingVertical: 16,
-    gap: 10,
-  },
-  categoryStripe: {
-    position: "absolute",
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: MONOGRAPH_METRICS.categoryStripeWidth,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
+    gap: 8,
   },
   storyTopRow: {
     flexDirection: "row",
@@ -889,25 +829,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   storyMetaLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
     flex: 1,
-  },
-  monogramBadge: {
-    minWidth: 26,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  domLuaBadge: {
-    borderRadius: RADII.xs,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
   },
   storyFooter: {
     gap: 10,
@@ -926,14 +848,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
+    gap: 12,
   },
   cardShareButton: {
     minHeight: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -969,10 +888,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   sourceNoteCard: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 14,
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingTop: 14,
     gap: 6,
   },
 });

@@ -3,7 +3,7 @@ import {
   buildLanternTrails,
   BUSINESS_RULES,
   type ClaimQuestResponse,
-  computeFogLightingState,
+  computeCanonicalPassportSummary,
   type DailyQuestsResponse,
   type PassportResponse,
   type PocketIdsResponse,
@@ -365,14 +365,20 @@ export default function MemoryPocketTab() {
     [nationalStories, unlockedStoryIds],
   );
 
-  const fogState = useMemo(
-    () => computeFogLightingState(nationalStories, unlockedStoryIds, passportEntries),
-    [nationalStories, passportEntries, unlockedStoryIds],
+  const passportSummary = useMemo(
+    () =>
+      computeCanonicalPassportSummary({
+        stories: nationalStories,
+        unlockedStoryIds,
+        passportEntries,
+        extraUnlockedProvinceCodes: stories.map((s) => s.provinceCode),
+      }),
+    [nationalStories, passportEntries, stories, unlockedStoryIds],
   );
 
   const remoteProvinceSet = useMemo(
-    () => new Set(fogState.remoteIlluminatedProvinces),
-    [fogState.remoteIlluminatedProvinces],
+    () => new Set(passportSummary.remoteIlluminatedProvinces),
+    [passportSummary.remoteIlluminatedProvinces],
   );
 
   const gazetteerMeta = useMemo(() => {
@@ -392,18 +398,46 @@ export default function MemoryPocketTab() {
     };
   }, [gazetteerCell, nationalStories, remoteProvinceSet, unlockedStoryIds]);
 
-  const notebookEntry = useMemo(
-    () =>
-      buildJourneyNotebook({
-        stories: nationalStories,
-        unlockedStoryIds,
-        passportEntries,
-        trails,
-        streakDays: currentStreak,
-        postcards,
+  const notebookEntry = useMemo(() => {
+    const base = buildJourneyNotebook({
+      stories: nationalStories,
+      unlockedStoryIds,
+      passportEntries,
+      trails,
+      streakDays: currentStreak,
+      postcards,
+    });
+    return {
+      ...base,
+      illuminatedProvincesCount: passportSummary.illuminatedCount,
+      fieldStampedProvincesCount: passportSummary.fieldStampedCount,
+      milestones: base.milestones.map((milestone) => {
+        if (milestone.id === "illuminate-34") {
+          return {
+            ...milestone,
+            current: passportSummary.illuminatedCount,
+            completed: passportSummary.illuminatedCount >= passportSummary.totalProvinces,
+          };
+        }
+        if (milestone.id === "field-stamp-5") {
+          return {
+            ...milestone,
+            current: Math.min(5, passportSummary.fieldStampedCount),
+            completed: passportSummary.fieldStampedCount >= 5,
+          };
+        }
+        return milestone;
       }),
-    [currentStreak, nationalStories, passportEntries, postcards, trails, unlockedStoryIds],
-  );
+    };
+  }, [
+    currentStreak,
+    nationalStories,
+    passportEntries,
+    passportSummary,
+    postcards,
+    trails,
+    unlockedStoryIds,
+  ]);
 
   const handleOpenProvinceOnMap = useCallback(
     (cell: PassportCellItem) => {
@@ -434,6 +468,7 @@ export default function MemoryPocketTab() {
         onSync={runSync}
         onUpdateScrollPct={handleUpdateScrollPct}
         passportEntries={passportEntries}
+        passportSummary={passportSummary}
         postcards={postcards}
         quests={quests}
         questStatusMessage={questStatusMessage}

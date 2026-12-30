@@ -40,40 +40,40 @@ export const READER_THEMES: Readonly<Record<ReaderThemeId, ReaderThemeSpec>> = O
   giay_do: {
     id: "giay_do",
     label: "Giấy Dó",
-    background: "#F7F3E8",
-    surface: "#FFFDF9",
-    textPrimary: "#1F2328",
-    textMuted: "#5B5F66",
-    accent: "#9A4F12",
+    background: "#F6F1E7",
+    surface: "#FDFBF7",
+    textPrimary: "#1E1915",
+    textMuted: "#6B6056",
+    accent: "#9E3B28",
     secondaryField: "#2A5C55",
-    alertMystery: "#991B1B",
-    border: "#E2DCCB",
+    alertMystery: "#9E3B28",
+    border: "rgba(30, 25, 21, 0.08)",
     isDark: false,
   },
   sang: {
     id: "sang",
     label: "Sáng",
-    background: "#FFFFFF",
-    surface: "#F6F7F9",
-    textPrimary: "#1F2328",
-    textMuted: "#5B5F66",
-    accent: "#9A4F12",
+    background: "#FDFBF7",
+    surface: "#EFE8DA",
+    textPrimary: "#1E1915",
+    textMuted: "#6B6056",
+    accent: "#9E3B28",
     secondaryField: "#2A5C55",
-    alertMystery: "#991B1B",
-    border: "#E5E7EB",
+    alertMystery: "#9E3B28",
+    border: "rgba(30, 25, 21, 0.08)",
     isDark: false,
   },
   dem_khuya: {
     id: "dem_khuya",
-    label: "Đêm Khuya",
-    background: "#121417",
-    surface: "#1C2026",
-    textPrimary: "#EAE6DF",
-    textMuted: "#9CA3AF",
-    accent: "#F59E0B",
+    label: "Đêm Phố Cổ",
+    background: "#14110F",
+    surface: "#1D1815",
+    textPrimary: "#EFE7DA",
+    textMuted: "#A39688",
+    accent: "#C98A3A",
     secondaryField: "#8CBAB2",
-    alertMystery: "#EF4444",
-    border: "#2C313A",
+    alertMystery: "#E07A68",
+    border: "rgba(239, 231, 218, 0.10)",
     isDark: true,
   },
 });
@@ -472,7 +472,7 @@ export function computeDistanceToStory(
       distanceM,
       isWithinUnlockRadius,
       label: isWithinUnlockRadius
-        ? `Cách bạn ${roundedM} m · Đủ điều kiện mở miễn phí`
+        ? "Bạn đang ở ngay đây · Mở miễn phí"
         : `Cách bạn ${roundedM} m`,
     };
   }
@@ -532,18 +532,17 @@ export function getPhase1AUnlockOptions(params: {
   return [
     {
       id: "gps_free",
-      title: "Đến tận nơi · Miễn phí",
+      title: inRange ? "Bạn đang ở ngay đây · Mở miễn phí" : "Đến tận nơi · Mở miễn phí",
       description: inRange
-        ? "Bạn đang đứng trong vùng mở khóa thực địa. Mở miễn phí và nhận dấu mộc Thực địa chứng kiến."
-        : `Đến trong bán kính ${params.unlockRadiusM} m quanh vùng kể chuyện để mở miễn phí và nhận dấu mộc thực địa.`,
-      ctaLabel: inRange ? "Mở khóa Thực địa (Miễn phí)" : "Kiểm tra vị trí (Miễn phí)",
+        ? "Mở miễn phí và nhận dấu mộc thực địa."
+        : `Đến trong bán kính ${params.unlockRadiusM} m để mở miễn phí.`,
+      ctaLabel: inRange ? "Mở miễn phí" : "Kiểm tra vị trí",
     },
     {
       id: "dom_lua",
-      title: `Mở khóa từ xa · ${price} Đốm Lửa`,
-      description:
-        "Đọc trọn vẹn câu chuyện ngay tại nhà bằng Đốm Lửa tích lũy từ điểm danh và nhiệm vụ hằng ngày.",
-      ctaLabel: `Dùng ${price} Đốm Lửa`,
+      title: `Mở bằng ${price} Đốm Lửa`,
+      description: "Đọc ngay từ xa bằng Đốm Lửa tích lũy.",
+      ctaLabel: `Mở bằng ${price} Đốm Lửa`,
     },
   ];
 }

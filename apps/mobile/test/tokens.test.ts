@@ -23,10 +23,17 @@ describe("@nghe-ke/mobile — Token thiết kế (S0-05)", () => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("Vàng Hổ Phách ban ngày KHÔNG đủ cho chữ thường (chỉ dùng cho biểu tượng, chữ lớn)", () => {
-    const ratio = contrast(THEME_TOKENS.day.primaryAccent, THEME_TOKENS.day.background);
-    expect(ratio).toBeLessThan(4.5);
-    expect(ratio).toBeGreaterThanOrEqual(3); // vẫn đạt mức cho chữ lớn và thành phần giao diện
+  it("màu nhấn Giấy Dó (#9E3B28) và Đêm Phố Cổ ấm (#14110F / #1D1815 / #C98A3A) đạt chuẩn DESIGN_RULES.md", () => {
+    expect(THEME_TOKENS.day.background).toBe("#F6F1E7");
+    expect(THEME_TOKENS.day.surface).toBe("#FDFBF7");
+    expect(THEME_TOKENS.day.primaryAccessible).toBe("#9E3B28");
+    expect(THEME_TOKENS.night.background).toBe("#14110F");
+    expect(THEME_TOKENS.night.surface).toBe("#1D1815");
+    expect(THEME_TOKENS.night.primaryAccessible).toBe("#C98A3A");
+    const serialized = JSON.stringify(THEME_TOKENS).toUpperCase();
+    for (const banned of ["#0F141B", "#111827", "#121417", "#F59E0B"]) {
+      expect(serialized).not.toContain(banned);
+    }
   });
 
   it("5 tab đúng docs/07 mục 2 (Tab 2 đổi sang Bảng Tin cho dễ hiểu — TD-63) và không có chữ cấm ở Phase 1A", () => {

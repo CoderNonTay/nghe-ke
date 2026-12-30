@@ -127,6 +127,7 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
     const demoHtml = renderToStaticMarkup(React.createElement(DemoPage));
 
     for (const html of [workspaceHtml, demoHtml]) {
+      expect(html).toContain('data-theme="day"');
       expect(html).toContain("Bản Đồ");
       expect(html).toContain("Bảng Tin");
       expect(html).toContain("Kể Chuyện");
@@ -134,9 +135,9 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
       expect(html).toContain("Hồ Sơ");
       expect(html).toContain("Quần đảo Hoàng Sa (Việt Nam)");
       expect(html).toContain("Quần đảo Trường Sa (Việt Nam)");
-      expect(html).toContain("Lớp bản đồ cổ");
+      expect(html).toContain("Lớp bản đồ");
       expect(html).not.toContain("Chuyển 3D 40°");
-      expect(html).toContain("Radio Đêm Khuya");
+      expect(html).toContain("Đài Nghe Kể");
       expect(html).toContain("5 giọng");
       expect(html).not.toMatch(/\.webp\b|<img\b|#22c55e|#166534/i);
       expect(html).not.toMatch(/Xu Vàng|Ngọc Kể|\bVIP\b|63 tỉnh|quận\/huyện/i);
@@ -297,7 +298,8 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
       }),
     );
     expect(medalHtml).toContain("Lật mặt sau");
-    expect(medalHtml).toContain("Thực địa 0đ · Triện Son Ta");
+    expect(medalHtml).toContain("Thực địa · Triện Son Ta");
+    expect(medalHtml).not.toContain("0đ");
 
     const oracleHtml = renderToStaticMarkup(
       React.createElement(NightOracleModal, {
@@ -366,7 +368,7 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
         onOpenGazetteer: () => {},
       }),
     );
-    expect(lockedReaderHtml).toContain("Đọc thử 20%");
+    expect(lockedReaderHtml).toContain("Còn 80% câu chuyện phía sau niêm phong");
     expect(lockedReaderHtml).toContain("Lề sách Dư Địa Chí");
     expect(lockedReaderHtml).not.toContain(secretMarker);
     expect(lockedReaderHtml).not.toMatch(/\.webp\b|<img\b/i);

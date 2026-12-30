@@ -1,4 +1,4 @@
-import { type RetentionStoryInput, VIETNAM_FAMOUS_PLACES_CATALOG } from "@nghe-ke/shared";
+import type { RetentionStoryInput } from "@nghe-ke/shared";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -62,12 +62,12 @@ export interface MapSearchResultsDropdownProps {
 }
 
 /**
- * Danh sách gợi ý full địa danh Việt Nam (34 tỉnh/thành, >1.000 danh thắng nổi tiếng,
- * phường/xã, câu chuyện và kết quả đường phố trực tuyến) render `in-flow` trên Android.
+ * Danh sách gợi ý địa danh phẳng, phân tách bằng kẻ ngang mảnh 1px và đổ bóng ấm nhẹ.
+ * Không viền lồng viền, tối đa 1 nhãn nhẹ mỗi dòng kết quả.
  */
 export function MapSearchResultsDropdown({
   results,
-  mapStyleMode = "night",
+  mapStyleMode = "day",
   showQuickPopular = false,
   isSearchingOnline = false,
   kindFilter: controlledKindFilter,
@@ -93,18 +93,14 @@ export function MapSearchResultsDropdown({
     return results.filter((item) => item.kind === kindFilter);
   }, [controlledKindFilter, kindFilter, results]);
 
+  const activePillTextColor = mapStyleMode === "night" ? palette.background : "#FDFBF7";
+
   if (showQuickPopular) {
     return (
-      <View
-        style={[
-          styles.dropdown,
-          ELEVATION.floating,
-          { backgroundColor: palette.surface, borderColor: palette.border },
-        ]}
-      >
+      <View style={[styles.dropdown, ELEVATION.floating, { backgroundColor: palette.surface }]}>
         <View style={styles.quickHeader}>
-          <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: palette.textMuted }]}>
-            {VIETNAM_FAMOUS_PLACES_CATALOG.length.toLocaleString("vi-VN")} ĐỊA DANH & 34 TỈNH/THÀNH · GỢI Ý NHANH
+          <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
+            Gợi ý địa danh nổi tiếng
           </Text>
         </View>
         <View style={styles.quickChipsWrap}>
@@ -115,12 +111,12 @@ export function MapSearchResultsDropdown({
               hitSlop={4}
               key={`${place.kind}-${place.code}`}
               onPress={() => onSelectPlace(place)}
-              style={[
-                styles.quickChip,
-                { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
-              ]}
+              style={[styles.quickChip, { backgroundColor: palette.surfaceSubtle }]}
             >
-              <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+              <Text
+                numberOfLines={1}
+                style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}
+              >
                 {place.name}
               </Text>
             </TactilePressable>
@@ -131,18 +127,9 @@ export function MapSearchResultsDropdown({
   }
 
   return (
-    <View
-      style={[
-        styles.dropdown,
-        ELEVATION.floating,
-        {
-          backgroundColor: palette.surface,
-          borderColor: palette.border,
-        },
-      ]}
-    >
+    <View style={[styles.dropdown, ELEVATION.floating, { backgroundColor: palette.surface }]}>
       {results.length > 0 || kindFilter !== "ALL" ? (
-        <View style={[styles.filterBar, { borderBottomColor: layers.hairline }]}>
+        <View style={[styles.filterBar, { borderBottomColor: palette.border }]}>
           <ScrollView
             contentContainerStyle={styles.filterPillsRow}
             horizontal
@@ -162,15 +149,16 @@ export function MapSearchResultsDropdown({
                   style={[
                     styles.filterPill,
                     {
-                      backgroundColor: active ? layers.amberTint : palette.background,
-                      borderColor: active ? layers.amberBorder : palette.border,
+                      backgroundColor: active
+                        ? palette.primaryAccessible
+                        : palette.surfaceSubtle,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       TYPOGRAPHY.caption,
-                      { color: active ? palette.primaryAccessible : palette.textMuted },
+                      { color: active ? activePillTextColor : palette.textMuted },
                     ]}
                   >
                     {opt.label}
@@ -189,8 +177,8 @@ export function MapSearchResultsDropdown({
         <View style={styles.emptyRow}>
           <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
             {results.length > 0
-              ? "Không có mục nào thuộc nhóm đang chọn. Chạm Tất cả hoặc thử địa danh gợi ý:"
-              : "Không tìm thấy địa danh phù hợp. Thử gõ tên danh thắng, tên phố hoặc 34 tỉnh/thành Việt Nam:"}
+              ? "Không có mục nào thuộc nhóm đang chọn. Chạm Tất cả hoặc chọn địa danh gợi ý:"
+              : "Chưa tìm thấy địa danh phù hợp. Thử gõ tên danh thắng, phố cổ hoặc 34 tỉnh/thành:"}
           </Text>
           <View style={styles.emptyQuickChips}>
             {QUICK_POPULAR_PLACES.slice(0, 3).map((place) => (
@@ -200,12 +188,12 @@ export function MapSearchResultsDropdown({
                 hitSlop={4}
                 key={`fallback-${place.code}`}
                 onPress={() => onSelectPlace(place)}
-                style={[
-                  styles.quickChip,
-                  { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
-                ]}
+                style={[styles.quickChip, { backgroundColor: palette.surfaceSubtle }]}
               >
-                <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}
+                >
                   {place.name}
                 </Text>
               </TactilePressable>
@@ -214,7 +202,7 @@ export function MapSearchResultsDropdown({
         </View>
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" style={styles.resultsScroll}>
-          {filteredResults.map((item) => {
+          {filteredResults.map((item, idx) => {
             const badge = getKindBadgeMeta(item.kind);
             const badgeBg =
               badge.tone === "jade"
@@ -222,12 +210,6 @@ export function MapSearchResultsDropdown({
                 : badge.tone === "crimson"
                   ? layers.crimsonTint
                   : layers.amberTint;
-            const badgeBorder =
-              badge.tone === "jade"
-                ? layers.jadeBorder
-                : badge.tone === "crimson"
-                  ? layers.crimsonBorder
-                  : layers.amberBorder;
             const badgeTextColor =
               badge.tone === "jade"
                 ? palette.secondaryField
@@ -242,10 +224,18 @@ export function MapSearchResultsDropdown({
                 feedback="tint"
                 key={`${item.kind}-${item.code}-${item.provinceCode ?? ""}`}
                 onPress={() => onSelectPlace(item)}
-                style={[styles.resultRow, { borderBottomColor: layers.hairline }]}
+                style={[
+                  styles.resultRow,
+                  idx < filteredResults.length - 1
+                    ? { borderBottomWidth: HAIRLINE_WIDTH, borderBottomColor: palette.border }
+                    : null,
+                ]}
               >
                 <View style={styles.resultText}>
-                  <Text numberOfLines={1} style={[TYPOGRAPHY.bodySemiBold, { color: palette.textPrimary }]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[TYPOGRAPHY.bodySemiBold, { color: palette.textPrimary }]}
+                  >
                     {item.name}
                   </Text>
                   <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
@@ -253,12 +243,7 @@ export function MapSearchResultsDropdown({
                   </Text>
                 </View>
 
-                <View
-                  style={[
-                    styles.kindBadge,
-                    { backgroundColor: badgeBg, borderColor: badgeBorder },
-                  ]}
-                >
+                <View style={[styles.kindBadge, { backgroundColor: badgeBg }]}>
                   <Text style={[TYPOGRAPHY.caption, { color: badgeTextColor }]}>
                     {badge.label}
                   </Text>
@@ -271,7 +256,7 @@ export function MapSearchResultsDropdown({
             <View style={styles.onlineLoaderRow}>
               <ActivityIndicator color={palette.primaryAccessible} size="small" />
               <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
-                Đang tìm thêm đường phố & địa danh toàn quốc...
+                Đang tìm thêm địa danh...
               </Text>
             </View>
           ) : null}
@@ -283,24 +268,21 @@ export function MapSearchResultsDropdown({
 
 export interface MapSearchBoxProps {
   readonly mapStyleMode?: "night" | "day";
-  /** Danh sách phường/xã/đặc khu ngoại tuyến tùy chọn để bổ sung cùng 34 tỉnh/thành & 170+ địa danh. */
   readonly wards?: readonly WardSearchEntry[];
   readonly stories?: readonly RetentionStoryInput[];
   readonly value?: string;
   readonly onChangeText?: (text: string) => void;
   readonly dropdownOpen?: boolean;
   readonly onDropdownOpenChange?: (open: boolean) => void;
-  /** Khi `true`, màn hình cha (`MapScreen`) tự render `MapSearchResultsDropdown` trong khung bao riêng. */
   readonly hideInlineDropdown?: boolean;
   readonly onSelectPlace: (place: PlaceSearchResult) => void;
 }
 
 /**
- * Viên thuốc tìm full địa danh Việt Nam (34 tỉnh/thành, 170+ danh thắng nổi tiếng,
- * phường/xã, câu chuyện và gợi ý phố trực tuyến).
+ * Thanh tìm kiếm địa danh nổi gọn nhẹ, đổ bóng ấm nhẹ, không viền sáng 1px.
  */
 export function MapSearchBox({
-  mapStyleMode = "night",
+  mapStyleMode = "day",
   wards,
   stories,
   value: controlledValue,
@@ -365,13 +347,10 @@ export function MapSearchBox({
         style={[
           styles.inputRow,
           ELEVATION.floating,
-          {
-            backgroundColor: palette.surface,
-            borderColor: palette.border,
-          },
+          { backgroundColor: palette.surface },
         ]}
       >
-        <View style={styles.loupeIcon} accessible={false}>
+        <View accessible={false} style={styles.loupeIcon}>
           <View style={[styles.loupeRing, { borderColor: palette.primaryAccessible }]} />
           <View style={[styles.loupeHandle, { backgroundColor: palette.primaryAccessible }]} />
         </View>
@@ -429,10 +408,9 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingLeft: 14,
+    paddingLeft: 16,
     paddingRight: 8,
-    gap: 8,
+    gap: 10,
   },
   loupeIcon: {
     width: 18,
@@ -468,32 +446,30 @@ const styles = StyleSheet.create({
     borderRadius: RADII.full,
   },
   dropdown: {
-    marginTop: 6,
+    marginTop: 8,
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
     overflow: "hidden",
     maxHeight: 360,
   },
   quickHeader: {
     paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 6,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
   quickChipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    paddingHorizontal: 12,
-    paddingBottom: 12,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
   },
   quickChip: {
-    minHeight: 44,
+    minHeight: 40,
     minWidth: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
     justifyContent: "center",
   },
   filterBar: {
@@ -501,8 +477,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: HAIRLINE_WIDTH,
   },
   filterPillsRow: {
@@ -511,11 +487,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterPill: {
-    minHeight: 44,
+    minHeight: 36,
     minWidth: 44,
     paddingHorizontal: 12,
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -531,9 +506,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: HAIRLINE_WIDTH,
-    minHeight: 50,
+    paddingVertical: 12,
+    minHeight: 52,
   },
   resultText: {
     flex: 1,
@@ -541,8 +515,7 @@ const styles = StyleSheet.create({
   },
   kindBadge: {
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
   },
   emptyRow: {
@@ -560,6 +533,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
 });

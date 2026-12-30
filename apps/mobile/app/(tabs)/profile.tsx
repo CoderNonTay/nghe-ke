@@ -1,7 +1,7 @@
 import {
   buildJourneyNotebook,
   buildLanternTrails,
-  computeFogLightingState,
+  computeCanonicalPassportSummary,
   type DailyQuestsResponse,
   type PassportResponse,
   type PocketIdsResponse,
@@ -36,6 +36,7 @@ import {
   validateRuntimeApiUrl,
 } from "../../src/lib/runtime-api-config";
 import { handleSandboxRequest } from "../../src/lib/staging-sandbox";
+import { appPocketRepo } from "../../src/offline/app-pocket-repo";
 
 interface FeedTrendingPayload {
   readonly items: readonly RetentionStoryInput[];
@@ -114,11 +115,13 @@ function ProfilePassportTabInner() {
     readonly stories: readonly RetentionStoryInput[];
     readonly unlockedIds: ReadonlySet<string>;
     readonly passport: readonly RetentionPassportEntry[];
+    readonly extraProvinceCodes: readonly string[];
     readonly streakDays: number;
   }>({
     stories: [],
     unlockedIds: new Set(),
     passport: [],
+    extraProvinceCodes: [],
     streakDays: 0,
   });
   const [postcards, setPostcards] = useState<readonly PostcardArchiveItem[]>(() =>
@@ -139,6 +142,7 @@ function ProfilePassportTabInner() {
         stories: [],
         unlockedIds: new Set(),
         passport: [],
+        extraProvinceCodes: [],
         streakDays: 0,
       });
     }
@@ -194,15 +198,13 @@ function ProfilePassportTabInner() {
       setLedgerEntries(ledgerRes.value.items);
     }
 
+    const localStories = appPocketRepo.listStories(activeUserId);
+    const localProvinceCodes = localStories.map((s) => s.provinceCode);
+
     const passportEntries: readonly RetentionPassportEntry[] =
       passportRes.status === "fulfilled" && Array.isArray(passportRes.value?.provinces)
         ? passportRes.value.provinces
         : [];
-    const visitedCount =
-      passportRes.status === "fulfilled" && typeof passportRes.value?.visited === "number"
-        ? passportRes.value.visited
-        : passportEntries.filter((p) => p.stamped).length;
-    setPassportVisitedCount(visitedCount);
 
     let nationalStories: readonly RetentionStoryInput[] = [];
     if (feedRes.status === "fulfilled" && Array.isArray(feedRes.value?.items)) {
@@ -225,14 +227,25 @@ function ProfilePassportTabInner() {
       pocketIdsRes.status === "fulfilled" && Array.isArray(pocketIdsRes.value?.ids)
         ? new Set(pocketIdsRes.value.ids)
         : new Set<string>();
-    const fogState = computeFogLightingState(nationalStories, unlockedIds, passportEntries);
-    setPassportIlluminatedCount(Math.max(visitedCount, fogState.illuminatedCount));
+    for (const localStory of localStories) {
+      unlockedIds.add(localStory.storyId);
+    }
+
+    const passportSummary = computeCanonicalPassportSummary({
+      stories: nationalStories,
+      unlockedStoryIds: unlockedIds,
+      passportEntries,
+      extraUnlockedProvinceCodes: localProvinceCodes,
+    });
+    setPassportVisitedCount(passportSummary.fieldStampedCount);
+    setPassportIlluminatedCount(passportSummary.illuminatedCount);
     const streakDays =
       dailyRes.status === "fulfilled" ? (dailyRes.value?.streak?.current_streak ?? 0) : 0;
     setNotebookEntries({
       stories: nationalStories,
       unlockedIds,
       passport: passportEntries,
+      extraProvinceCodes: localProvinceCodes,
       streakDays,
     });
     setPostcards(loadPostcardArchive());
@@ -255,7 +268,13 @@ function ProfilePassportTabInner() {
 
   const notebookEntry = useMemo(() => {
     const trails = buildLanternTrails(notebookEntries.stories, notebookEntries.unlockedIds);
-    return buildJourneyNotebook({
+    const passportSummary = computeCanonicalPassportSummary({
+      stories: notebookEntries.stories,
+      unlockedStoryIds: notebookEntries.unlockedIds,
+      passportEntries: notebookEntries.passport,
+      extraUnlockedProvinceCodes: notebookEntries.extraProvinceCodes,
+    });
+    const base = buildJourneyNotebook({
       stories: notebookEntries.stories,
       unlockedStoryIds: notebookEntries.unlockedIds,
       passportEntries: notebookEntries.passport,
@@ -263,6 +282,28 @@ function ProfilePassportTabInner() {
       streakDays: notebookEntries.streakDays,
       postcards,
     });
+    return {
+      ...base,
+      illuminatedProvincesCount: passportSummary.illuminatedCount,
+      fieldStampedProvincesCount: passportSummary.fieldStampedCount,
+      milestones: base.milestones.map((milestone) => {
+        if (milestone.id === "illuminate-34") {
+          return {
+            ...milestone,
+            current: passportSummary.illuminatedCount,
+            completed: passportSummary.illuminatedCount >= passportSummary.totalProvinces,
+          };
+        }
+        if (milestone.id === "field-stamp-5") {
+          return {
+            ...milestone,
+            current: Math.min(5, passportSummary.fieldStampedCount),
+            completed: passportSummary.fieldStampedCount >= 5,
+          };
+        }
+        return milestone;
+      }),
+    };
   }, [notebookEntries, postcards]);
 
   const handleSaveLanUrl = useCallback((rawUrl: string): LanUrlSaveResult => {
@@ -410,7 +451,7 @@ export default function ProfilePassportTab() {
 const boundaryStyles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F7F3E8",
+    backgroundColor: "#F6F1E7",
   },
   box: {
     flex: 1,
@@ -422,13 +463,13 @@ const boundaryStyles = StyleSheet.create({
   title: {
     fontSize: 18,
     lineHeight: 24,
-    color: "#1F2328",
+    color: "#1E1915",
     textAlign: "center",
   },
   body: {
     fontSize: 15,
     lineHeight: 22,
-    color: "#5B5F66",
+    color: "#6B6056",
     textAlign: "center",
   },
   retryButton: {
@@ -437,7 +478,7 @@ const boundaryStyles = StyleSheet.create({
     paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#9A4F12",
+    backgroundColor: "#9E3B28",
   },
   retryText: {
     fontSize: 15,

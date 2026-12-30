@@ -495,31 +495,21 @@
 /* Featured Card inside Dock (Editorial Monograph) */
 .chr-featured {
   position: relative;
-  border-radius: var(--chr-radius-md);
-  overflow: hidden;
-  border: 1px solid var(--chr-border-strong);
-  border-left: 3px solid var(--chr-gold);
-  background: var(--chr-surface);
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--chr-border);
+  background: transparent;
   flex-shrink: 0;
-  transition:
-    border-color var(--chr-dur-fast) var(--chr-ease-out),
-    transform var(--chr-dur-fast) var(--chr-ease-out);
+  padding-bottom: 10px;
 }
 
-.chr-featured[data-cat="LEGEND_MYSTERY"] {
-  border-left-color: var(--chr-cat-mystery);
-}
-
-.chr-featured[data-cat="CULTURE_HISTORY"] {
-  border-left-color: var(--chr-cat-history);
-}
-
-.chr-featured[data-cat="STREET_LIFE"] {
-  border-left-color: var(--chr-cat-life);
-}
-
-.chr-featured:active {
-  transform: scale(0.985);
+.chr-featured__meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--chr-ink-muted);
 }
 
 .chr-featured__header {
@@ -646,56 +636,30 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
 .chr-dock-card {
   width: 100%;
   min-width: 0;
-  overflow: hidden;
   text-align: left;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 10px 10px 10px 12px;
-  border-radius: var(--chr-radius-md);
-  border: 1px solid var(--chr-border);
-  border-left: 3px solid var(--chr-gold);
-  background: var(--chr-surface);
+  padding: 12px 2px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--chr-border);
+  background: transparent;
   cursor: pointer;
-  transition:
-    border-color var(--chr-dur-fast) var(--chr-ease-out),
-    background-color var(--chr-dur-fast) var(--chr-ease-out),
-    transform var(--chr-dur-fast) var(--chr-ease-out);
+  transition: background-color var(--chr-dur-fast) var(--chr-ease-out);
 }
 
-.chr-dock-card[data-cat="LEGEND_MYSTERY"] {
-  border-left-color: var(--chr-cat-mystery);
-}
-
-.chr-dock-card[data-cat="CULTURE_HISTORY"] {
-  border-left-color: var(--chr-cat-history);
-}
-
-.chr-dock-card[data-cat="STREET_LIFE"] {
-  border-left-color: var(--chr-cat-life);
-}
-
-.chr-dock-card:hover {
-  border-color: var(--chr-border-strong);
-  background: var(--chr-gold-soft);
-}
-
-.chr-dock-card:active {
-  transform: scale(0.985);
-}
-
+.chr-dock-card:hover,
 .chr-dock-card[data-selected="true"],
 .chr-dock-card[data-hovered="true"] {
-  border-color: var(--chr-gold);
   background: var(--chr-gold-soft);
 }
 
@@ -734,20 +698,15 @@
 .chr-dock-card__meta > span:last-child {
   min-width: 0;
   flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .chr-dock-card__title {
   display: block;
   font-family: var(--font-lt-display), Georgia, serif;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
+  line-height: 1.35;
   font-weight: 600;
   color: var(--chr-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .chr-dock__empty {
@@ -990,7 +949,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   Dấu Đêm Hôm Nay Check-in Pill & 3D Perspective Tilt Cards
+   Daily Check-in Pill & Perspective Tilt Cards
    -------------------------------------------------------------------------- */
 .chr-dock__checkin {
   display: flex;
@@ -1293,11 +1252,9 @@
   padding: 5px 12px 5px 6px;
   border-radius: var(--chr-radius-pill);
   border: 1px solid var(--chr-glass-border);
-  background: var(--chr-glass-bg);
+  background: var(--chr-surface);
   color: var(--chr-ink);
   box-shadow: var(--chr-shadow-soft);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
   max-width: 100%;
   transition:
     border-color var(--chr-dur-fast) var(--chr-ease-out),
@@ -1348,22 +1305,29 @@
   min-width: 0;
 }
 
+.chr-radio-modal {
+  position: relative;
+  z-index: 1;
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(82vh, 660px);
+  overflow-y: auto;
+  border-radius: var(--chr-radius-lg);
+  padding: 18px;
+  background: var(--chr-surface);
+  box-shadow: var(--chr-shadow-deep);
+}
+
 .nk-radio-mini-text strong {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--chr-ink);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 190px;
 }
 
 .nk-radio-mini-text span {
   font-size: 0.68rem;
   color: var(--chr-ink-muted);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nk-radio-mini-right {
@@ -1430,7 +1394,7 @@
   height: 34px;
   border-radius: 50%;
   border: 1px solid var(--chr-border-strong);
-  background: radial-gradient(circle, var(--chr-seal) 0%, #1c2026 70%);
+  background: radial-gradient(circle, var(--chr-seal) 0%, #1d1815 70%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1481,17 +1445,17 @@
 }
 
 .nk-radio-now-card {
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--chr-radius-md);
-  border: 1px solid var(--chr-border);
-  background: var(--chr-surface);
+  border: 0;
+  background: var(--chr-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .nk-radio-now-card.is-playing {
-  border-color: var(--chr-gold);
+  background: var(--chr-gold-soft);
 }
 
 .nk-radio-now-bar {
@@ -1517,17 +1481,11 @@
 
 .nk-radio-now-title {
   font-size: 0.84rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nk-radio-now-sub {
   font-size: 0.71rem;
   color: var(--chr-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nk-segmented-tabs.nk-radio-tabs-3 {
@@ -1573,25 +1531,25 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
 }
 
 .nk-radio-row,
 .nk-voice-row,
 .nk-ab-compare-row {
-  border-radius: var(--chr-radius-sm);
-  border: 1px solid var(--chr-border);
-  background: var(--chr-surface);
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--chr-border);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px;
+  padding: 10px 4px;
 }
 
 .nk-radio-row.is-active,
 .nk-voice-row.is-active {
-  border-color: var(--chr-gold);
   background: var(--chr-gold-soft);
 }
 
@@ -1642,11 +1600,9 @@
 }
 
 .nk-radio-row-title {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--chr-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
 }
 
 .nk-radio-row-place,

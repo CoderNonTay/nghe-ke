@@ -157,6 +157,7 @@ export function StoryRadioPlayerCard({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -173,15 +174,15 @@ export function StoryRadioPlayerCard({
     }
 
     setAudioNotice(null);
-    loadedUrlRef.current = effectiveAudioUrl;
     if (el) {
       el.pause();
-      el.src = effectiveAudioUrl;
       el.currentTime = 0;
-      el.load();
 
       if (isSameEpisode && pendingAutoPlayRef.current) {
         pendingAutoPlayRef.current = false;
+        loadedUrlRef.current = effectiveAudioUrl;
+        el.src = effectiveAudioUrl;
+        el.load();
         pauseOtherAudioElements(el);
         setLoading(true);
         const seq = ++playSeqRef.current;
@@ -197,8 +198,11 @@ export function StoryRadioPlayerCard({
             if (isAbortError(err) || seq !== playSeqRef.current) return;
             setPlaying(false);
             setLoading(false);
-            setAudioNotice("Chưa phát được giọng này lúc này. Hãy bấm thử lại.");
+            setAudioNotice("Chưa phát được giọng này lúc này.");
           });
+      } else {
+        loadedUrlRef.current = "";
+        el.removeAttribute("src");
       }
     }
   }, [episode.id, effectiveAudioUrl]);
@@ -254,7 +258,7 @@ export function StoryRadioPlayerCard({
       if (isAbortError(err) || seq !== playSeqRef.current) return;
       setPlaying(false);
       setLoading(false);
-      setAudioNotice("Không thể kết nối luồng âm thanh máy chủ lúc này.");
+      setAudioNotice("Không thể kết nối âm thanh lúc này.");
     }
   };
 
@@ -321,59 +325,80 @@ export function StoryRadioPlayerCard({
         onError={() => {
           setPlaying(false);
           setLoading(false);
-          setAudioNotice("Không tải được luồng âm thanh từ máy chủ.");
+          setAudioNotice("Không tải được bản thu lúc này.");
         }}
       >
         <track kind="captions" />
       </audio>
 
-      <div className="nk-inline-audio-main">
+      <div className="nk-inline-audio-one-row">
         <button
           type="button"
-          className={`nk-audio-play-circle${playing ? " is-playing" : ""}`}
+          className={`nk-audio-play-circle is-sm${playing ? " is-playing" : ""}`}
           onClick={() => void togglePlay(false)}
           aria-label={playing ? `Tạm dừng ${episode.title}` : `Nghe kể ${episode.title}`}
         >
-          {playing ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
+          {playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
         </button>
 
-        <div className="nk-inline-audio-body">
-          <div className="nk-inline-audio-top">
-            <span className="nk-inline-audio-label">
-              <RadioWaveIcon size={13} />
-              <span>{loading ? "Đang tải âm thanh từ máy chủ…" : headerStatusText}</span>
-            </span>
-            <AudioWaveformBars active={playing} />
-          </div>
-
-          <div className="nk-audio-scrubber-row">
-            <input
-              id={`nk-inline-seek-${episode.id}`}
-              name="inline_audio_seek"
-              type="range"
-              className="nk-audio-range"
-              min={0}
-              max={progressMax}
-              step={0.2}
-              value={Math.min(currentTime, progressMax)}
-              onChange={handleSeek}
-              aria-label={`Tiến độ phát giọng ${activeVoiceOption.label}`}
-            />
-            <span className="nk-audio-time nk-tabular">
-              {formatAudioSeconds(currentTime)} /{" "}
-              {duration > 0 ? formatAudioSeconds(duration) : episode.durationHint}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {episode.voiceStoryKey && (
-        <InPlayerVoiceSwitcher
-          selectedVoiceId={activeVoiceId}
-          onSelectVoice={handleSelectVoice}
-          compact
+        <input
+          id={`nk-inline-seek-${episode.id}`}
+          name="inline_audio_seek"
+          type="range"
+          className="nk-audio-range"
+          min={0}
+          max={progressMax}
+          step={0.2}
+          value={Math.min(currentTime, progressMax)}
+          onChange={handleSeek}
+          aria-label={`Tiến độ phát giọng ${activeVoiceOption.label}`}
         />
-      )}
+
+        <span className="nk-audio-time nk-tabular">
+          {formatAudioSeconds(currentTime)} /{" "}
+          {duration > 0 ? formatAudioSeconds(duration) : episode.durationHint}
+        </span>
+
+        {episode.voiceStoryKey && (
+          <div className="nk-voice-popover-wrap">
+            <button
+              type="button"
+              className="nk-voice-trigger"
+              aria-label="Đổi giọng đọc"
+              aria-expanded={voiceMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setVoiceMenuOpen((prev) => !prev)}
+            >
+              <span>{activeVoiceOption.shortLabel}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+
+            {voiceMenuOpen && (
+              <div className="nk-voice-popover" role="menu" aria-label="Chọn 5 giọng kể vùng miền">
+                {STORY_NARRATOR_VOICES.map((voice) => {
+                  const active = voice.id === activeVoiceId;
+                  return (
+                    <button
+                      key={voice.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`nk-voice-popover__item${active ? " is-active" : ""}`}
+                      onClick={() => {
+                        setVoiceMenuOpen(false);
+                        handleSelectVoice(voice.id);
+                      }}
+                    >
+                      <strong>{voice.shortLabel}</strong>
+                      <span>{voice.narratorName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {audioNotice && (
         <div className="nk-audio-notice" role="alert">
@@ -383,7 +408,7 @@ export function StoryRadioPlayerCard({
             className="nk-audio-retry-btn"
             onClick={() => void togglePlay(true)}
           >
-            Thử lại
+            Phát lại
           </button>
         </div>
       )}
@@ -700,6 +725,7 @@ export function RadioPlaylistPanel({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
 
   useEffect(() => {
     setTab(initialTab);
@@ -859,7 +885,7 @@ export function RadioPlaylistPanel({
         onError={() => {
           setPlaying(false);
           setLoading(false);
-          setAudioNotice("Không tải được luồng âm thanh từ máy chủ.");
+          setAudioNotice("Không tải được bản thu lúc này.");
         }}
       >
         <track kind="captions" />
@@ -867,11 +893,11 @@ export function RadioPlaylistPanel({
 
       <div className="nk-radio-studio-head">
         <div>
-          <h2 className="nk-radio-studio-title">Radio Đêm Khuya &amp; Đổi Giọng Trực Tiếp</h2>
+          <h2 className="nk-radio-studio-title">Đài Nghe Kể</h2>
           <p className="nk-radio-studio-sub">
             {loading
-              ? "Đang tải âm thanh từ máy chủ…"
-              : "Chạm chọn giọng 3 miền ngay trong khung phát để đổi người kể cho cùng câu chuyện"}
+              ? "Đang mở bản thu…"
+              : "Chọn tập truyện hoặc đổi giọng đọc ba miền ngay khi nghe"}
           </p>
         </div>
         {onClose && (
@@ -939,7 +965,7 @@ export function RadioPlaylistPanel({
             className="nk-audio-retry-btn"
             onClick={() => void playTrack(track, false, true)}
           >
-            Thử lại
+            Phát lại
           </button>
         </div>
       )}
@@ -1031,6 +1057,7 @@ export function RadioMiniDock({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
 
   useEffect(() => {
     onPlayingChange?.(playing);
@@ -1191,7 +1218,7 @@ export function RadioMiniDock({
         onError={() => {
           setPlaying(false);
           setLoading(false);
-          setAudioNotice("Không tải được luồng âm thanh từ máy chủ.");
+          setAudioNotice("Không tải được bản thu lúc này.");
         }}
       >
         <track kind="captions" />
@@ -1211,11 +1238,11 @@ export function RadioMiniDock({
                   <span className="nk-radio-vinyl-core" />
                 </span>
                 <div>
-                  <h2 className="nk-radio-studio-title">Radio Đêm Khuya &amp; Giọng 3 Miền</h2>
+                  <h2 className="nk-radio-studio-title">Đài Nghe Kể</h2>
                   <p className="nk-radio-studio-sub">
                     {loading
-                      ? "Đang tải âm thanh từ máy chủ…"
-                      : "Đổi ngay 5 giọng kể tự nhiên bên trong khung phát mà không rời câu chuyện"}
+                      ? "Đang mở bản thu…"
+                      : "Đổi giọng kể ba miền mà không rời câu chuyện"}
                   </p>
                 </div>
               </div>
@@ -1282,7 +1309,7 @@ export function RadioMiniDock({
                   className="nk-audio-retry-btn"
                   onClick={() => void playOrToggleTrack(track, false, true)}
                 >
-                  Thử lại
+                  Phát lại
                 </button>
               </div>
             )}
@@ -1350,9 +1377,9 @@ export function RadioMiniDock({
           aria-expanded={open}
         >
           <span className="nk-radio-mini-text">
-            <strong>{playing ? track.title : "Radio Đêm Khuya"}</strong>
+            <strong>{playing ? track.title : "Đài Nghe Kể"}</strong>
             <span>
-              {loading ? "Đang tải từ máy chủ…" : `Giọng ${activeVoiceOption.label} · 5 miền`}
+              {loading ? "Đang mở bản thu…" : `Giọng ${activeVoiceOption.label}`}
             </span>
           </span>
           <span className="nk-radio-mini-right">

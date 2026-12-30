@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../theme/design-system";
+import { ELEVATION, HAIRLINE_WIDTH, RADII } from "../theme/design-system";
 import {
   computeRubberBandOffset,
   computeSheetDetentOffsets,
@@ -43,17 +43,15 @@ const useSafeWindowDimensions =
     : () => ({ height: 844, width: 390 });
 
 /**
- * Ngăn kéo 3 nấc vật lý lò xo nâng cấp theo `suite.vita.day` + `animate-expo`:
- * - Kéo vượt biên trên/dưới có lực cản dây chun logarit (`computeRubberBandOffset`), không đụng tường cứng.
- * - Truyền vận tốc thả tay (`vy`) trực tiếp vào `Animated.spring` (`SPRING_CONFIGS.vitaSnappy`).
- * - Thanh nắm phồng nhẹ khi kéo, nút chuyển nấc dùng `TactilePressable` + mũi tên SVG xoay `0° ↔ 180°`.
- * - Khi bật Giảm chuyển động: chuyển vị trí tức thời.
+ * Ngăn kéo 3 nấc vật lý lò xo sạch sẽ theo docs/DESIGN_RULES.md:
+ * - Phân lớp bằng màu bề mặt (`#FDFBF7` / `#1D1815`) và đổ bóng mềm, không viền sáng 1px, không vạch specular.
+ * - Khi `collapsed`: hiển thị đúng 1 hàng gọn (`title` + mũi tên mở rộng), không phụ đề, không `headerRight`.
  */
 export function SpringBottomSheet({
   title,
   subtitle,
   subtitleColor,
-  styleMode = "night",
+  styleMode = "day",
   detent: controlledDetent,
   defaultDetent = DEFAULT_SHEET_DETENT,
   bottomOffset = 0,
@@ -76,9 +74,9 @@ export function SpringBottomSheet({
 
   const [internalDetent, setInternalDetent] = useState<SheetDetent>(defaultDetent);
   const activeDetent = controlledDetent ?? internalDetent;
+  const isCollapsed = activeDetent === "collapsed";
 
   const palette = styleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
-  const layers = styleMode === "night" ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
 
   const hasAnimated = typeof Animated?.Value === "function";
   const translateY = useRef(hasAnimated ? new Animated.Value(offsets[activeDetent]) : null);
@@ -138,7 +136,7 @@ export function SpringBottomSheet({
         return;
       }
       Animated.spring(handleScaleX.current, {
-        toValue: dragging ? 1.28 : 1,
+        toValue: dragging ? 1.24 : 1,
         ...SPRING_CONFIGS.vitaSnappy,
         useNativeDriver: true,
       }).start();
@@ -217,10 +215,6 @@ export function SpringBottomSheet({
   };
 
   const AnimatedView = (Animated?.View ?? View) as typeof Animated.View;
-  const rimBorderColor =
-    styleMode === "night"
-      ? SURFACE_LAYERS.night.goldHairline
-      : SURFACE_LAYERS.day.brassHairline;
 
   const chevronRotate =
     hasAnimated && chevronAnim.current
@@ -241,40 +235,25 @@ export function SpringBottomSheet({
         {
           bottom: bottomOffset,
           height: sheetHeight,
-          backgroundColor:
-            styleMode === "night" ? SURFACE_LAYERS.night.lacquerPlate : palette.surface,
-          borderColor: rimBorderColor,
+          backgroundColor: palette.surface,
           transform: [{ translateY: translateY.current ?? offsets[activeDetent] }],
         },
       ]}
     >
-      {/* Viền sáng sơn mài đỉnh ngăn kéo */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.topSpecularLine,
-          {
-            backgroundColor:
-              styleMode === "night"
-                ? SURFACE_LAYERS.night.glassHighlight
-                : SURFACE_LAYERS.day.glassHighlight,
-          },
-        ]}
-      />
-      {/* Thanh kéo + tiêu đề ngăn kéo */}
       <View {...panResponder.panHandlers} style={styles.dragZone}>
         <Pressable
           accessibilityHint="Chạm để mở rộng hoặc thu gọn danh sách câu chuyện"
           accessibilityLabel={`${title}. Đang ở nấc ${activeDetent === "expanded" ? "mở rộng" : activeDetent === "peek" ? "vừa" : "thu gọn"}`}
           accessibilityRole="button"
+          hitSlop={{ top: 10, bottom: 8, left: 48, right: 48 }}
           onPress={handleCycleDetent}
           style={styles.pillHitTarget}
         >
           <AnimatedView
             style={[
-              styles.bronzePill,
+              styles.handlePill,
               {
-                backgroundColor: palette.primaryAccessible,
+                backgroundColor: palette.border,
                 transform: [{ scaleX: handleScaleX.current ?? 1 }],
               },
             ]}
@@ -289,10 +268,10 @@ export function SpringBottomSheet({
             onPress={handleCycleDetent}
             style={styles.titleBlock}
           >
-            <Text numberOfLines={1} style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
+            <Text style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
               {title}
             </Text>
-            {subtitle ? (
+            {!isCollapsed && subtitle ? (
               <Text
                 numberOfLines={1}
                 style={[TYPOGRAPHY.caption, { color: subtitleColor ?? palette.textMuted }]}
@@ -303,7 +282,7 @@ export function SpringBottomSheet({
           </Pressable>
 
           <View style={styles.headerActions}>
-            {headerRight}
+            {!isCollapsed ? headerRight : null}
             <TactilePressable
               accessibilityLabel={
                 activeDetent === "expanded"
@@ -312,28 +291,18 @@ export function SpringBottomSheet({
               }
               accessibilityRole="button"
               haptic="selection"
-              hitSlop={6}
+              hitSlop={4}
               onPress={handleCycleDetent}
-              style={[
-                styles.detentChip,
-                { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
-              ]}
+              style={[styles.chevronButton, { backgroundColor: palette.surfaceSubtle }]}
             >
-              <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
-                {activeDetent === "expanded"
-                  ? "Thu gọn"
-                  : activeDetent === "collapsed"
-                    ? "Xem"
-                    : "Mở rộng"}
-              </Text>
               <AnimatedView style={{ transform: [{ rotate: chevronRotate }] }}>
-                <Svg fill="none" height={12} viewBox="0 0 16 16" width={12}>
+                <Svg fill="none" height={16} viewBox="0 0 16 16" width={16}>
                   <Path
-                    d="M3.5 10.2 L8 5.8 L12.5 10.2"
-                    stroke={palette.primaryAccessible}
+                    d="M3.5 10 L8 5.6 L12.5 10"
+                    stroke={palette.textPrimary}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeWidth={1.9}
+                    strokeWidth={1.8}
                   />
                 </Svg>
               </AnimatedView>
@@ -342,7 +311,7 @@ export function SpringBottomSheet({
         </View>
       </View>
 
-      {activeDetent !== "collapsed" ? (
+      {!isCollapsed ? (
         <View style={[styles.headerDivider, { backgroundColor: palette.border }]} />
       ) : null}
 
@@ -360,68 +329,57 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: RADII.sheet,
     borderTopRightRadius: RADII.sheet,
     borderCurve: "continuous",
-    borderTopWidth: 1,
-    borderLeftWidth: HAIRLINE_WIDTH,
-    borderRightWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 12,
     zIndex: 18,
   },
   dragZone: {
-    paddingTop: 4,
-    paddingBottom: 8,
-    gap: 4,
-  },
-  topSpecularLine: {
-    height: 1,
-    marginHorizontal: 28,
-    borderRadius: RADII.full,
-    marginTop: 1,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
   },
   pillHitTarget: {
     minHeight: 44,
+    marginVertical: -15,
     alignItems: "center",
     justifyContent: "center",
   },
-  bronzePill: {
-    width: 40,
+  handlePill: {
+    width: 36,
     height: 4,
     borderRadius: RADII.full,
-    opacity: 0.72,
   },
   headerDivider: {
     height: HAIRLINE_WIDTH,
-    opacity: 0.55,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 12,
+    minHeight: 44,
   },
   titleBlock: {
     flex: 1,
+    justifyContent: "center",
+    minHeight: 44,
     gap: 2,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
-  detentChip: {
-    minHeight: 36,
+  chevronButton: {
+    width: 36,
+    height: 36,
     borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
   },
   bodyContent: {
     flex: 1,
-    gap: 8,
+    gap: 10,
   },
 });

@@ -1,12 +1,13 @@
-import type {
-  ClaimQuestResponse,
-  DailyQuestsResponse,
-  PassportResponse,
-  PocketIdsResponse,
-  RemoteUnlockResponse,
-  RetentionPassportEntry,
-  RetentionStoryInput,
-  UnlockResult,
+import {
+  type ClaimQuestResponse,
+  computeCanonicalPassportSummary,
+  type DailyQuestsResponse,
+  type PassportResponse,
+  type PocketIdsResponse,
+  type RemoteUnlockResponse,
+  type RetentionPassportEntry,
+  type RetentionStoryInput,
+  type UnlockResult,
 } from "@nghe-ke/shared";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,7 @@ import { authStore, useAuthState } from "../../src/lib/auth-store";
 import { handleSandboxRequest } from "../../src/lib/staging-sandbox";
 import { generateUuidV4 } from "../../src/lib/uuid";
 import { appPocketRepo } from "../../src/offline/app-pocket-repo";
+import type { PocketStoryRecord } from "../../src/offline/pocket-repo";
 
 interface FeedTrendingPayload {
   readonly items: readonly RetentionStoryInput[];
@@ -63,6 +65,7 @@ export default function MapHomeTab() {
 
   const [nationalStories, setNationalStories] = useState<readonly RetentionStoryInput[]>([]);
   const [unlockedStoryIds, setUnlockedStoryIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [localPocketStories, setLocalPocketStories] = useState<readonly PocketStoryRecord[]>([]);
   const [passportEntries, setPassportEntries] = useState<readonly RetentionPassportEntry[]>([]);
   const [dailyStreak, setDailyStreak] = useState<number>(0);
   const [dailyCheckinClaimed, setDailyCheckinClaimed] = useState<boolean>(false);
@@ -103,13 +106,18 @@ export default function MapHomeTab() {
       }
     }
 
-    if (!isAuthenticated) {
+    if (!isAuthenticated || authState.user === null) {
       setUnlockedStoryIds(new Set());
+      setLocalPocketStories([]);
       setPassportEntries([]);
       setDailyStreak(0);
       setDailyCheckinClaimed(false);
       return;
     }
+
+    const ownerUserId = authState.user.id;
+    const savedLocal = appPocketRepo.listStories(ownerUserId);
+    setLocalPocketStories(savedLocal);
 
     const [pocketIdsRes, passportRes, dailyRes] = await Promise.allSettled([
       apiClient.request<PocketIdsResponse>("/me/pocket/ids", { method: "GET", auth: true }),
@@ -128,7 +136,7 @@ export default function MapHomeTab() {
       const checkin = dailyRes.value.quests?.find((q) => q.code === "DAILY_CHECKIN");
       setDailyCheckinClaimed(Boolean(checkin?.completed || (checkin?.claimed_today ?? 0) >= 1));
     }
-  }, [apiClient, isAuthenticated]);
+  }, [apiClient, authState.user, isAuthenticated]);
 
   useEffect(() => {
     void loadRetentionContext();
@@ -399,6 +407,7 @@ export default function MapHomeTab() {
         mapLayers={props.mapLayers}
         onBearingChange={props.onBearingChange}
         onFlyToIsland={props.onFlyToIsland}
+        onMapInteract={props.onMapInteract}
         onRegionDidChange={props.onRegionDidChange}
         onSelectCellCluster={props.onSelectCellCluster}
         onSelectPin={props.onSelectPin}
@@ -418,28 +427,55 @@ export default function MapHomeTab() {
     [],
   );
 
+  const extraUnlockedProvinceCodes = useMemo<ReadonlySet<string>>(() => {
+    const codes = new Set<string>();
+    for (const story of localPocketStories) {
+      if (story.provinceCode) {
+        codes.add(story.provinceCode);
+      }
+    }
+    return codes;
+  }, [localPocketStories]);
+
   const gazetteerMeta = useMemo(() => {
     if (!gazetteerProvinceCode) return null;
     const passportEntry = passportEntries.find(
       (p) => p.province_code === gazetteerProvinceCode,
     );
+    const summary = computeCanonicalPassportSummary({
+      stories: nationalStories,
+      unlockedStoryIds,
+      passportEntries,
+      extraUnlockedProvinceCodes,
+    });
     const inProvince = nationalStories.filter(
       (s) => s.province_code === gazetteerProvinceCode,
     );
     const unlockedCount = inProvince.filter((s) => unlockedStoryIds.has(s.id)).length;
-    const isStamped = Boolean(passportEntry?.stamped && (passportEntry.count ?? 1) > 0);
-    const status = isStamped
+    const localCountInProv = localPocketStories.filter(
+      (s) => s.provinceCode === gazetteerProvinceCode,
+    ).length;
+    const isFieldStamped = summary.fieldStampedProvinces.includes(gazetteerProvinceCode);
+    const isRemoteIlluminated = summary.remoteIlluminatedProvinces.includes(gazetteerProvinceCode);
+    const status = isFieldStamped
       ? "field_stamped"
-      : unlockedCount > 0
+      : isRemoteIlluminated
         ? "remote_unlocked"
         : "unexplored";
     return {
       status,
-      storyCount: passportEntry?.count ?? unlockedCount,
-      unlockedCount,
-      totalCount: inProvince.length,
+      storyCount: passportEntry?.count ?? Math.max(unlockedCount, localCountInProv),
+      unlockedCount: Math.max(unlockedCount, localCountInProv),
+      totalCount: Math.max(inProvince.length, localCountInProv),
     } as const;
-  }, [gazetteerProvinceCode, nationalStories, passportEntries, unlockedStoryIds]);
+  }, [
+    extraUnlockedProvinceCodes,
+    gazetteerProvinceCode,
+    localPocketStories,
+    nationalStories,
+    passportEntries,
+    unlockedStoryIds,
+  ]);
 
   const handleFocusProvinceFromGazetteer = useCallback((provinceCode: string) => {
     setGazetteerProvinceCode(null);
@@ -482,6 +518,7 @@ export default function MapHomeTab() {
         dailyCheckinBusy={dailyCheckinBusy}
         dailyCheckinClaimed={dailyCheckinClaimed}
         dailyStreak={dailyStreak}
+        extraUnlockedProvinceCodes={extraUnlockedProvinceCodes}
         fetchClusters={fetchClusters}
         fetchStoryPreview={fetchStoryPreview}
         nationalStories={nationalStories}

@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { TactilePressable } from "../../components/TactilePressable";
-import { CATEGORY_ACCENTS, ELEVATION, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { CATEGORY_ACCENTS, ELEVATION, RADII } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import {
@@ -26,16 +26,15 @@ export interface FilterChipsProps {
 }
 
 /**
- * Dải chip ngang 36px gọn nhẹ phong cách AllTrails / Apple Maps:
- * - Kết hợp bộ lọc danh mục (`Tất cả`, `Văn hóa`, `Phố phường`, `Bí ẩn`) với các điểm đến nhanh
- *   (`Hà Nội`, `Huế`, `Đà Nẵng`, `Hội An`, `Đà Lạt`, `TP.HCM`) trong cùng một thanh cuộn ngang duy nhất.
- * - Khi `showUnlockStateRow` bật (ví dụ trong ngăn kéo đáy), hiển thị thêm bộ lọc trạng thái mở khóa.
+ * Dải 4 chip thể loại tối giản (`Tất cả`, `Văn hóa`, `Phố phường`, `Bí ẩn`) theo docs/DESIGN_RULES.md:
+ * - Không viền sáng 1px, đổ bóng ấm nhẹ, không cắt chữ `...`.
+ * - Đồng bộ màu nhấn Giấy Dó (`#9E3B28`) và Đêm Phố Cổ (`#C98A3A`).
  */
 export function FilterChips({
   selectedCategory,
   selectedUnlockState,
   statusFilterDisabled,
-  mapStyleMode = "night",
+  mapStyleMode = "day",
   cityPresets,
   activeCityPresetId = null,
   showUnlockStateRow = false,
@@ -44,14 +43,16 @@ export function FilterChips({
   onSelectCityPreset,
 }: FilterChipsProps) {
   const palette = mapStyleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
-  const layers = mapStyleMode === "night" ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const accents = CATEGORY_ACCENTS[mapStyleMode];
-  const activeTextColor = mapStyleMode === "night" ? palette.background : "#FFFFFF";
+  const activeTextColor = mapStyleMode === "night" ? palette.background : "#FDFBF7";
 
   const getCategoryDotColor = (value: MapCategoryFilter): string | null => {
     if (value === "ALL") return null;
     return accents[value];
   };
+
+  const hasCityPresets =
+    cityPresets !== undefined && cityPresets.length > 0 && onSelectCityPreset !== undefined;
 
   return (
     <View style={styles.container}>
@@ -76,7 +77,6 @@ export function FilterChips({
                 ELEVATION.card,
                 {
                   backgroundColor: selected ? palette.primaryAccessible : palette.surface,
-                  borderColor: selected ? palette.primaryAccessible : palette.border,
                 },
               ]}
             >
@@ -101,7 +101,7 @@ export function FilterChips({
           );
         })}
 
-        {cityPresets !== undefined && cityPresets.length > 0 && onSelectCityPreset !== undefined ? (
+        {hasCityPresets ? (
           <>
             <View style={[styles.dividerDot, { backgroundColor: palette.border }]} />
             {cityPresets.map((preset) => {
@@ -117,8 +117,7 @@ export function FilterChips({
                     styles.chip,
                     ELEVATION.card,
                     {
-                      backgroundColor: isNear ? layers.amberTint : palette.surface,
-                      borderColor: isNear ? layers.amberBorder : palette.border,
+                      backgroundColor: isNear ? palette.surfaceSubtle : palette.surface,
                     },
                   ]}
                 >
@@ -164,8 +163,7 @@ export function FilterChips({
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: selected ? palette.secondaryField : palette.surface,
-                      borderColor: selected ? palette.secondaryField : palette.border,
+                      backgroundColor: selected ? palette.secondaryField : palette.surfaceSubtle,
                       opacity: statusFilterDisabled ? 0.48 : 1,
                     },
                   ]}
@@ -174,7 +172,13 @@ export function FilterChips({
                     numberOfLines={1}
                     style={[
                       TYPOGRAPHY.caption,
-                      { color: selected ? "#FFFFFF" : palette.textPrimary },
+                      {
+                        color: selected
+                          ? mapStyleMode === "night"
+                            ? palette.background
+                            : "#FDFBF7"
+                          : palette.textPrimary,
+                      },
                     ]}
                   >
                     {option.label}
@@ -196,24 +200,24 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingRight: 16,
+    gap: 8,
+    paddingVertical: 2,
+    paddingRight: 8,
   },
   chip: {
-    height: 36,
+    minHeight: 36,
     flexShrink: 0,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
   catDot: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: RADII.full,
   },
   dividerDot: {

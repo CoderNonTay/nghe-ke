@@ -1,6 +1,10 @@
 # MOBILE-DESIGN.md — Nghe Kể Mobile Design System & Architecture
 
-> Nguồn chuẩn duy nhất cho toàn bộ giao diện Mobile (`apps/mobile`) và chế độ Mobile 100% Immersive (`390×844`) trong Web `/demo` (`Chronicle` Showcase) — cập nhật v2.2 (28/12/2026) đồng bộ [`docs/ui-v2-zero/09-ux-research-behavior-and-redesign-spec.md`](./docs/ui-v2-zero/09-ux-research-behavior-and-redesign-spec.md), `TD-63` & `TD-59`.
+> **Cập nhật v2.3 (30/12/2026) — Nguồn chân lý duy nhất: [`docs/DESIGN_RULES.md`](./docs/DESIGN_RULES.md) (`TD-68`).**
+> - **Mặc định khi mở app lần đầu:** **Giấy Dó (Sáng)** `#F6F1E7`, bề mặt `#FDFBF7` / `#EFE8DA`, mực nho `#1E1915`, chữ phụ `#6B6056`, nhấn Son ta `#9E3B28`, kẻ ngang `rgba(30,25,21,0.08)`.
+> - **Đêm Phố Cổ (Tối):** Tông nâu mực / gỗ mun ấm `#14110F`, bề mặt `#1D1815` / `#26201C`, chữ `#EFE7DA` / `#A39688`, nhấn vàng đồng ấm `#C98A3A` (cấm slate/navy & `#F59E0B`).
+> - **Anti-AI Slop:** Xóa tour 11 bước (`WelcomeGuideModal`) thay bằng 1 dòng gợi ý tự ẩn; tối đa 2 nút tròn phải trên Bản Đồ (`>= 75%` thoáng); 0 thẻ lồng thẻ; 1 thanh Audio Bar đồng bộ theme; bỏ banner `Dấu Đêm Hôm Nay / Quẻ Đêm 3D` khỏi `Feed`; lưới 2 cột tối giản cho Tủ Hiện Vật 3D; ẩn debug IP sau chạm 5 lần số phiên bản; hợp nhất 1 nguồn số Hộ Chiếu 34 tỉnh.
+> - **Ghi chú:** Mọi quy tắc thiết kế & animation cũ học từ `suite.vita.day` đã vô hiệu hóa. Các mục bên dưới chỉ còn giá trị tham khảo kỹ thuật (RN 0.88.1 invariants, cấu trúc 5 tab).
 
 ## 1. App Read & Dials
 

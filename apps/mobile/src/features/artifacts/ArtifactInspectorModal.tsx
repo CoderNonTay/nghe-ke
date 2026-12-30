@@ -20,7 +20,7 @@ export interface ArtifactInspectorModalProps {
 /**
  * Hộp soi Hiện Vật 3D tương tác 360° (`ThreeWebViewHost` sceneKind="artifact"):
  * - Có fallback RN/SVG tức thì khi bật Giảm chuyển động, lỗi WebGL hoặc chạy dưới môi trường kiểm thử Node.
- * - Trình bày tích cổ và điều kiện khai mở Phase 1A (miễn phí 0đ).
+ * - Trình bày tích cổ và điều kiện khai mở Phase 1A (miễn phí).
  */
 export function ArtifactInspectorModal({
   visible,
@@ -119,7 +119,7 @@ export function ArtifactInspectorModal({
               style={[
                 styles.stageBox,
                 {
-                  backgroundColor: resolvedMode === "night" ? "#0A0D12" : "#EFE8D6",
+                  backgroundColor: resolvedMode === "night" ? "#14110F" : "#EFE8DA",
                   borderColor: tier.border,
                 },
               ]}
@@ -154,7 +154,7 @@ export function ArtifactInspectorModal({
                 style={[
                   styles.stageHintPill,
                   {
-                    backgroundColor: resolvedMode === "night" ? "rgba(18,20,23,0.85)" : "rgba(252,249,242,0.92)",
+                    backgroundColor: resolvedMode === "night" ? "rgba(29,24,21,0.88)" : "rgba(253,251,247,0.94)",
                     borderColor: tier.border,
                   },
                 ]}
@@ -205,7 +205,7 @@ export function ArtifactInspectorModal({
                 {artifact.loreSummary}
               </Text>
 
-              <View style={[styles.ruleBox, { backgroundColor: colors.background, borderColor: layers.hairline }]}>
+              <View style={[styles.ruleBox, { borderTopColor: layers.hairline }]}>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   Điều kiện khai mở: {artifact.unlockRuleLabel}
                 </Text>
@@ -311,10 +311,8 @@ const styles = StyleSheet.create({
     borderRadius: RADII.full,
   },
   ruleBox: {
-    borderRadius: RADII.sm,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingTop: 10,
   },
   tabularNums: {
     fontVariant: ["tabular-nums"],

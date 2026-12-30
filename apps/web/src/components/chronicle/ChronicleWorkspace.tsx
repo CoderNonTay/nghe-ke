@@ -24,6 +24,7 @@ import type {
 } from "@nghe-ke/shared";
 import {
   BUSINESS_RULES,
+  computeCanonicalPassportSummary,
   computeFogLightingState,
   DEFAULT_ANTIQUE_MAP_ART_STYLE,
   DEFAULT_MAP_LAYER_VISIBILITY,
@@ -67,8 +68,7 @@ import {
 } from "../demo/demo-data";
 import { isWithinVietnam, resolveNearestPlaceLabel } from "../demo/map/camera";
 import { LT_AUDIO_ENABLED } from "../demo/motion/lt-motion";
-import type { SheetDetent } from "../demo/motion/sheet-detents";
-import { RadioMiniDock, type RadioStudioTab } from "../demo/RadioAudioPlayer";
+import { RadioMiniDock, RadioPlaylistPanel, type RadioStudioTab } from "../demo/RadioAudioPlayer";
 import { ChronicleComposeView } from "./ChronicleComposeView";
 import { ChronicleFeedView } from "./ChronicleFeedView";
 import { ChronicleMapStage } from "./ChronicleMapStage";
@@ -80,7 +80,12 @@ import { CHRONICLE_DEFAULT_PRESET, CHRONICLE_FOCUS_ZOOM, CHRONICLE_OVERVIEW_ZOOM
 import { CURATED_CHRONICLE_STORIES, CURATED_PROVINCE_CLUSTERS } from "./data/curated-fallback";
 import { buildLanternTrails } from "./data/lantern-trails";
 import { MemoryPostcardModal } from "./MemoryPostcardModal";
-import { MobileImmersiveStage, MobileMapHud, MobileTabBar } from "./MobileImmersiveStage";
+import {
+  MobileImmersiveStage,
+  MobileMapHud,
+  type MobileSheetDetent,
+  MobileTabBar,
+} from "./MobileImmersiveStage";
 import { NightOracleModal } from "./NightOracleModal";
 import { Passport34View } from "./Passport34View";
 import { ProvinceGazetteerDrawer } from "./ProvinceGazetteerDrawer";
@@ -152,7 +157,7 @@ function friendlyApiErrorMessage(err: unknown, fallback: string): string {
     if (err.code === "NETWORK_ERROR") {
       return "Đang hiển thị kho truyện nội bộ (máy chủ tạm ngoại tuyến).";
     }
-    if (err.message && !/HTTP \d+|reviewer@|cổng 4000|FUZZY_ZONE/i.test(err.message)) {
+    if (err.message && !/HTTP \d+|reviewer@|cổng 4000|FUZZY_ZONE|máy chủ LAN/i.test(err.message)) {
       return err.message;
     }
   }
@@ -197,7 +202,7 @@ function buildPreviewFromFeedStory(story: FeedStory): StoryPreview {
 }
 
 export function ChronicleWorkspace() {
-  const [theme, setTheme] = useState<DemoTheme>("night");
+  const [theme, setTheme] = useState<DemoTheme>("day");
   const [mapArtStyle, setMapArtStyle] = useState<AntiqueMapArtStyle>(DEFAULT_ANTIQUE_MAP_ART_STYLE);
   const [activeTab, setActiveTab] = useState<ChronicleTab>("map");
   const [passportSegment, setPassportSegment] = useState<PassportSegment>("passport");
@@ -214,7 +219,7 @@ export function ChronicleWorkspace() {
   const isMobileLayout = isNarrowViewport || mobileImmersiveMode;
 
   const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [sheetDetent, setSheetDetent] = useState<SheetDetent>("peek");
+  const [sheetDetent, setSheetDetent] = useState<MobileSheetDetent>("collapsed");
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Signature features & multi-layer state
@@ -305,9 +310,6 @@ export function ChronicleWorkspace() {
     const paramTheme = params.get("theme");
     if (paramTheme === "day" || paramTheme === "night") {
       setTheme(paramTheme);
-    } else if (typeof window.matchMedia === "function") {
-      const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-      setTheme(prefersLight ? "day" : "night");
     }
   }, []);
 
@@ -487,6 +489,16 @@ export function ChronicleWorkspace() {
     [stories, unlockedStoryIds, passport?.provinces],
   );
 
+  const passportSummary = useMemo(
+    () =>
+      computeCanonicalPassportSummary({
+        stories,
+        unlockedStoryIds,
+        passportEntries: passport?.provinces ?? [],
+      }),
+    [stories, unlockedStoryIds, passport?.provinces],
+  );
+
   const filteredStories = useMemo(() => {
     return stories.filter((story) => {
       if (categoryFilter !== "ALL" && story.category !== categoryFilter) return false;
@@ -632,7 +644,7 @@ export function ChronicleWorkspace() {
       if (!auth) {
         setUnlockFeedback({
           kind: "info",
-          text: "Hãy kết nối máy chủ Nghe Kể (cổng 4000) để khai ấn toàn văn 80% và ghi nhận Đốm Lửa.",
+          text: "Hãy kết nối để mở khóa trọn vẹn câu chuyện và ghi nhận Đốm Lửa.",
         });
         return;
       }
@@ -680,7 +692,7 @@ export function ChronicleWorkspace() {
       if (!auth) {
         setUnlockFeedback({
           kind: "info",
-          text: "Hãy kết nối máy chủ Nghe Kể (cổng 4000) để xác nhận thực địa 0đ và mở toàn văn 80%.",
+          text: "Hãy kết nối để xác nhận vị trí thực địa và mở khóa miễn phí câu chuyện này.",
         });
         return;
       }
@@ -712,8 +724,8 @@ export function ChronicleWorkspace() {
         void refreshAccountData(auth.access_token);
         pushToast(
           unlockRes.stamp_label
-            ? `Mở miễn phí 0đ · Đóng triện "${unlockRes.stamp_label}" vào Hộ Chiếu.`
-            : "Thực địa chứng kiến — Đã khai ấn miễn phí 0đ!",
+            ? `Bạn đang ở ngay đây · Đã mở miễn phí & đóng triện "${unlockRes.stamp_label}".`
+            : "Bạn đang ở ngay đây · Đã mở miễn phí!",
           "jade",
         );
       } catch (err) {
@@ -1175,7 +1187,7 @@ export function ChronicleWorkspace() {
 
   const handleClaimDailyCheckin = useCallback(() => {
     if (!auth) {
-      pushToast("Hãy kết nối máy chủ Nghe Kể để điểm danh Dấu Đêm Hôm Nay.", "gold");
+      pushToast("Hãy kết nối để điểm danh nhận thưởng Đốm Lửa.", "gold");
       return;
     }
     void handleClaimQuest("DAILY_CHECKIN");
@@ -1269,7 +1281,6 @@ export function ChronicleWorkspace() {
             onHoverStory={setHoveredStoryId}
             onSelectStory={(story) => {
               setSelectedStoryId(story.id);
-              if (isMobileLayout) setSheetDetent("peek");
             }}
             onOpenStoryReader={(story) => void openStory(story, true)}
             onSelectProvince={handleSelectProvince}
@@ -1279,6 +1290,10 @@ export function ChronicleWorkspace() {
             onDismissScanResult={() => setScanResult(null)}
             onSelectNearbyStoryId={handleSelectNearbyStoryId}
             onToggleLightPools={() => setLightPoolsEnabled((prev) => !prev)}
+            onToggleTheme={() => setTheme((prev) => (prev === "night" ? "day" : "night"))}
+            onChangeMapArtStyle={setMapArtStyle}
+            onOpenRadio={() => setRadioOpen(true)}
+            onOpenOracle={() => setOracleOpen(true)}
             trails={trails}
             activeTrailId={activeTrailId}
             onSelectTrail={handleSelectTrail}
@@ -1325,8 +1340,8 @@ export function ChronicleWorkspace() {
               trails={trails}
               activeTrailId={activeTrailId}
               dailyCheckin={dailyCheckin}
-              illuminatedCount={fogLighting.illuminatedCount}
-              totalProvinces={fogLighting.totalProvinces}
+              illuminatedCount={passportSummary.illuminatedCount}
+              totalProvinces={passportSummary.totalProvinces}
               onClaimDailyCheckin={handleClaimDailyCheckin}
               onToggleTheme={() => setTheme((prev) => (prev === "night" ? "day" : "night"))}
               onOpenSearch={() => setSearchOpen(true)}
@@ -1365,8 +1380,8 @@ export function ChronicleWorkspace() {
               activeTrailId={activeTrailId}
               reducedMotion={effectiveReducedMotion}
               dailyCheckin={dailyCheckin}
-              illuminatedCount={fogLighting.illuminatedCount}
-              totalProvinces={fogLighting.totalProvinces}
+              illuminatedCount={passportSummary.illuminatedCount}
+              totalProvinces={passportSummary.totalProvinces}
               onClaimDailyCheckin={handleClaimDailyCheckin}
               onToggleCollapsed={handleToggleDockCollapsed}
               onChangeCategory={setCategoryFilter}
@@ -1420,6 +1435,7 @@ export function ChronicleWorkspace() {
               stories={stories}
               wallet={wallet}
               passport={passport}
+              passportSummary={passportSummary}
               fogLighting={fogLighting}
               trails={trails}
               streakDays={questsData?.streak.current_streak ?? 3}
@@ -1454,6 +1470,7 @@ export function ChronicleWorkspace() {
               wallet={wallet}
               ledger={ledger}
               passport={passport}
+              passportSummary={passportSummary}
               stories={stories}
               trails={trails}
               fogLighting={fogLighting}
@@ -1474,9 +1491,9 @@ export function ChronicleWorkspace() {
           </div>
         )}
 
-        {LT_AUDIO_ENABLED && (
+        {LT_AUDIO_ENABLED && !readerOpen && !radioOpen && (
           <RadioMiniDock
-            open={radioOpen}
+            open={false}
             activeTab={radioTab}
             selectedVoiceId={selectedVoiceId}
             placement={
@@ -1488,11 +1505,40 @@ export function ChronicleWorkspace() {
             }
             dockCollapsed={dockCollapsed || !isMapTab}
             onChangeVoice={setSelectedVoiceId}
-            onToggleOpen={() => setRadioOpen((prev) => !prev)}
+            onToggleOpen={() => setRadioOpen(true)}
             onChangeTab={setRadioTab}
             onClose={() => setRadioOpen(false)}
             onJumpToProvince={(code) => handleSelectProvince(code)}
           />
+        )}
+
+        {LT_AUDIO_ENABLED && radioOpen && !readerOpen && (
+          <div className="chr-dialog-layer" data-radio-modal="true">
+            <button
+              type="button"
+              className="chr-dialog__scrim"
+              aria-label="Đóng Đài Nghe Kể"
+              tabIndex={-1}
+              onClick={() => setRadioOpen(false)}
+            />
+            <div
+              className="chr-radio-modal chr-glass"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Đài Nghe Kể"
+            >
+              <RadioPlaylistPanel
+                initialTab={radioTab}
+                selectedVoiceId={selectedVoiceId}
+                onChangeVoice={setSelectedVoiceId}
+                onJumpToProvince={(code) => {
+                  setRadioOpen(false);
+                  handleSelectProvince(code);
+                }}
+                onClose={() => setRadioOpen(false)}
+              />
+            </div>
+          </div>
         )}
       </div>
 

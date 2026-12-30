@@ -8,10 +8,9 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
 import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
 import { AnimatedToggleSwitch } from "../../components/AnimatedToggleSwitch";
-import { SettingHelpRow } from "../../components/SettingHelpRow";
 import { SpringReveal } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 
@@ -29,63 +28,58 @@ export interface MapSettingsSheetProps {
   readonly onSelectMapArtStyle: (style: AntiqueMapArtStyle) => void;
   readonly onToggleMapLayer: (key: keyof MapLayerVisibility) => void;
   readonly onOpenMockGps: () => void;
-  readonly onOpenGuide: () => void;
+  readonly onResetOverview?: () => void;
+  readonly onOpenRadio?: () => void;
 }
 
 interface LayerSettingSpec {
   readonly key: keyof MapLayerVisibility;
   readonly label: string;
-  readonly helpSummary: string;
-  readonly helpEffect: string;
+  readonly description: string;
 }
 
 const LAYER_SETTING_ITEMS: readonly LayerSettingSpec[] = [
   {
     key: "terrain3d",
     label: "Phù điêu & Nhà phố",
-    helpSummary: "Bật hoặc ẩn lớp nền kiến trúc nhà phố cổ và đường đồng mức.",
-    helpEffect: "Khi bật, bạn nhìn rõ từng khối nhà gạch chéo và độ nổi địa hình; tắt đi giúp mặt bản đồ thoáng tối đa.",
+    description: "Hiện khối kiến trúc nhà phố cổ và đường đồng mức.",
   },
   {
     key: "landmarks3d",
     label: "Tiểu họa địa danh 2D",
-    helpSummary: "Bật hoặc ẩn bộ 113 hình vẽ 2D vẽ tay của các địa danh nổi tiếng khắp 34 tỉnh.",
-    helpEffect: "Khi bật, Tháp Rùa, Ngọ Môn, Cầu Vàng, Chợ Bến Thành... hiện lên đúng vị trí; tắt đi nếu chỉ muốn xem đường phố thuần.",
+    description: "Hiện các hình vẽ tay địa danh khắp 34 tỉnh/thành.",
   },
   {
     key: "lanternTrails",
     label: "Cung Đường Đèn Lồng",
-    helpSummary: "Hiển thị đường nét đứt nối các câu chuyện cùng một lộ trình chủ đề.",
-    helpEffect: "Giúp bạn dễ lần theo từng chặng truyện nối tiếp nhau khi đang bật một Cung Đường.",
+    description: "Nối các câu chuyện cùng một lộ trình chủ đề.",
   },
   {
     key: "fogOfWar",
     label: "Sương mù Dư Địa Chí",
-    helpSummary: "Phủ làn sương trầm nhẹ lên các tỉnh bạn chưa đặt chân hay chưa đọc truyện.",
-    helpEffect: "Càng mở nhiều câu chuyện, bản đồ Việt Nam càng sáng rõ dần như nhật ký hành trình.",
+    description: "Làm mờ nhẹ các tỉnh bạn chưa đặt chân hay chưa đọc truyện.",
   },
   {
     key: "sovereigntyLabels",
     label: "Nhãn Hoàng Sa & Trường Sa",
-    helpSummary: "Hiển thị nhãn tên đầy đủ của Quần đảo Hoàng Sa và Quần đảo Trường Sa trên Biển Đông.",
-    helpEffect: "Chỉ hiện đúng tọa độ trên Biển Đông khi xem toàn cảnh (không bao giờ đè lên đường phố khi bạn phóng to).",
+    description: "Hiện tên đầy đủ hai quần đảo trên Biển Đông khi xem toàn cảnh.",
   },
 ];
 
 const THEME_OPTIONS: readonly {
-  readonly key: "system" | "day" | "night";
+  readonly key: "day" | "night" | "system";
   readonly label: string;
   readonly value: "day" | "night" | null;
 }[] = [
-  { key: "system", label: "Theo máy", value: null },
   { key: "day", label: "Giấy Dó", value: "day" },
   { key: "night", label: "Đêm Phố Cổ", value: "night" },
+  { key: "system", label: "Theo máy", value: null },
 ];
 
 /**
- * Ngăn Cài Đặt Bản Đồ tách bạch hoàn toàn khỏi Khám Phá (TD-63):
- * Mọi cài đặt (Giao diện Sáng/Tối, 3 Phong cách Bản đồ cổ, 5 Lớp hiển thị, GPS thử nghiệm, Hướng dẫn)
- * đều có dấu `?` kế bên giải thích rõ chỉnh gì và thay đổi như thế nào.
+ * Ngăn Lớp bản đồ & Cài đặt phẳng theo docs/DESIGN_RULES.md:
+ * - Không thẻ lồng thẻ, phân tách các nhóm bằng khoảng trắng 16–20px và kẻ ngang mảnh 1px.
+ * - Giữ đủ Giao diện, 3 Phong cách bản đồ cổ, Các lớp hiển thị, Toàn cảnh VN, Đài Nghe Kể và Mock GPS preview.
  */
 export function MapSettingsSheet({
   visible,
@@ -101,280 +95,252 @@ export function MapSettingsSheet({
   onSelectMapArtStyle,
   onToggleMapLayer,
   onOpenMockGps,
-  onOpenGuide,
+  onResetOverview,
+  onOpenRadio,
 }: MapSettingsSheetProps) {
   const [openLayerHelp, setOpenLayerHelp] = useState<keyof MapLayerVisibility | null>(null);
 
   if (!visible) return null;
 
   const palette = styleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
-  const layers = styleMode === "night" ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const activeStyleMeta =
     ANTIQUE_MAP_ART_STYLES.find((s) => s.id === mapArtStyle) ?? ANTIQUE_MAP_ART_STYLES[2];
-  const primaryTextOnFill = styleMode === "night" ? palette.background : "#FFFFFF";
 
   const activeThemeKey: "system" | "day" | "night" =
     themeOverrideMode === "day" ? "day" : themeOverrideMode === "night" ? "night" : "system";
 
   return (
     <AnimatedSheetModal
-      closeAccessibilityLabel="Đóng cài đặt bản đồ"
+      closeAccessibilityLabel="Đóng lớp bản đồ và cài đặt"
       onClose={onClose}
-      sheetAccessibilityLabel="Ngăn kéo Cài đặt bản đồ"
-      sheetStyle={[
-        styles.sheet,
-        {
-          backgroundColor:
-            styleMode === "night" ? SURFACE_LAYERS.night.lacquerPlate : palette.surface,
-          borderColor: layers.amberBorder,
-        },
-      ]}
+      sheetAccessibilityLabel="Ngăn kéo Lớp bản đồ và Cài đặt"
+      sheetStyle={[styles.sheet, { backgroundColor: palette.surface }]}
       styleMode={styleMode}
       visible={visible}
     >
-          <View style={styles.handleRow}>
-            <View style={[styles.handlePill, { backgroundColor: palette.primaryAccessible }]} />
-          </View>
+      <View style={styles.handleRow}>
+        <View style={[styles.handlePill, { backgroundColor: palette.border }]} />
+      </View>
 
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <Text style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
-                Cài đặt bản đồ
-              </Text>
-              <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
-                Chạm dấu ? bên cạnh từng mục để xem tác dụng cụ thể
-              </Text>
-            </View>
-            <TactilePressable
-              accessibilityLabel="Đóng cài đặt bản đồ"
-              accessibilityRole="button"
-              onPress={onClose}
-              style={[
-                styles.closeBtn,
-                { backgroundColor: palette.background, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>Đóng</Text>
-            </TactilePressable>
-          </View>
+      <View style={[styles.headerRow, { borderBottomColor: palette.border }]}>
+        <Text style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
+          Lớp bản đồ & Cài đặt
+        </Text>
+        <TactilePressable
+          accessibilityLabel="Đóng cài đặt bản đồ"
+          accessibilityRole="button"
+          onPress={onClose}
+          style={[styles.closeBtn, { backgroundColor: palette.surfaceSubtle }]}
+        >
+          <Text style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>Đóng</Text>
+        </TactilePressable>
+      </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* Mục 1: Giao diện Sáng / Tối với thanh trượt lò xo */}
-            <View style={[styles.sectionCard, { backgroundColor: palette.background, borderColor: palette.border }]}>
-              <SettingHelpRow
-                compact
-                helpEffect="Giấy Dó cho nền giấy ấm dễ đọc ngoài trời nắng; Đêm Phố Cổ dịu mắt buổi tối với ánh đèn vàng quỳ; Theo máy tự đổi theo cài đặt Android/iOS."
-                helpSummary="Chọn chế độ màu nền sáng hoặc tối cho toàn bộ ứng dụng và bản đồ."
-                styleMode={styleMode}
-                title="Chất liệu giao diện"
-                valueLabel={styleMode === "night" ? "Đêm Phố Cổ" : "Giấy Dó"}
-              />
-              <AnimatedSegmentedControl
-                accessibilityLabel="Chọn chất liệu giao diện Sáng hoặc Tối"
-                onChange={(nextKey) => {
-                  const matched = THEME_OPTIONS.find((opt) => opt.key === nextKey);
-                  onSelectThemeOverride(matched ? matched.value : null);
-                }}
-                options={THEME_OPTIONS.map((opt) => ({
-                  value: opt.key,
-                  label: opt.label,
-                  accessibilityLabel: `Chọn giao diện ${opt.label}`,
-                }))}
-                styleMode={styleMode}
-                tone="amber"
-                value={activeThemeKey}
-              />
-            </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Nhóm 1: Giao diện */}
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
+          <Text style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
+            Giao diện
+          </Text>
+          <AnimatedSegmentedControl
+            accessibilityLabel="Chọn giao diện Giấy Dó, Đêm Phố Cổ hoặc Theo máy"
+            onChange={(nextKey) => {
+              const matched = THEME_OPTIONS.find((opt) => opt.key === nextKey);
+              onSelectThemeOverride(matched ? matched.value : null);
+            }}
+            options={THEME_OPTIONS.map((opt) => ({
+              value: opt.key,
+              label: opt.label,
+              accessibilityLabel: `Chọn giao diện ${opt.label}`,
+            }))}
+            styleMode={styleMode}
+            tone="amber"
+            value={activeThemeKey}
+          />
+        </View>
 
-            {/* Mục 2: 3 Phong cách Bản Đồ Cổ với thanh trượt lò xo */}
-            <View style={[styles.sectionCard, { backgroundColor: palette.background, borderColor: palette.border }]}>
-              <SettingHelpRow
-                compact
-                helpEffect="Khắc Gỗ Cổ vẽ nét hải đồ đồng & gạch chéo nhà sắc nét; Thủy Mặc Âm U phủ sương mực trầm liêu trai; Bích Họa Pha Hợp giữ đường rõ chuẩn GPS kết hợp tiểu họa tô màu sơn mài."
-                helpSummary="Đổi chất liệu mỹ thuật vẽ đường phố, tòa nhà, mặt nước và địa danh trên bản đồ 2D."
-                styleMode={styleMode}
-                title="Phong cách bản đồ cổ"
-                valueLabel={activeStyleMeta.shortLabelVi}
-                valueTone="jade"
-              />
-              <AnimatedSegmentedControl
-                accessibilityLabel="Chọn phong cách bản đồ cổ 2D"
-                onChange={onSelectMapArtStyle}
-                options={ANTIQUE_MAP_ART_STYLES.map((item) => ({
-                  value: item.id,
-                  label: item.shortLabelVi,
-                  accessibilityLabel: `Chọn bản đồ ${item.labelVi}`,
-                }))}
-                styleMode={styleMode}
-                tone="jade"
-                value={mapArtStyle}
-              />
-              <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
-                {activeStyleMeta.labelVi}: {activeStyleMeta.subtitleVi}.
-              </Text>
-            </View>
+        {/* Nhóm 2: 3 Phong cách bản đồ cổ */}
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
+          <Text style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
+            Phong cách bản đồ cổ
+          </Text>
+          <AnimatedSegmentedControl
+            accessibilityLabel="Chọn phong cách bản đồ cổ 2D"
+            onChange={onSelectMapArtStyle}
+            options={ANTIQUE_MAP_ART_STYLES.map((item) => ({
+              value: item.id,
+              label: item.shortLabelVi,
+              accessibilityLabel: `Chọn bản đồ ${item.labelVi}`,
+            }))}
+            styleMode={styleMode}
+            tone="jade"
+            value={mapArtStyle}
+          />
+          <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
+            {activeStyleMeta.labelVi}: {activeStyleMeta.subtitleVi}.
+          </Text>
+        </View>
 
-            {/* Mục 3: Lớp hiển thị trên bản đồ (công tắc trượt xúc giác thật + dấu ? mở mượt) */}
-            <View style={[styles.sectionCard, { backgroundColor: palette.background, borderColor: palette.border }]}>
-              <SettingHelpRow
-                compact
-                helpEffect="Tắt bớt các lớp bạn ít dùng giúp bản đồ gọn gàng hơn khi chỉ muốn soi đường phố và ngõ nhỏ."
-                helpSummary="Bật hoặc tắt từng lớp hình ảnh phủ trên bản đồ Việt Nam."
-                styleMode={styleMode}
-                title="Các lớp hiển thị bản đồ"
-              />
-              <View style={styles.layerList}>
-                {LAYER_SETTING_ITEMS.map((item) => {
-                  const active = mapLayers[item.key];
-                  const helpOpen = openLayerHelp === item.key;
-                  return (
-                    <View key={item.key} style={styles.layerItemBlock}>
-                      <View style={[styles.layerRow, { borderColor: palette.border, backgroundColor: palette.surface }]}>
-                        <View style={styles.layerLabelWrap}>
-                          <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>
-                            {item.label}
-                          </Text>
-                          <TactilePressable
-                            accessibilityLabel={`Giải thích lớp ${item.label}`}
-                            accessibilityRole="button"
-                            haptic="selection"
-                            hitSlop={10}
-                            onPress={() =>
-                              setOpenLayerHelp((prev) => (prev === item.key ? null : item.key))
-                            }
-                            style={[
-                              styles.miniHelpBtn,
-                              {
-                                backgroundColor: helpOpen ? palette.primaryAccessible : layers.amberTint,
-                                borderColor: helpOpen ? palette.primaryAccessible : layers.amberBorder,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                TYPOGRAPHY.caption,
-                                {
-                                  color: helpOpen ? primaryTextOnFill : palette.primaryAccessible,
-                                },
-                              ]}
-                            >
-                              ?
-                            </Text>
-                          </TactilePressable>
-                        </View>
-
-                        <AnimatedToggleSwitch
-                          accessibilityLabel={`${active ? "Tắt" : "Bật"} lớp ${item.label}`}
-                          checked={active}
-                          onToggle={() => onToggleMapLayer(item.key)}
-                          styleMode={styleMode}
-                        />
-                      </View>
-
-                      {helpOpen ? (
-                        <SpringReveal offsetY={6}>
-                          <View
-                            style={[
-                              styles.layerHelpBox,
-                              {
-                                backgroundColor: layers.amberTint,
-                                borderColor: layers.amberBorder,
-                                borderLeftColor: palette.primaryAccessible,
-                              },
-                            ]}
-                          >
-                            <Text style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>
-                              {item.helpSummary} {item.helpEffect}
-                            </Text>
-                          </View>
-                        </SpringReveal>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Mục 4: GPS Thử nghiệm (chỉ hiện ở Preview) */}
-            {nonProd ? (
-              <View style={[styles.sectionCard, { backgroundColor: palette.background, borderColor: palette.border }]}>
-                <SettingHelpRow
-                  compact
-                  helpEffect="Khi bật, Ngọn Đèn Lữ Khách sẽ đặt tại địa điểm giả lập (Hà Nội, Huế, TP.HCM...) để bạn thử mở khóa miễn phí 0đ mà không cần di chuyển thật. Bản chính thức tự ẩn mục này."
-                  helpSummary="Dành riêng cho bản Preview để thử tính năng quét vị trí GPS tại nhiều tỉnh/thành."
-                  styleMode={styleMode}
-                  title="GPS thử nghiệm (Preview)"
-                  valueLabel={isMockGpsActive ? "Đang bật" : "Tắt"}
-                  valueTone={isMockGpsActive ? "primary" : "muted"}
-                />
-                <TactilePressable
-                  accessibilityLabel="Mở chọn tọa độ GPS thử nghiệm"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    onClose();
-                    onOpenMockGps();
-                  }}
-                  style={[
-                    styles.actionRowBtn,
-                    {
-                      backgroundColor: isMockGpsActive ? layers.amberTint : palette.surface,
-                      borderColor: isMockGpsActive ? palette.primaryAccessible : palette.border,
-                    },
-                  ]}
+        {/* Nhóm 3: Các lớp hiển thị bản đồ */}
+        <View style={[styles.sectionBlock, { borderBottomColor: palette.border }]}>
+          <Text style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
+            Các lớp hiển thị bản đồ
+          </Text>
+          <View>
+            {LAYER_SETTING_ITEMS.map((item, idx) => {
+              const active = mapLayers[item.key];
+              const helpOpen = openLayerHelp === item.key;
+              return (
+                <View
+                  key={item.key}
+                  style={
+                    idx < LAYER_SETTING_ITEMS.length - 1
+                      ? { borderBottomWidth: HAIRLINE_WIDTH, borderBottomColor: palette.border }
+                      : null
+                  }
                 >
-                  <Text style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>
-                    {isMockGpsActive
-                      ? `Đang giả lập tại: ${mockGpsLabel ?? "Điểm đã chọn"}`
-                      : "Chọn vị trí giả lập để kiểm thử mở khóa 0đ"}
-                  </Text>
-                  <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
-                    Chọn →
-                  </Text>
-                </TactilePressable>
-              </View>
-            ) : null}
+                  <View style={styles.layerRow}>
+                    <TactilePressable
+                      accessibilityLabel={`Xem mô tả lớp ${item.label}`}
+                      accessibilityRole="button"
+                      haptic="selection"
+                      onPress={() =>
+                        setOpenLayerHelp((prev) => (prev === item.key ? null : item.key))
+                      }
+                      style={styles.layerLabelWrap}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[TYPOGRAPHY.bodySemiBold, { color: palette.textPrimary }]}
+                      >
+                        {item.label}
+                      </Text>
+                    </TactilePressable>
 
-            {/* Mục 5: Hướng dẫn tương tác */}
+                    <AnimatedToggleSwitch
+                      accessibilityLabel={`${active ? "Tắt" : "Bật"} lớp ${item.label}`}
+                      checked={active}
+                      onToggle={() => onToggleMapLayer(item.key)}
+                      styleMode={styleMode}
+                    />
+                  </View>
+
+                  {helpOpen ? (
+                    <SpringReveal offsetY={4}>
+                      <View
+                        style={[
+                          styles.layerHelpNote,
+                          { backgroundColor: palette.surfaceSubtle },
+                        ]}
+                      >
+                        <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
+                          {item.description}
+                        </Text>
+                      </View>
+                    </SpringReveal>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Nhóm 4: Điều hướng nhanh */}
+        <View
+          style={[
+            styles.sectionBlock,
+            nonProd ? { borderBottomColor: palette.border } : styles.lastSection,
+          ]}
+        >
+          <Text style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
+            Đi nhanh
+          </Text>
+          {onResetOverview ? (
             <TactilePressable
-              accessibilityLabel="Xem lại hướng dẫn mũi tên toàn bộ tính năng Nghe Kể"
+              accessibilityLabel="Toàn cảnh Việt Nam gồm 34 tỉnh thành và Biển Đông"
               accessibilityRole="button"
               onPress={() => {
                 onClose();
-                onOpenGuide();
+                onResetOverview();
               }}
               style={[
-                styles.guideReplayBtn,
-                { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
+                styles.quickLinkRow,
+                LT_AUDIO_ENABLED && onOpenRadio
+                  ? { borderBottomWidth: HAIRLINE_WIDTH, borderBottomColor: palette.border }
+                  : null,
               ]}
             >
-              <Text style={[TYPOGRAPHY.label, { color: palette.primaryAccessible }]}>
-                Xem lại hướng dẫn mũi tên từng nút (11 bước) →
+              <Text style={[TYPOGRAPHY.bodySemiBold, { color: palette.textPrimary }]}>
+                Toàn cảnh Việt Nam (34 tỉnh & Biển Đông)
+              </Text>
+              <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+                Xem →
               </Text>
             </TactilePressable>
-          </ScrollView>
+          ) : null}
+
+          {LT_AUDIO_ENABLED && onOpenRadio ? (
+            <TactilePressable
+              accessibilityLabel="Mở Đài Nghe Kể"
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                onOpenRadio();
+              }}
+              style={styles.quickLinkRow}
+            >
+              <Text style={[TYPOGRAPHY.bodySemiBold, { color: palette.textPrimary }]}>
+                Mở Đài Nghe Kể
+              </Text>
+              <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+                Nghe →
+              </Text>
+            </TactilePressable>
+          ) : null}
+        </View>
+
+        {/* Nhóm 5: GPS thử nghiệm (chỉ hiện ở bản thử nghiệm nội bộ) */}
+        {nonProd ? (
+          <View style={[styles.sectionBlock, styles.lastSection]}>
+            <Text style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
+              GPS thử nghiệm
+            </Text>
+            <TactilePressable
+              accessibilityLabel="Mở chọn tọa độ GPS thử nghiệm"
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                onOpenMockGps();
+              }}
+              style={styles.quickLinkRow}
+            >
+              <Text style={[TYPOGRAPHY.caption, styles.mockLabelText, { color: palette.textMuted }]}>
+                {isMockGpsActive
+                  ? `Đang giả lập tại: ${mockGpsLabel ?? "Điểm đã chọn"}`
+                  : "Chọn vị trí giả lập để kiểm thử mở khóa miễn phí"}
+              </Text>
+              <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+                Chọn →
+              </Text>
+            </TactilePressable>
+          </View>
+        ) : null}
+      </ScrollView>
     </AnimatedSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(6, 9, 13, 0.56)",
-    justifyContent: "flex-end",
-  },
-  backdropTap: {
-    flex: 1,
-  },
   sheet: {
     maxHeight: "84%",
-    borderTopLeftRadius: RADII.lg,
-    borderTopRightRadius: RADII.lg,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     borderCurve: "continuous",
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 22,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
   },
   handleRow: {
     alignItems: "center",
@@ -382,132 +348,65 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   handlePill: {
-    width: 38,
+    width: 36,
     height: 4,
     borderRadius: RADII.full,
-    opacity: 0.72,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: HAIRLINE_WIDTH,
-    borderBottomColor: "rgba(154, 140, 120, 0.2)",
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-    paddingRight: 10,
   },
   closeBtn: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: RADII.full,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   scrollContent: {
-    paddingTop: 14,
-    paddingBottom: 10,
+    paddingTop: 4,
+    paddingBottom: 16,
+  },
+  sectionBlock: {
+    paddingVertical: 18,
     gap: 12,
+    borderBottomWidth: HAIRLINE_WIDTH,
   },
-  sectionCard: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 12,
-    gap: 10,
-  },
-  segmentBar: {
-    flexDirection: "row",
-    borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 3,
-    gap: 3,
-  },
-  segmentOption: {
-    flex: 1,
-    minHeight: 34,
-    borderRadius: RADII.full,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
-  styleRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  stylePill: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-  },
-  layerList: {
-    gap: 8,
-  },
-  layerItemBlock: {
-    gap: 5,
+  lastSection: {
+    borderBottomWidth: 0,
+    paddingBottom: 8,
   },
   layerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-    borderRadius: RADII.sm,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
+    gap: 12,
+    minHeight: 48,
     paddingVertical: 8,
   },
   layerLabelWrap: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  miniHelpBtn: {
-    width: 20,
-    height: 20,
-    borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    alignItems: "center",
     justifyContent: "center",
+    minHeight: 36,
   },
-  togglePill: {
-    minHeight: 28,
-    paddingHorizontal: 10,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  layerHelpBox: {
+  layerHelpNote: {
     borderRadius: RADII.sm,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 8,
   },
-  actionRowBtn: {
+  quickLinkRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
-    borderRadius: RADII.sm,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    gap: 12,
+    minHeight: 48,
+    paddingVertical: 8,
   },
-  guideReplayBtn: {
-    minHeight: 44,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 14,
+  mockLabelText: {
+    flex: 1,
   },
 });

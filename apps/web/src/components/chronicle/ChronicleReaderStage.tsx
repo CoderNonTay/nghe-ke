@@ -107,8 +107,12 @@ type PaperSelection = "inherit" | ReaderPaperMode;
 const PAPER_OPTIONS: readonly { readonly id: ReaderPaperMode; readonly label: string }[] = [
   { id: "giay-do", label: "Giấy Dó" },
   { id: "sang", label: "Sáng" },
-  { id: "dem", label: "Đêm Khuya" },
+  { id: "dem", label: "Đêm Phố Cổ" },
 ];
+
+function shortProvinceName(name: string): string {
+  return name.replace(/^(Thành phố|TP\.?|Tỉnh)\s+/i, "").trim();
+}
 
 function sanitizeDisplayName(name: string): string {
   const cleaned = name.trim();
@@ -330,6 +334,7 @@ export function ChronicleReaderStage({
   const [unlockMethod, setUnlockMethod] = useState<"gps" | "remote">("gps");
   const [ritualDoneId, setRitualDoneId] = useState<string | null>(null);
   const [marginaliaOpen, setMarginaliaOpen] = useState(false);
+  const [aaMenuOpen, setAaMenuOpen] = useState(false);
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
@@ -800,6 +805,8 @@ export function ChronicleReaderStage({
       : "";
   const displayProvinceCode =
     preview?.province_code ?? selectedFeedStory?.province_code ?? "01";
+  const displayShortProvince = shortProvinceName(displayProvince);
+  const topLocationLabel = [displayPlace, displayShortProvince].filter(Boolean).join(" · ") || "Nghe Kể";
 
   return (
     <div
@@ -822,45 +829,6 @@ export function ChronicleReaderStage({
         data-cat={activeCategory}
         aria-label={preview ? `Đọc câu chuyện: ${preview.title}` : "Trang đọc câu chuyện"}
       >
-        <div className="chr-reader__art-col">
-          <div className="chr-reader__folio-emblem" aria-hidden="true">
-            <div className="chr-reader__folio-ring">
-              <RegionalSealGlyph provinceCode={displayProvinceCode} size={52} />
-            </div>
-            <span className="chr-reader__folio-monogram">{artwork.monogram}</span>
-            <span className="chr-reader__folio-region chr-t-micro">{artwork.regionBadge}</span>
-            <span className="chr-reader__folio-coords chr-t-micro chr-tabular">
-              {artwork.coordLabel}
-            </span>
-          </div>
-
-          <div className="chr-reader__provenance">
-            <p className="chr-reader__cat-pill">
-              <span className="chr-reader__cat-dot" aria-hidden="true" />
-              <span>{CHRONICLE_CANONICAL_CATEGORIES[activeCategory]}</span>
-            </p>
-            {displayPlace && <p className="chr-reader__prov-place">{displayPlace}</p>}
-            {(displayWard || displayProvince) && (
-              <p className="chr-reader__prov-area">
-                <MapPinIcon size={13} />
-                <span>
-                  {displayWard}
-                  {displayWard && displayProvince ? ", " : ""}
-                  {displayProvince}
-                </span>
-              </p>
-            )}
-            <div className="chr-reader__prov-meta chr-tabular">
-              {displayRadiusM !== null && <span>Vùng mờ bán kính {displayRadiusM} m</span>}
-              {preview ? (
-                <span>· {ORIGIN_LABELS[preview.origin_declaration]}</span>
-              ) : null}
-              {displayAuthor && <span>· Kể bởi {displayAuthor}</span>}
-              {displayReadMin && <span>· {displayReadMin}</span>}
-            </div>
-          </div>
-        </div>
-
         <div className="chr-reader__paper-pane" data-paper={effectivePaper}>
           <div
             className="chr-reader__chrome"
@@ -869,134 +837,94 @@ export function ChronicleReaderStage({
             onPointerUp={finishDragGesture}
             onPointerCancel={finishDragGesture}
           >
-            <div className="chr-reader__grabber" aria-hidden="true" />
             <div className="chr-reader__progress" aria-hidden="true">
               <div ref={progressRef} className="chr-reader__progress-bar" />
             </div>
 
-            <header className="chr-reader__toolbar">
-              <div className="chr-reader__toolbar-top">
-                <span
-                  className={`chr-reader__status${isUnlocked && !ritualPending ? " is-open" : ""}`}
-                >
-                  {preview ? (
-                    isUnlocked && !ritualPending ? (
-                      <>
-                        <CheckSealIcon size={14} />
-                        <span>{unlockState === "OWN" ? "Truyện của bạn" : "Đã khai ấn"}</span>
-                      </>
-                    ) : (
-                      <span>Đọc thử 20%</span>
-                    )
-                  ) : (
-                    <span>Nghe Kể</span>
-                  )}
-                </span>
+            <header className="chr-reader__topbar-row">
+              <button
+                type="button"
+                className="chr-reader__nav-btn"
+                onClick={() => closeStage(yRef.current)}
+                aria-label="Quay lại"
+              >
+                <span aria-hidden="true">←</span>
+              </button>
 
-                <div className="chr-reader__actions">
-                  {preview && (
-                    <button
-                      type="button"
-                      className={`chr-reader__icon-btn${preview.viewer.bookmarked ? " is-active" : ""}`}
-                      disabled={!isAuthenticated}
-                      onClick={() => onToggleBookmark(preview.id, !preview.viewer.bookmarked)}
-                      aria-label={
-                        preview.viewer.bookmarked ? "Bỏ lưu câu chuyện" : "Lưu câu chuyện"
-                      }
-                    >
-                      <BookmarkIcon size={17} filled={preview.viewer.bookmarked} />
-                    </button>
-                  )}
+              <span className="chr-reader__nav-title">{topLocationLabel}</span>
 
-                  <button
-                    type="button"
-                    className="chr-reader__icon-btn"
-                    onClick={() => closeStage(yRef.current)}
-                    aria-label="Đóng trang đọc"
-                  >
-                    <CloseIcon size={18} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="chr-reader__controls">
-                <fieldset
-                  className="chr-reader__papers"
-                  aria-label="Chọn 3 nền đọc Giấy Dó, Sáng hoặc Đêm Khuya"
-                >
-                  {PAPER_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="chr-reader__paper-btn"
-                      aria-pressed={effectivePaper === opt.id}
-                      onClick={() => setPaperTone(opt.id)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </fieldset>
-
-                <fieldset className="chr-reader__sizes" aria-label="Cỡ chữ đọc truyện">
-                  <button
-                    type="button"
-                    className="chr-reader__size-btn"
-                    disabled={fontStep === 0}
-                    onClick={() => setFontStep((s) => Math.max(0, s - 1))}
-                    aria-label="Giảm cỡ chữ"
-                  >
-                    A−
-                  </button>
-                  <button
-                    type="button"
-                    className="chr-reader__size-btn"
-                    disabled={fontStep === FONT_SIZE_STEPS.length - 1}
-                    onClick={() => setFontStep((s) => Math.min(FONT_SIZE_STEPS.length - 1, s + 1))}
-                    aria-label="Tăng cỡ chữ"
-                  >
-                    A+
-                  </button>
-                </fieldset>
-
+              <div className="chr-reader__aa-wrap">
                 <button
                   type="button"
-                  className="chr-reader__paper-btn"
-                  aria-pressed={marginaliaOpen}
-                  onClick={() => setMarginaliaOpen((prev) => !prev)}
+                  className="chr-reader__aa-btn"
+                  aria-expanded={aaMenuOpen}
+                  aria-label="Tùy chỉnh cỡ chữ và nền đọc"
+                  onClick={() => setAaMenuOpen((prev) => !prev)}
                 >
-                  Lề sách Dư Địa Chí
+                  Aa
                 </button>
 
-                {onOpenGazetteer && preview && (
-                  <button
-                    type="button"
-                    className="chr-reader__paper-btn"
-                    onClick={() => onOpenGazetteer(preview.province_code)}
-                  >
-                    Hồ sơ tỉnh
-                  </button>
+                {aaMenuOpen && (
+                  <section className="chr-reader__aa-popover" aria-label="Cài đặt trang đọc">
+                    <div className="chr-reader__aa-group">
+                      <span className="chr-t-micro">Nền giấy</span>
+                      <fieldset className="chr-reader__papers" aria-label="Chọn nền đọc">
+                        {PAPER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className="chr-reader__paper-btn"
+                            aria-pressed={effectivePaper === opt.id}
+                            onClick={() => setPaperTone(opt.id)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </fieldset>
+                    </div>
+
+                    <div className="chr-reader__aa-group">
+                      <span className="chr-t-micro">Cỡ chữ</span>
+                      <fieldset className="chr-reader__sizes" aria-label="Cỡ chữ đọc truyện">
+                        <button
+                          type="button"
+                          className="chr-reader__size-btn"
+                          disabled={fontStep === 0}
+                          onClick={() => setFontStep((s) => Math.max(0, s - 1))}
+                          aria-label="Giảm cỡ chữ"
+                        >
+                          A−
+                        </button>
+                        <button
+                          type="button"
+                          className="chr-reader__size-btn"
+                          disabled={fontStep === FONT_SIZE_STEPS.length - 1}
+                          onClick={() => setFontStep((s) => Math.min(FONT_SIZE_STEPS.length - 1, s + 1))}
+                          aria-label="Tăng cỡ chữ"
+                        >
+                          A+
+                        </button>
+                      </fieldset>
+                    </div>
+
+                    {preview && (
+                      <button
+                        type="button"
+                        className={`chr-reader__paper-btn${preview.viewer.bookmarked ? " is-active" : ""}`}
+                        disabled={!isAuthenticated}
+                        onClick={() => onToggleBookmark(preview.id, !preview.viewer.bookmarked)}
+                      >
+                        <BookmarkIcon size={14} filled={preview.viewer.bookmarked} />
+                        <span>{preview.viewer.bookmarked ? "Đã lưu" : "Lưu truyện"}</span>
+                      </button>
+                    )}
+                  </section>
                 )}
               </div>
             </header>
           </div>
 
           <div ref={scrollRef} className="chr-reader__scroll" onScroll={handleScroll}>
-            <div
-              className="chr-reader__mobile-folio"
-              onPointerDown={handleDragPointerDown}
-              onPointerMove={handleDragPointerMove}
-              onPointerUp={finishDragGesture}
-              onPointerCancel={finishDragGesture}
-            >
-              <span className="chr-reader__mobile-folio-seal" aria-hidden="true">
-                <RegionalSealGlyph provinceCode={displayProvinceCode} size={18} />
-                <span>{artwork.regionBadge}</span>
-              </span>
-              <span className="chr-reader__mobile-folio-coords chr-t-micro chr-tabular">
-                {artwork.coordLabel}
-              </span>
-            </div>
-
             {loadingPreview && !preview ? (
               <div className="chr-reader__calm-wait" aria-busy="true">
                 <p className="chr-reader__wait-kicker">{artwork.regionMood}</p>
@@ -1018,29 +946,14 @@ export function ChronicleReaderStage({
               >
                 <header className="chr-reader__header">
                   <p className="chr-reader__cat-line">
-                    <span className="chr-reader__cat-dot" aria-hidden="true" />
-                    <span>{CHRONICLE_CANONICAL_CATEGORIES[preview.category]}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{ORIGIN_LABELS[preview.origin_declaration]}</span>
+                    {CHRONICLE_CANONICAL_CATEGORIES[preview.category]} ·{" "}
+                    {ORIGIN_LABELS[preview.origin_declaration]} · {displayReadMin}
                   </p>
                   <h1 className="chr-reader__title">{preview.title}</h1>
-                  <p className="chr-reader__subplace">
-                    <MapPinIcon size={14} />
-                    <span>
-                      {preview.place_label} · {preview.ward_display_name}, {preview.province_name}
-                    </span>
+                  <p className="chr-reader__byline chr-tabular">
+                    {displayAuthor} · {preview.place_label}
+                    {displayRadiusM !== null ? ` · bán kính ${displayRadiusM} m` : ""}
                   </p>
-                  <div className="chr-reader__byline chr-tabular">
-                    <span>{displayAuthor}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{displayReadMin}</span>
-                    {displayRadiusM !== null && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>Vùng mờ {displayRadiusM} m</span>
-                      </>
-                    )}
-                  </div>
                 </header>
 
                 {LT_AUDIO_ENABLED && storyAudioMatch && (
@@ -1053,22 +966,6 @@ export function ChronicleReaderStage({
                       accessMode={isUnlocked ? "full" : "companion_preview"}
                     />
                   </div>
-                )}
-
-                {marginaliaOpen && marginaliaNotes.length > 0 && (
-                  <aside className="chr-reader__marginalia" aria-label="Lề sách Dư Địa Chí">
-                    <p className="chr-reader__marginalia-kicker chr-t-micro">
-                      Lề sách Dư Địa Chí · Ngữ cảnh vùng đất
-                    </p>
-                    <ul className="chr-reader__marginalia-list">
-                      {marginaliaNotes.map((note) => (
-                        <li key={note.id} className="chr-reader__marginalia-item">
-                          <strong className="chr-t-label">{note.title}</strong>
-                          <p className="chr-t-micro">{note.body}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </aside>
                 )}
 
                 <div className="chr-reader__body">
@@ -1097,12 +994,6 @@ export function ChronicleReaderStage({
                           className={`chr-seal-card${ritualPending ? " is-fracturing" : ""}`}
                           aria-label="Mở trọn vẹn câu chuyện"
                         >
-                          <div className="chr-seal-card__rule" aria-hidden="true">
-                            <span />
-                            <i />
-                            <span />
-                          </div>
-
                           <p className="chr-seal-card__kicker">
                             Còn 80% câu chuyện phía sau niêm phong
                           </p>
@@ -1161,6 +1052,17 @@ export function ChronicleReaderStage({
                             </p>
                           ))}
                         </div>
+                      ) : hookParagraphs.length > 0 ? (
+                        <div className="chr-reader__full-prose">
+                          {hookParagraphs.map((para, idx) => (
+                            <p
+                              key={para.key}
+                              className={`chr-prose${idx === 0 ? " is-opening" : ""}`}
+                            >
+                              {para.text}
+                            </p>
+                          ))}
+                        </div>
                       ) : null}
                     </div>
                   )}
@@ -1173,18 +1075,11 @@ export function ChronicleReaderStage({
                         </blockquote>
                       )}
 
-                      <div className="chr-reader__fog-badge" role="status">
-                        <span className="chr-reader__fog-dot" aria-hidden="true" />
-                        <span>
-                          Đã thắp sáng vùng sương mù · {preview.province_name}
-                        </span>
-                      </div>
-
                       {isFieldStamp && (
                         <div className="chr-reader__field-seal" role="status">
-                          <CheckSealIcon size={18} />
+                          <CheckSealIcon size={16} />
                           <div>
-                            <strong>Thực địa chứng kiến — Mở miễn phí 0đ</strong>
+                            <strong>Bạn đang ở ngay đây · Mở miễn phí</strong>
                             <span>
                               {preview.viewer.stamp_label ??
                                 `${preview.ward_display_name}, ${preview.province_name}`}
@@ -1216,17 +1111,6 @@ export function ChronicleReaderStage({
                               );
                             })}
                           </fieldset>
-
-                          {onOpenPostcard && (
-                            <button
-                              type="button"
-                              className="chr-reader__postcard-btn"
-                              onClick={handleOpenPostcard}
-                            >
-                              <PostcardGlyph />
-                              <span>In Bưu Thiếp 9:16</span>
-                            </button>
-                          )}
                         </div>
                         <span className="chr-reader__react-stat chr-tabular">
                           {preview.reaction_count} cảm xúc · {preview.comment_count} bình luận
@@ -1327,15 +1211,11 @@ export function ChronicleReaderStage({
                           aria-label="Manh mối tiếp theo quanh đây"
                         >
                           <div className="chr-reader__next-head">
-                            <p className="chr-reader__next-kicker">Hành trình tiếp nối · La bàn Dư Địa Chí</p>
-                            <h2 className="chr-reader__next-heading">Manh mối tiếp theo quanh đây</h2>
+                            <h2 className="chr-reader__next-heading">Cung Đường &amp; Truyện quanh đây</h2>
                           </div>
                           <div className="chr-reader__next-list">
                             {nextClues.length > 0
-                              ? nextClues.map((clue, idx) => {
-                                  const nextArt = resolveStoryArtwork(clue.story, {
-                                    variantIndex: idx + 1,
-                                  });
+                              ? nextClues.map((clue) => {
                                   const unlockedNext =
                                     clue.story.viewer.unlock_state === "UNLOCKED" ||
                                     clue.story.viewer.unlock_state === "OWN";
@@ -1347,33 +1227,13 @@ export function ChronicleReaderStage({
                                       data-cat={clue.story.category}
                                       onClick={() => onSelectNextStory(clue.story)}
                                     >
-                                      <span className="chr-reader__next-seal" aria-hidden="true">
-                                        <RegionalSealGlyph
-                                          provinceCode={clue.story.province_code}
-                                          size={22}
-                                        />
-                                        <span className="chr-t-micro">{nextArt.monogram}</span>
-                                      </span>
                                       <span className="chr-reader__next-info">
                                         <span className="chr-reader__next-meta chr-tabular">
-                                          <span className="chr-reader__next-compass">
-                                            <CompassArrowGlyph deg={clue.bearingDeg} />
-                                            <span>
-                                              {clue.distanceLabel} · {clue.compassDirectionVi}
-                                            </span>
+                                          <span>
+                                            {clue.distanceLabel} · {clue.compassDirectionVi}
                                           </span>
                                           <span aria-hidden="true">·</span>
                                           <span>{CATEGORY_META[clue.story.category].shortLabel}</span>
-                                          {clue.isNextTrailStop && (
-                                            <span className="chr-reader__next-tag is-trail">
-                                              Chặng kế tiếp
-                                            </span>
-                                          )}
-                                          {!clue.isNextTrailStop && clue.isUnilluminatedProvince && (
-                                            <span className="chr-reader__next-tag is-province">
-                                              Tỉnh chưa sáng đèn
-                                            </span>
-                                          )}
                                           <span aria-hidden="true">·</span>
                                           <span>{unlockedNext ? "Đã mở" : "Đọc thử 20%"}</span>
                                         </span>
@@ -1386,10 +1246,7 @@ export function ChronicleReaderStage({
                                     </button>
                                   );
                                 })
-                              : fallbackNextCandidates.map((row, idx) => {
-                                  const nextArt = resolveStoryArtwork(row.story, {
-                                    variantIndex: idx + 1,
-                                  });
+                              : fallbackNextCandidates.map((row) => {
                                   const unlockedNext =
                                     row.story.viewer.unlock_state === "UNLOCKED" ||
                                     row.story.viewer.unlock_state === "OWN";
@@ -1401,16 +1258,8 @@ export function ChronicleReaderStage({
                                       data-cat={row.story.category}
                                       onClick={() => onSelectNextStory(row.story)}
                                     >
-                                      <span className="chr-reader__next-seal" aria-hidden="true">
-                                        <RegionalSealGlyph
-                                          provinceCode={row.story.province_code}
-                                          size={22}
-                                        />
-                                        <span className="chr-t-micro">{nextArt.monogram}</span>
-                                      </span>
                                       <span className="chr-reader__next-info">
                                         <span className="chr-reader__next-meta chr-tabular">
-                                          <span className="chr-reader__next-dot" aria-hidden="true" />
                                           <span>{CATEGORY_META[row.story.category].shortLabel}</span>
                                           <span aria-hidden="true">·</span>
                                           <span>{formatDistanceKm(row.distanceKm)}</span>
@@ -1431,6 +1280,65 @@ export function ChronicleReaderStage({
                       )}
                     </div>
                   )}
+
+                  {/* Metadata phụ đặt cuối bài đọc dạng danh sách kẻ mảnh sạch */}
+                  <section className="chr-reader__footer-meta" aria-label="Tư liệu & chia sẻ">
+                    {marginaliaNotes.length > 0 && (
+                      <div className="chr-reader__meta-row-wrap">
+                        <button
+                          type="button"
+                          className="chr-reader__meta-row"
+                          aria-expanded={marginaliaOpen}
+                          onClick={() => setMarginaliaOpen((prev) => !prev)}
+                        >
+                          <span>Lề sách Dư Địa Chí</span>
+                          <ChevronRightIcon size={15} />
+                        </button>
+                        {marginaliaOpen && (
+                          <ul className="chr-reader__marginalia-list">
+                            {marginaliaNotes.map((note) => (
+                              <li key={note.id} className="chr-reader__marginalia-item">
+                                <strong className="chr-t-label">{note.title}</strong>
+                                <p className="chr-t-micro">{note.body}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+
+                    {activeTrail && (
+                      <div className="chr-reader__meta-row is-static">
+                        <span>Cung Đường Đèn Lồng</span>
+                        <span className="chr-t-micro">{activeTrail.title}</span>
+                      </div>
+                    )}
+
+                    {onOpenGazetteer && (
+                      <button
+                        type="button"
+                        className="chr-reader__meta-row"
+                        onClick={() => onOpenGazetteer(preview.province_code)}
+                      >
+                        <span>Dư Địa Chí tỉnh {displayShortProvince}</span>
+                        <ChevronRightIcon size={15} />
+                      </button>
+                    )}
+
+                    {onOpenPostcard && isUnlocked && !ritualPending && (
+                      <button
+                        type="button"
+                        className="chr-reader__meta-row"
+                        onClick={handleOpenPostcard}
+                      >
+                        <span className="chr-reader__meta-inline">
+                          <PostcardGlyph />
+                          <span>In bưu thiếp</span>
+                        </span>
+                        <ChevronRightIcon size={15} />
+                      </button>
+                    )}
+                  </section>
                 </div>
               </article>
             )}

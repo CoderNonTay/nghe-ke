@@ -1,3 +1,6 @@
+> [!WARNING]
+> **ĐÃ VÔ HIỆU HÓA (2026-12-30)** — Thay thế hoàn toàn bởi [`docs/DESIGN_RULES.md`](../DESIGN_RULES.md). Không áp dụng bảng màu tối mặc định, quy tắc `suite.vita.day`, hay hướng dẫn animation cũ trong tài liệu này.
+
 # 02 — Bản Thiết Kế Cách Tân "Liêu Trai Dạ Đàm · Sơn Mài & Ánh Đèn Dầu" cho `/demo`
 
 > **Tác giả:** `@art-director` · **Đầu vào:** ảnh chụp `/demo` hiện tại (`final_step_4.png`), mã nguồn `apps/web/src/components/demo/*`, `apps/web/src/app/demo/*.css`, skill `animate` / `emil-design-eng` / `apple-design`, báo cáo `01-research-skills-templates.md` của `@scout`.

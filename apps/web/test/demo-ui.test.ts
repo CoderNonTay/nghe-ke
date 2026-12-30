@@ -376,7 +376,7 @@ describe("@nghe-ke/web — Redesigned Consumer Demo (/demo & Self-Hosted Vector 
     const radioEpisodesHtml = renderToStaticMarkup(
       React.createElement(RadioPlaylistPanel, { initialTab: "episodes" }),
     );
-    expect(radioEpisodesHtml).toContain("Radio Đêm Khuya");
+    expect(radioEpisodesHtml).toContain("Đài Nghe Kể");
     expectPhase1ACompliant(radioEpisodesHtml);
 
     const radioVoicesHtml = renderToStaticMarkup(
@@ -582,19 +582,19 @@ describe("@nghe-ke/web — Redesigned Consumer Demo (/demo & Self-Hosted Vector 
       await rm(tempV6Dir, { recursive: true, force: true });
     }
 
-    // Bộ đổi 5 giọng hiển thị trực tiếp bên trong StoryRadioPlayerCard lẫn RadioPlaylistPanel
+    // Bộ đổi 5 giọng hiển thị gọn dạng trigger popover trên trình phát đọc truyện & đầy đủ trong RadioPlaylistPanel
     const inlinePlayerHtml = renderToStaticMarkup(
       React.createElement(StoryRadioPlayerCard, {
         episode: WSP_HORROR_EPISODES[0],
         selectedVoiceId: "trung",
       }),
     );
+    expect(inlinePlayerHtml).toContain("nk-voice-trigger");
     expect(inlinePlayerHtml).toContain("Đổi giọng đọc");
-    expect(inlinePlayerHtml).toContain("Bắc Nam");
-    expect(inlinePlayerHtml).toContain("Bắc Nữ");
     expect(inlinePlayerHtml).toContain("Trung");
-    expect(inlinePlayerHtml).toContain("Nam Trầm");
-    expect(inlinePlayerHtml).toContain("Miền Tây");
+    expect(STORY_NARRATOR_VOICES.map((v) => v.shortLabel)).toEqual(
+      expect.arrayContaining(["Bắc Nam", "Bắc Nữ", "Trung", "Nam Trầm", "Miền Tây"]),
+    );
     expectPhase1ACompliant(inlinePlayerHtml);
 
     const radioPanelHtml = renderToStaticMarkup(

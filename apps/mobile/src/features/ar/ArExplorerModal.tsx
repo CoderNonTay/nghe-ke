@@ -216,7 +216,7 @@ export function ArExplorerModal({
         accessibilityLabel="Không gian AR Nghe Kể"
         style={[
           styles.root,
-          { backgroundColor: isNight ? SURFACE_LAYERS.night.lacquerDeep : "#121417" },
+          { backgroundColor: isNight ? SURFACE_LAYERS.night.lacquerDeep : "#14110F" },
         ]}
       >
         {/* CameraView chỉ mount khi visible=true và quyền đã cấp (gỡ sạch ngay khi đóng) */}
@@ -242,10 +242,10 @@ export function ArExplorerModal({
           </View>
         ) : (
           <View style={styles.fallbackCenter}>
-            <Text style={[TYPOGRAPHY.heading, { color: "#EAE6DF" }]}>
+            <Text style={[TYPOGRAPHY.heading, { color: "#EFE7DA" }]}>
               Sân khấu 3D Sơn Mài
             </Text>
-            <Text style={[TYPOGRAPHY.body, styles.fallbackBody, { color: "#9CA3AF" }]}>
+            <Text style={[TYPOGRAPHY.body, styles.fallbackBody, { color: "#A39688" }]}>
               {mode === "radar"
                 ? `Có ${beacons.length} câu chuyện quanh bạn theo tọa độ công khai.`
                 : selectedArtifact?.title}
@@ -262,13 +262,13 @@ export function ArExplorerModal({
                     }}
                     style={[
                       styles.fallbackCard,
-                      { backgroundColor: "#1C2026", borderColor: "rgba(201,155,86,0.3)" },
+                      { backgroundColor: "#1D1815", borderColor: "rgba(201,138,58,0.30)" },
                     ]}
                   >
-                    <Text style={[TYPOGRAPHY.label, { color: "#F59E0B" }]}>
+                    <Text style={[TYPOGRAPHY.label, { color: "#C98A3A" }]}>
                       {b.distanceLabel} · {Math.round(b.bearingDeg)}°
                     </Text>
-                    <Text style={[TYPOGRAPHY.body, { color: "#EAE6DF" }]}>{b.title}</Text>
+                    <Text style={[TYPOGRAPHY.body, { color: "#EFE7DA" }]}>{b.title}</Text>
                   </TactilePressable>
                 ))
               : null}
@@ -287,15 +287,15 @@ export function ArExplorerModal({
                 styles.modePill,
                 ELEVATION.floating,
                 {
-                  backgroundColor: mode === "radar" ? "#F59E0B" : "rgba(22, 26, 34, 0.9)",
-                  borderColor: mode === "radar" ? "#F59E0B" : "#2C313A",
+                  backgroundColor: mode === "radar" ? "#C98A3A" : "rgba(29, 24, 21, 0.90)",
+                  borderColor: mode === "radar" ? "#C98A3A" : "rgba(239, 231, 218, 0.14)",
                 },
               ]}
             >
               <Text
                 style={[
                   TYPOGRAPHY.caption,
-                  { color: mode === "radar" ? "#121417" : "#EAE6DF" },
+                  { color: mode === "radar" ? "#14110F" : "#EFE7DA" },
                 ]}
               >
                 La bàn AR
@@ -311,15 +311,15 @@ export function ArExplorerModal({
                 styles.modePill,
                 ELEVATION.floating,
                 {
-                  backgroundColor: mode === "artifact" ? "#F59E0B" : "rgba(22, 26, 34, 0.9)",
-                  borderColor: mode === "artifact" ? "#F59E0B" : "#2C313A",
+                  backgroundColor: mode === "artifact" ? "#C98A3A" : "rgba(29, 24, 21, 0.90)",
+                  borderColor: mode === "artifact" ? "#C98A3A" : "rgba(239, 231, 218, 0.14)",
                 },
               ]}
             >
               <Text
                 style={[
                   TYPOGRAPHY.caption,
-                  { color: mode === "artifact" ? "#121417" : "#EAE6DF" },
+                  { color: mode === "artifact" ? "#14110F" : "#EFE7DA" },
                 ]}
               >
                 Hiện vật 3D
@@ -331,9 +331,9 @@ export function ArExplorerModal({
             accessibilityLabel="Đóng không gian AR"
             accessibilityRole="button"
             onPress={onClose}
-            style={[styles.closeButton, { backgroundColor: "rgba(22, 26, 34, 0.92)" }]}
+            style={[styles.closeButton, { backgroundColor: "rgba(29, 24, 21, 0.92)" }]}
           >
-            <Text style={[TYPOGRAPHY.label, { color: "#EAE6DF" }]}>✕</Text>
+            <Text style={[TYPOGRAPHY.label, { color: "#EFE7DA" }]}>✕</Text>
           </TactilePressable>
         </View>
 
@@ -343,12 +343,12 @@ export function ArExplorerModal({
             style={[
               styles.banner,
               {
-                backgroundColor: "rgba(22, 26, 34, 0.9)",
+                backgroundColor: "rgba(29, 24, 21, 0.90)",
                 borderColor: layers.amberBorder,
               },
             ]}
           >
-            <Text style={[TYPOGRAPHY.caption, styles.bannerText, { color: "#EAE6DF" }]}>
+            <Text style={[TYPOGRAPHY.caption, styles.bannerText, { color: "#EFE7DA" }]}>
               {capabilities.fallbackReasonVi}
             </Text>
             {capabilities.cameraPermission !== "granted" &&
@@ -360,7 +360,7 @@ export function ArExplorerModal({
                 onPress={handleGrantCamera}
                 style={[styles.grantBtn, { backgroundColor: palette.primaryAccessible }]}
               >
-                <Text style={[TYPOGRAPHY.caption, { color: "#121417" }]}>
+                <Text style={[TYPOGRAPHY.caption, { color: "#14110F" }]}>
                   {capabilities.cameraPermission === "blocked" ? "Mở Cài đặt" : "Bật Máy ảnh"}
                 </Text>
               </TactilePressable>
@@ -388,8 +388,8 @@ export function ArExplorerModal({
                     style={[
                       styles.artifactChip,
                       {
-                        backgroundColor: active ? "#4B7F78" : "rgba(22, 26, 34, 0.9)",
-                        borderColor: active ? "#8CBAB2" : "#2C313A",
+                        backgroundColor: active ? "#4B7F78" : "rgba(29, 24, 21, 0.90)",
+                        borderColor: active ? "#8CBAB2" : "rgba(239, 231, 218, 0.14)",
                       },
                     ]}
                   >
@@ -397,7 +397,7 @@ export function ArExplorerModal({
                       numberOfLines={1}
                       style={[
                         TYPOGRAPHY.caption,
-                        { color: active ? "#FFFFFF" : "#EAE6DF" },
+                        { color: active ? "#FFFFFF" : "#EFE7DA" },
                       ]}
                     >
                       {item.title}
@@ -407,7 +407,7 @@ export function ArExplorerModal({
               })}
             </ScrollView>
           ) : (
-            <View style={[styles.radarFooter, { backgroundColor: "rgba(22, 26, 34, 0.9)" }]}>
+            <View style={[styles.radarFooter, { backgroundColor: "rgba(29, 24, 21, 0.90)" }]}>
               <Text style={[TYPOGRAPHY.caption, styles.tabularNums, { color: "#8CBAB2" }]}>
                 Hướng {Math.round(headingDeg)}° · {beacons.length} điểm kể chuyện công khai · Chạm đèn để đọc thử 20%
               </Text>
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: RADII.full,
     borderWidth: HAIRLINE_WIDTH,
-    borderColor: "#2C313A",
+    borderColor: "rgba(239, 231, 218, 0.14)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   radarFooter: {
     borderRadius: RADII.md,
     borderWidth: HAIRLINE_WIDTH,
-    borderColor: "#2C313A",
+    borderColor: "rgba(239, 231, 218, 0.14)",
     paddingHorizontal: 14,
     paddingVertical: 10,
     alignItems: "center",

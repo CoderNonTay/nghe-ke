@@ -9,6 +9,7 @@ import {
   buildReaderMarginalia,
   computeArtifactUnlockStates,
   computeCompassBearingDeg,
+  computeCanonicalPassportSummary,
   computeFogLightingState,
   computeTrailBounds,
   computeTrailProgress,
@@ -680,6 +681,22 @@ describe("@nghe-ke/shared — Retention Core (M2)", () => {
       expect(serialized).not.toContain(secretHook);
       expect(serialized).toContain("Quần đảo Hoàng Sa (Việt Nam)");
     });
+  });
+
+  it("computeCanonicalPassportSummary hợp nhất field + remote + extraUnlockedProvinceCodes (đồng bộ 100% Túi Ký Ức vs Hồ Sơ)", () => {
+    const stories = [makeStory("s1", "01", 21.03, 105.85), makeStory("s2", "46", 16.46, 107.59)];
+    const summary = computeCanonicalPassportSummary({
+      stories,
+      unlockedStoryIds: new Set(["s1", "s2"]),
+      passportEntries: [{ province_code: "01", stamped: true, count: 1 }],
+      extraUnlockedProvinceCodes: ["79", "48", "01", "99"],
+    });
+    expect(summary.totalProvinces).toBe(34);
+    expect(summary.fieldStampedCount).toBe(1);
+    expect(summary.fieldStampedProvinces).toEqual(["01"]);
+    expect(summary.remoteUnlockedCount).toBe(3); // 46, 48, 79 (01 đã thực địa, 99 không hợp lệ)
+    expect(summary.illuminatedCount).toBe(4);
+    expect(summary.illuminatedProvinces).toEqual(["01", "46", "48", "79"]);
   });
 
   describe("static checks: retention modules sạch bảng cấm, Phase 1B, địa danh cũ & dữ liệu DEM", () => {

@@ -1,6 +1,7 @@
 import {
   type AntiqueMapArtStyle,
   buildLanternTrails,
+  computeCanonicalPassportSummary,
   computeFogLightingState,
   DEFAULT_MAP_LAYER_VISIBILITY,
   type FogLightingState,
@@ -16,9 +17,7 @@ import {
   type VietnamCanhInfo,
 } from "@nghe-ke/shared";
 import {
-  type ComponentRef,
   type ReactNode,
-  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -37,10 +36,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Line, Path, Polygon, Rect } from "react-native-svg";
+import Svg, { Circle, Line } from "react-native-svg";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
-import { BreathingPulseDot } from "../../components/BreathingPulseDot";
-import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
 import { SpringBottomSheet } from "../../components/SpringBottomSheet";
 import { SpringReveal } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
@@ -48,7 +45,6 @@ import { getSharedApiClient } from "../../lib/api-client";
 import { authStore, POLICY_VERSIONS } from "../../lib/auth-store";
 import { isNonProdRuntime } from "../../lib/runtime-api-config";
 import {
-  CATEGORY_ACCENTS,
   ELEVATION,
   HAIRLINE_WIDTH,
   LT_AUDIO_ENABLED,
@@ -105,6 +101,10 @@ import {
   MapSearchResultsDropdown,
   type SearchResultFilter,
 } from "./MapSearchBox";
+import {
+  hasDismissedFirstStepHint,
+  markFirstStepHintDismissed,
+} from "./map-hint";
 import { MapSettingsSheet } from "./MapSettingsSheet";
 import {
   type PlaceSearchResult,
@@ -131,24 +131,13 @@ import {
   useMapFilters,
 } from "./useMapFilters";
 import {
-  CITY_CAMERA_PRESETS,
   DEFAULT_MAP_CAMERA,
   INITIAL_FOCUS_CAMERA,
-  type MapCameraPreset,
   type MapCameraState,
   type MapClustersFetcher,
   useMapViewport,
 } from "./useMapViewport";
 import { type MapPitchMode, VietnamGeoMap2D } from "./VietnamGeoMap2D";
-import {
-  hasDismissedFirstStepHint,
-  hasSeenOnboardingGuide,
-  markFirstStepHintDismissed,
-  markOnboardingGuideSeen,
-  type TourTargetKey,
-  type TourTargetRect,
-  WelcomeGuideModal,
-} from "./WelcomeGuideModal";
 
 export type MapStyleMode = "night" | "day";
 
@@ -215,6 +204,7 @@ export interface NativeMapRenderProps extends NativeMapRenderPropsAdditions {
   readonly onSelectCellCluster: (cluster: MapCellCluster) => void;
   readonly onSelectPin: (pin: MapPin) => void;
   readonly onFlyToIsland: (anchor: SovereigntyAnchor) => void;
+  readonly onMapInteract?: () => void;
 }
 
 export interface MapScreenProps extends MapScreenPropsAdditions {
@@ -226,6 +216,7 @@ export interface MapScreenProps extends MapScreenPropsAdditions {
   readonly nationalStories?: readonly RetentionStoryInput[];
   readonly unlockedStoryIds?: ReadonlySet<string>;
   readonly passportEntries?: readonly RetentionPassportEntry[];
+  readonly extraUnlockedProvinceCodes?: ReadonlySet<string> | readonly string[];
   readonly dailyStreak?: number;
   readonly dailyCheckinClaimed?: boolean;
   readonly dailyCheckinBusy?: boolean;
@@ -247,11 +238,6 @@ const MAP_SORT_SEGMENTS: readonly { readonly value: MapQuerySort; readonly label
   { value: "hot", label: "Nổi bật" },
   { value: "new", label: "Mới nhất" },
 ];
-
-const MAP_LAYER_SUMMARY_LABELS: Readonly<Record<"terrain3d" | "landmarks3d", string>> = {
-  terrain3d: "Phù điêu & Nhà",
-  landmarks3d: "Danh thắng 2D",
-};
 
 const PROVINCE_NAME_BY_CODE = new Map<string, string>(
   VIETNAM_PROVINCES.map((province) => [province.code, province.name]),
@@ -308,6 +294,7 @@ export function MapScreen({
   nationalStories,
   unlockedStoryIds,
   passportEntries = [],
+  extraUnlockedProvinceCodes,
   dailyStreak = 0,
   dailyCheckinClaimed = false,
   dailyCheckinBusy = false,
@@ -332,13 +319,6 @@ export function MapScreen({
   const [mapLayers, setMapLayers] = useState<MapLayerVisibility>(DEFAULT_MAP_LAYER_VISIBILITY);
   const [explorerToolsOpen, setExplorerToolsOpen] = useState<boolean>(false);
   const [mapSettingsOpen, setMapSettingsOpen] = useState<boolean>(false);
-  const [welcomeGuideOpen, setWelcomeGuideOpen] = useState<boolean>(() => {
-    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) return false;
-    return !hasSeenOnboardingGuide();
-  });
-  const [tourTargets, setTourTargets] = useState<Partial<Record<TourTargetKey, TourTargetRect>>>(
-    {},
-  );
   const [hintDismissed, setHintDismissed] = useState<boolean>(() => hasDismissedFirstStepHint());
   const [bearingDeg, setBearingDeg] = useState<number>(0);
   const [sheetDetent, setSheetDetent] = useState<SheetDetent>(DEFAULT_SHEET_DETENT);
@@ -359,13 +339,7 @@ export function MapScreen({
   const [activeTrailId, setActiveTrailId] = useState<string | null>(null);
 
   const hasUserMovedMapRef = useRef<boolean>(false);
-  const searchBarRef = useRef<ComponentRef<typeof View> | null>(null);
-  const filterChipsRef = useRef<ComponentRef<typeof View> | null>(null);
-  const zoomAndVnRef = useRef<ComponentRef<typeof View> | null>(null);
-  const gpsBtnRef = useRef<ComponentRef<typeof View> | null>(null);
-  const radioBtnRef = useRef<ComponentRef<typeof View> | null>(null);
-  const exploreBtnRef = useRef<ComponentRef<typeof View> | null>(null);
-  const settingsBtnRef = useRef<ComponentRef<typeof View> | null>(null);
+  const lastLocateToggleRef = useRef<"gps" | "vn">("vn");
 
   // Trạng thái ngăn kéo đọc thử
   const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
@@ -409,8 +383,6 @@ export function MapScreen({
     errorMessage,
     onRegionDidChange,
     flyTo,
-    zoomIn,
-    zoomOut,
     resetCamera,
     refetch,
   } = useMapViewport({
@@ -431,38 +403,6 @@ export function MapScreen({
     }
   }, [systemScheme, themeControl.overrideMode]);
 
-  // Đo tọa độ thật của từng nút khi mở Hướng dẫn tương tác mũi tên (TD-63)
-  useEffect(() => {
-    if (!welcomeGuideOpen) return;
-    const measureEntries: ReadonlyArray<
-      readonly [TourTargetKey, RefObject<ComponentRef<typeof View> | null>, number]
-    > = [
-      ["searchBar", searchBarRef, 24],
-      ["filterChips", filterChipsRef, 18],
-      ["zoomAndVn", zoomAndVnRef, 14],
-      ["gpsButton", gpsBtnRef, 14],
-      ["radioButton", radioBtnRef, 14],
-      ["exploreButton", exploreBtnRef, 14],
-      ["settingsButton", settingsBtnRef, 14],
-    ];
-    const timer = setTimeout(() => {
-      for (const [key, ref, radius] of measureEntries) {
-        const node = ref.current;
-        if (node && typeof node.measureInWindow === "function") {
-          node.measureInWindow((x, y, width, height) => {
-            if (width > 0 && height > 0) {
-              setTourTargets((prev) => ({
-                ...prev,
-                [key]: { x, y, width, height, radius },
-              }));
-            }
-          });
-        }
-      }
-    }, 80);
-    return () => clearTimeout(timer);
-  }, [welcomeGuideOpen]);
-
   // Xin quyền vị trí OS 1 lần mỗi phiên khi mở Bản Đồ & tải sẵn GPS lên bản đồ 2D
   const initLocationRef = useRef(locationPermission.initializeOnMapMount);
   initLocationRef.current = locationPermission.initializeOnMapMount;
@@ -470,7 +410,6 @@ export function MapScreen({
   flyToRef.current = flyTo;
 
   useEffect(() => {
-    if (welcomeGuideOpen) return;
     let active = true;
     void initLocationRef.current({ autoRequest: true }).then((locState) => {
       if (!active) return;
@@ -490,7 +429,7 @@ export function MapScreen({
     return () => {
       active = false;
     };
-  }, [welcomeGuideOpen]);
+  }, []);
 
   useEffect(() => {
     if (!requestedProvinceCode) return;
@@ -571,8 +510,7 @@ export function MapScreen({
 
   const palette = styleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
   const layers = SURFACE_LAYERS[styleMode];
-  const categoryAccents = CATEGORY_ACCENTS[styleMode];
-  const seaBackground = styleMode === "night" ? "#0D1117" : "#DFD7C5";
+  const seaBackground = styleMode === "night" ? "#14110F" : "#E4DDD0";
 
   const rawPins = useMemo<readonly MapPin[]>(() => {
     return data !== null && data.mode === "pins" ? data.pins : [];
@@ -593,23 +531,12 @@ export function MapScreen({
     [filters.category],
   );
 
-  const quickCityPresets = useMemo(
-    () =>
-      CITY_CAMERA_PRESETS.filter(
-        (preset) =>
-          !preset.isOverview && preset.id !== "hoang-sa" && preset.id !== "truong-sa",
-      ),
-    [],
-  );
-
-  const activeCityPresetId = useMemo(() => {
-    const found = quickCityPresets.find(
-      (preset) =>
-        Math.abs(camera.center[0] - preset.lng) < 0.35 &&
-        Math.abs(camera.center[1] - preset.lat) < 0.35,
-    );
-    return found?.id ?? null;
-  }, [camera.center, quickCityPresets]);
+  const handleMapInteract = useCallback(() => {
+    if (!hintDismissed) {
+      markFirstStepHintDismissed();
+      setHintDismissed(true);
+    }
+  }, [hintDismissed]);
 
   const handleSelectThemeOverride = useCallback(
     (nextMode: "day" | "night" | null) => {
@@ -622,9 +549,10 @@ export function MapScreen({
   const handleRegionDidChange = useCallback(
     (bbox: MapViewportBbox, zoom: number, center?: readonly [number, number]) => {
       hasUserMovedMapRef.current = true;
+      handleMapInteract();
       onRegionDidChange(bbox, zoom, center);
     },
-    [onRegionDidChange],
+    [handleMapInteract, onRegionDidChange],
   );
 
   const handleOpenPinPreview = useCallback(
@@ -708,23 +636,10 @@ export function MapScreen({
     [flyTo],
   );
 
-  const handleSelectPreset = useCallback(
-    (preset: MapCameraPreset) => {
-      hasUserMovedMapRef.current = true;
-      setSelectedProvinceCode(null);
-      setSelectedLandmarkPlace(null);
-      if (preset.isOverview) {
-        resetCamera();
-        return;
-      }
-      flyTo({ lat: preset.lat, lng: preset.lng, zoom: preset.zoom });
-    },
-    [flyTo, resetCamera],
-  );
-
   const handleSelectProvince = useCallback(
     (province: ProvinceCartographyFeature) => {
       hasUserMovedMapRef.current = true;
+      handleMapInteract();
       setSelectedProvinceCode(province.code);
       flyTo({
         lat: province.centerLat,
@@ -732,65 +647,97 @@ export function MapScreen({
         zoom: Math.max(camera.zoom, 9.5),
       });
     },
-    [camera.zoom, flyTo],
+    [camera.zoom, flyTo, handleMapInteract],
   );
 
   const handleSelectProvinceCluster = useCallback(
     (cluster: MapProvinceCluster) => {
       hasUserMovedMapRef.current = true;
+      handleMapInteract();
       setSelectedProvinceCode(cluster.province_code);
       flyTo({ lat: cluster.lat, lng: cluster.lng, zoom: 12.2 });
     },
-    [flyTo],
+    [flyTo, handleMapInteract],
   );
 
   const handleSelectCellCluster = useCallback(
     (cluster: MapCellCluster) => {
       hasUserMovedMapRef.current = true;
+      handleMapInteract();
       flyTo({ lat: cluster.lat, lng: cluster.lng, zoom: ZOOM_TO_PINS_LEVEL });
     },
-    [flyTo],
+    [flyTo, handleMapInteract],
   );
 
   const handleZoomToPins = useCallback(() => {
     hasUserMovedMapRef.current = true;
+    handleMapInteract();
     flyTo({
       lat: camera.center[1],
       lng: camera.center[0],
       zoom: ZOOM_TO_PINS_LEVEL,
     });
-  }, [camera.center, flyTo]);
+  }, [camera.center, flyTo, handleMapInteract]);
 
   const handleFlyToIsland = useCallback(
     (anchor: SovereigntyAnchor) => {
       hasUserMovedMapRef.current = true;
+      handleMapInteract();
       setSelectedProvinceCode(anchor.provinceCode);
       flyTo({ lat: anchor.lat, lng: anchor.lng, zoom: 8.5 });
     },
-    [flyTo],
+    [flyTo, handleMapInteract],
   );
 
-  const handleMyLocationPress = useCallback(() => {
+  const handleLocateOrOverviewPress = useCallback(() => {
     hasUserMovedMapRef.current = true;
-    if (isMockGpsActive && effectiveFix !== null) {
-      flyTo({ lat: effectiveFix.lat, lng: effectiveFix.lng, zoom: Math.max(camera.zoom, 14.8) });
-      return;
-    }
-    if (locationPermission.state.fix !== null) {
+    handleMapInteract();
+    if (effectiveFix !== null) {
+      const isNearUser =
+        Math.abs(camera.center[0] - effectiveFix.lng) < 0.03 &&
+        Math.abs(camera.center[1] - effectiveFix.lat) < 0.03 &&
+        camera.zoom >= 11.5;
+      if (isNearUser) {
+        lastLocateToggleRef.current = "vn";
+        setSelectedProvinceCode(null);
+        setSelectedLandmarkPlace(null);
+        resetCamera();
+        return;
+      }
+      lastLocateToggleRef.current = "gps";
       flyTo({
-        lat: locationPermission.state.fix.lat,
-        lng: locationPermission.state.fix.lng,
+        lat: effectiveFix.lat,
+        lng: effectiveFix.lng,
         zoom: Math.max(camera.zoom, 14.5),
       });
-      void locationPermission.refreshPermissionStatus();
+      if (!isMockGpsActive) {
+        void locationPermission.refreshPermissionStatus();
+      }
       return;
     }
+    if (lastLocateToggleRef.current === "gps" && camera.zoom > 6.5) {
+      lastLocateToggleRef.current = "vn";
+      setSelectedProvinceCode(null);
+      setSelectedLandmarkPlace(null);
+      resetCamera();
+      return;
+    }
+    lastLocateToggleRef.current = "gps";
     void locationPermission.startScanIntent().then((next) => {
       if (next.phase === "granted" && next.fix !== null) {
         flyTo({ lat: next.fix.lat, lng: next.fix.lng, zoom: Math.max(camera.zoom, 14.5) });
       }
     });
-  }, [camera.zoom, effectiveFix, flyTo, isMockGpsActive, locationPermission]);
+  }, [
+    camera.center,
+    camera.zoom,
+    effectiveFix,
+    flyTo,
+    handleMapInteract,
+    isMockGpsActive,
+    locationPermission,
+    resetCamera,
+  ]);
 
   const handleOpenLocationAction = useCallback(() => {
     if (
@@ -914,45 +861,24 @@ export function MapScreen({
 
   const sheetTitle = selectedProvinceName
     ? `${selectedProvinceName.replace(/^Thành phố |^Tỉnh /, "")} · ${storyCount} truyện`
-    : `Quanh bạn · ${storyCount} câu chuyện`;
+    : `${storyCount} câu chuyện quanh đây`;
 
   const sheetSubtitle =
     freeNearbyCount > 0
-      ? `Có ${freeNearbyCount} truyện đủ gần để mở miễn phí 0đ`
+      ? `${freeNearbyCount} truyện gần bạn · Mở miễn phí`
       : isMockGpsActive
         ? `Đang xem quanh ${stagingMock.label ?? "vị trí thử"}`
         : locationPermission.state.fix !== null
-          ? "Vuốt lên để xem danh sách & khoảng cách gần bạn"
+          ? "Chọn một câu chuyện để đọc thử 20%"
           : locationPermission.state.phase === "blocked"
-            ? "GPS đang tắt · Chạm để đọc thử 20% hoặc dùng Đốm Lửa"
-            : "Đọc thử 20% miễn phí · Đến gần để mở trọn bài 0đ";
+            ? "GPS đang tắt · Đọc thử 20% hoặc dùng 20 Đốm Lửa"
+            : "Đọc thử 20% · Mở miễn phí tại nơi hoặc 20 Đốm Lửa";
 
   const showLocationPromptChip =
     !isMockGpsActive &&
     (locationPermission.state.phase === "denied" ||
       locationPermission.state.phase === "blocked" ||
       locationPermission.state.phase === "approximate");
-
-  const handleDismissOnboarding = useCallback(() => {
-    markOnboardingGuideSeen();
-    setWelcomeGuideOpen(false);
-  }, []);
-
-  const handleOnboardingStartNearMe = useCallback(() => {
-    markOnboardingGuideSeen();
-    setWelcomeGuideOpen(false);
-    setSheetDetent("peek");
-    handleMyLocationPress();
-  }, [handleMyLocationPress]);
-
-  const handleOnboardingStartHanoi = useCallback(() => {
-    markOnboardingGuideSeen();
-    setWelcomeGuideOpen(false);
-    hasUserMovedMapRef.current = true;
-    setSelectedProvinceCode("01");
-    flyTo({ lat: 21.0285, lng: 105.8542, zoom: 15.2 });
-    setSheetDetent("peek");
-  }, [flyTo]);
 
   // Bản đồ chính khóa phẳng 2D Cổ (0°), không bật chế độ nghiêng 3D (TD-61)
   const effectivePitchMode: MapPitchMode = "flat";
@@ -991,10 +917,32 @@ export function MapScreen({
 
   const canhInfo = useMemo(() => getVietnamCanhInfo(), []);
 
-  const fogState = useMemo(
-    () => computeFogLightingState(candidateStories, effectiveUnlockedIds, passportEntries),
-    [candidateStories, effectiveUnlockedIds, passportEntries],
+  const canonicalPassport = useMemo(
+    () =>
+      computeCanonicalPassportSummary({
+        stories: candidateStories,
+        unlockedStoryIds: effectiveUnlockedIds,
+        passportEntries,
+        extraUnlockedProvinceCodes,
+      }),
+    [candidateStories, effectiveUnlockedIds, extraUnlockedProvinceCodes, passportEntries],
   );
+
+  const fogState = useMemo<FogLightingState>(() => {
+    const pools = computeFogLightingState(
+      candidateStories,
+      effectiveUnlockedIds,
+      passportEntries,
+    ).unlockedPools;
+    return {
+      totalProvinces: canonicalPassport.totalProvinces,
+      fieldStampedProvinces: canonicalPassport.fieldStampedProvinces,
+      remoteIlluminatedProvinces: canonicalPassport.remoteIlluminatedProvinces,
+      illuminatedProvinces: canonicalPassport.illuminatedProvinces,
+      illuminatedCount: canonicalPassport.illuminatedCount,
+      unlockedPools: pools,
+    };
+  }, [canonicalPassport, candidateStories, effectiveUnlockedIds, passportEntries]);
 
   const trails = useMemo(
     () => buildLanternTrails(candidateStories, effectiveUnlockedIds),
@@ -1031,10 +979,7 @@ export function MapScreen({
     mockGpsSheetVisible ||
     explorerToolsOpen ||
     mapSettingsOpen ||
-    welcomeGuideOpen ||
     Boolean(audioPlayer?.isRadioSheetOpen);
-
-  const activeLayerHint = `${MAP_LAYER_SUMMARY_LABELS.terrain3d} · ${MAP_LAYER_SUMMARY_LABELS.landmarks3d}`;
 
   const mapRenderProps: NativeMapRenderProps = {
     styleJson: MAP_STYLES[styleMode],
@@ -1070,6 +1015,7 @@ export function MapScreen({
     onSelectCellCluster: handleSelectCellCluster,
     onSelectPin: (pin) => handleOpenPinPreview(pin),
     onFlyToIsland: handleFlyToIsland,
+    onMapInteract: handleMapInteract,
   };
 
   const handleFocusRetentionStory = useCallback(
@@ -1172,8 +1118,8 @@ export function MapScreen({
     onPress: () => void,
     fallbackHook?: string,
     explicitProvinceName?: string,
+    isLast?: boolean,
   ) => {
-    const accentColor = categoryAccents[pin.category];
     const isUnlocked = pin.unlock_state !== "LOCKED";
     const provinceName = (
       explicitProvinceName ??
@@ -1190,112 +1136,86 @@ export function MapScreen({
     const distanceLabel =
       distance !== null
         ? distance.isWithinUnlockRadius
-          ? `${Math.max(1, Math.round(distance.distanceM))} m · Đủ gần`
+          ? `${Math.max(1, Math.round(distance.distanceM))} m`
           : distance.distanceM < 1000
             ? `${Math.round(distance.distanceM)} m`
             : `${(distance.distanceM / 1000).toFixed(1).replace(".", ",")} km`
-        : `Vùng ${pin.unlock_radius_m} m`;
+        : null;
 
-    const ctaLabel = isUnlocked
-      ? "Đọc toàn văn →"
+    const statusBadgeLabel = isUnlocked
+      ? "Đã mở"
       : isFreeReady
-        ? "Mở miễn phí 0đ →"
-        : "Đọc thử 20% →";
+        ? "Mở miễn phí"
+        : "Đọc thử 20%";
+
+    const metaParts = [getCategoryLabelVi(pin.category), provinceName];
+    if (distanceLabel) metaParts.push(distanceLabel);
 
     const unlockHint = isUnlocked
-      ? "Đã mở khóa trong túi"
+      ? "Đã lưu trong túi"
       : isFreeReady
-        ? "Bạn đang ở ngay khu vực này"
-        : "Đến tận nơi mở 0đ · hoặc 20 Đốm Lửa";
+        ? "Bạn đang ở ngay đây"
+        : "20 Đốm Lửa";
 
     return (
-      <PerspectiveCard3D
-        accessibilityLabel={`${ctaLabel.replace(" →", "")}: ${pin.title}`}
+      <TactilePressable
+        accessibilityLabel={`${statusBadgeLabel}: ${pin.title}`}
         accessibilityRole="button"
-        contentStyle={styles.deckCardInner}
+        feedback="tint"
         key={pin.id}
         onPress={onPress}
         style={[
-          styles.deckCard,
-          ELEVATION.card,
-          {
-            backgroundColor: palette.background,
-            borderColor: isFreeReady ? layers.jadeBorder : palette.border,
-          },
+          styles.storyListRow,
+          !isLast
+            ? { borderBottomWidth: HAIRLINE_WIDTH, borderBottomColor: palette.border }
+            : null,
         ]}
-        styleMode={styleMode}
       >
-        <View style={[styles.deckAccentBar, { backgroundColor: accentColor }]} />
-
-        <View style={styles.deckContent}>
-          <View style={styles.deckEyebrowRow}>
-            <View style={styles.deckCategoryWrap}>
-              <View style={[styles.deckCategoryDot, { backgroundColor: accentColor }]} />
-              <Text numberOfLines={1} style={[TYPOGRAPHY.caption, styles.deckLocationText, { color: palette.textMuted }]}>
-                {getCategoryLabelVi(pin.category)} · {pin.ward_display_name}, {provinceName}
-              </Text>
-            </View>
-            <View
+        <View style={styles.storyRowTop}>
+          <Text
+            numberOfLines={1}
+            style={[TYPOGRAPHY.caption, styles.storyMetaLine, { color: palette.textMuted }]}
+          >
+            {metaParts.join(" · ")}
+          </Text>
+          <View
+            style={[
+              styles.storyStatusTag,
+              {
+                backgroundColor:
+                  isUnlocked || isFreeReady ? layers.jadeTint : palette.surfaceSubtle,
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
               style={[
-                styles.distanceBadge,
+                TYPOGRAPHY.caption,
                 {
-                  backgroundColor: isFreeReady ? layers.jadeTint : palette.surface,
-                  borderColor: isFreeReady ? palette.secondaryField : palette.border,
+                  color:
+                    isUnlocked || isFreeReady
+                      ? palette.secondaryField
+                      : palette.primaryAccessible,
                 },
               ]}
             >
-              <Text
-                style={[
-                  TYPOGRAPHY.caption,
-                  styles.tabularNums,
-                  {
-                    color: isFreeReady ? palette.secondaryField : palette.textMuted,
-                  },
-                ]}
-              >
-                {distanceLabel}
-              </Text>
-            </View>
-          </View>
-
-          <Text numberOfLines={2} style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
-            {pin.title}
-          </Text>
-
-          <Text numberOfLines={2} style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
-            {hookText}
-          </Text>
-
-          <View style={[styles.deckFooterRow, { borderTopColor: palette.border }]}>
-            <Text numberOfLines={1} style={[TYPOGRAPHY.caption, styles.deckHintText, { color: palette.textMuted }]}>
-              {unlockHint}
+              {statusBadgeLabel}
             </Text>
-            <View
-              style={[
-                styles.deckCtaPill,
-                {
-                  backgroundColor: isUnlocked || isFreeReady ? layers.jadeTint : layers.amberTint,
-                  borderColor: isUnlocked || isFreeReady ? layers.jadeBorder : layers.amberBorder,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  TYPOGRAPHY.caption,
-                  {
-                    color:
-                      isUnlocked || isFreeReady
-                        ? palette.secondaryField
-                        : palette.primaryAccessible,
-                  },
-                ]}
-              >
-                {ctaLabel}
-              </Text>
-            </View>
           </View>
         </View>
-      </PerspectiveCard3D>
+
+        <Text numberOfLines={2} style={[TYPOGRAPHY.subheading, { color: palette.textPrimary }]}>
+          {pin.title}
+        </Text>
+
+        <Text numberOfLines={2} style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
+          {hookText}
+        </Text>
+
+        <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
+          {unlockHint}
+        </Text>
+      </TactilePressable>
     );
   };
 
@@ -1325,6 +1245,7 @@ export function MapScreen({
               mapLayers={mapLayers}
               onBearingChange={setBearingDeg}
               onFlyToIsland={handleFlyToIsland}
+              onMapInteract={handleMapInteract}
               onRegionDidChange={handleRegionDidChange}
               onSelectCellCluster={handleSelectCellCluster}
               onSelectPin={(pin) => handleOpenPinPreview(pin)}
@@ -1342,7 +1263,7 @@ export function MapScreen({
           )}
         </View>
 
-        {/* Thanh nổi gọn <= 104px: 1 hàng tìm kiếm full địa danh + nút ? hướng dẫn mũi tên + dải lọc thể loại (TD-63) */}
+        {/* Thanh nổi gọn trên cùng: 1 thanh tìm kiếm sạch + 4 chip thể loại không cắt chữ */}
         <View
           onLayout={handleTopOverlayLayout}
           style={[
@@ -1351,45 +1272,27 @@ export function MapScreen({
           ]}
         >
           <View style={styles.topRowPrimary}>
-            <View collapsable={false} ref={searchBarRef} style={styles.searchBarMeasureWrap}>
-              <MapSearchBox
-                dropdownOpen={searchDropdownOpen}
-                hideInlineDropdown
-                mapStyleMode={styleMode}
-                onChangeText={(text) => {
-                  setSearchQuery(text);
-                  if (text.trim().length === 0) {
-                    setSearchKindFilter("ALL");
-                  }
-                }}
-                onDropdownOpenChange={(open) => {
-                  setSearchDropdownOpen(open);
-                  if (!open) {
-                    setSearchKindFilter("ALL");
-                  }
-                }}
-                onSelectPlace={handleSelectPlace}
-                stories={candidateStories}
-                value={searchQuery}
-                wards={wards}
-              />
-            </View>
-
-            <TactilePressable
-              accessibilityLabel="Mở hướng dẫn mũi tên toàn bộ tính năng Nghe Kể"
-              accessibilityRole="button"
-              onPress={() => setWelcomeGuideOpen(true)}
-              style={[
-                styles.helpIconButton,
-                ELEVATION.floating,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: layers.amberBorder,
-                },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.button, { color: palette.primaryAccessible }]}>?</Text>
-            </TactilePressable>
+            <MapSearchBox
+              dropdownOpen={searchDropdownOpen}
+              hideInlineDropdown
+              mapStyleMode={styleMode}
+              onChangeText={(text) => {
+                setSearchQuery(text);
+                if (text.trim().length === 0) {
+                  setSearchKindFilter("ALL");
+                }
+              }}
+              onDropdownOpenChange={(open) => {
+                setSearchDropdownOpen(open);
+                if (!open) {
+                  setSearchKindFilter("ALL");
+                }
+              }}
+              onSelectPlace={handleSelectPlace}
+              stories={candidateStories}
+              value={searchQuery}
+              wards={wards}
+            />
           </View>
 
           {showSearchDropdown ? (
@@ -1410,276 +1313,70 @@ export function MapScreen({
             />
           ) : null}
 
-          <View collapsable={false} ref={filterChipsRef}>
-            <FilterChips
-              activeCityPresetId={activeCityPresetId}
-              cityPresets={quickCityPresets}
-              mapStyleMode={styleMode}
-              onSelectCategory={setCategory}
-              onSelectCityPreset={handleSelectPreset}
-              onSelectUnlockState={setUnlockState}
-              selectedCategory={filters.category}
-              selectedUnlockState={filters.unlockState}
-              statusFilterDisabled={statusFilterDisabled}
-            />
-          </View>
+          <FilterChips
+            mapStyleMode={styleMode}
+            onSelectCategory={setCategory}
+            onSelectUnlockState={setUnlockState}
+            selectedCategory={filters.category}
+            selectedUnlockState={filters.unlockState}
+            statusFilterDisabled={statusFilterDisabled}
+          />
         </View>
 
-        {/* Cụm điều khiển gọn gàng bên phải: Zoom +/−, VN, Ngọn Đèn GPS, Khám Phá (riêng) & Cài Đặt (riêng) (TD-63) */}
+        {/* Đúng 2 nút tròn 44×44 bên cạnh phải: (1) Định vị / Toàn cảnh VN, (2) Lớp bản đồ & Cài đặt */}
         <View style={[styles.rightControls, { top: Math.max(114, topOverlayHeight + 16) }]}>
-          {Math.abs(bearingDeg) > 1 ? (
-            <TactilePressable
-              accessibilityLabel="Đưa la bàn bản đồ về hướng Bắc"
-              accessibilityRole="button"
-              onPress={() => setBearingDeg(0)}
-              style={[
-                styles.controlButton,
-                ELEVATION.floating,
-                {
-                  backgroundColor: layers.jadeTint,
-                  borderColor: layers.jadeBorder,
-                },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, styles.tabularNums, { color: palette.secondaryField }]}>
-                {Math.round(bearingDeg)}°
-              </Text>
-            </TactilePressable>
-          ) : null}
+          <TactilePressable
+            accessibilityLabel="Định vị của tôi hoặc chuyển toàn cảnh Việt Nam"
+            accessibilityRole="button"
+            onPress={handleLocateOrOverviewPress}
+            style={[
+              styles.circleControlBtn,
+              ELEVATION.floating,
+              { backgroundColor: palette.surface },
+            ]}
+          >
+            <AntiqueUserBeaconGlyph
+              artStyle={themeControl.mapArtStyle}
+              size={24}
+              styleMode={styleMode}
+            />
+          </TactilePressable>
 
-          <View collapsable={false} ref={zoomAndVnRef} style={styles.zoomAndVnWrap}>
-            <View
-              style={[
-                styles.zoomGroup,
-                ELEVATION.floating,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <TactilePressable
-                accessibilityLabel="Phóng to bản đồ"
-                accessibilityRole="button"
-                onPress={() => {
-                  hasUserMovedMapRef.current = true;
-                  zoomIn();
-                }}
-                style={styles.zoomHalfBtn}
-              >
-                <Text style={[TYPOGRAPHY.button, { color: palette.textPrimary }]}>+</Text>
-              </TactilePressable>
-              <View style={[styles.zoomDivider, { backgroundColor: palette.border }]} />
-              <TactilePressable
-                accessibilityLabel="Thu nhỏ bản đồ"
-                accessibilityRole="button"
-                onPress={() => {
-                  hasUserMovedMapRef.current = true;
-                  zoomOut();
-                }}
-                style={styles.zoomHalfBtn}
-              >
-                <Text style={[TYPOGRAPHY.button, { color: palette.textPrimary }]}>−</Text>
-              </TactilePressable>
-            </View>
-
-            <TactilePressable
-              accessibilityLabel="Toàn cảnh VN"
-              accessibilityRole="button"
-              onPress={() => {
-                hasUserMovedMapRef.current = true;
-                setSelectedProvinceCode(null);
-                resetCamera();
-              }}
-              style={[
-                styles.controlButton,
-                ELEVATION.floating,
-                { backgroundColor: palette.surface, borderColor: layers.amberBorder },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>VN</Text>
-            </TactilePressable>
-          </View>
-
-          <View collapsable={false} ref={gpsBtnRef}>
-            <TactilePressable
-              accessibilityLabel="Vị trí của tôi"
-              accessibilityRole="button"
-              onPress={handleMyLocationPress}
-              style={[
-                styles.controlButton,
-                ELEVATION.floating,
-                {
-                  backgroundColor:
-                    effectiveFix !== null ? layers.amberTint : palette.surface,
-                  borderColor:
-                    effectiveFix !== null ? palette.primaryAccessible : palette.border,
-                },
-              ]}
-            >
-              <AntiqueUserBeaconGlyph
-                artStyle={themeControl.mapArtStyle}
-                size={28}
-                styleMode={styleMode}
-              />
-            </TactilePressable>
-          </View>
-
-          {LT_AUDIO_ENABLED ? (
-            <View collapsable={false} ref={radioBtnRef}>
-              <TactilePressable
-                accessibilityLabel={
-                  audioPlayer?.isPlaying
-                    ? "Mở Đài Nghe Kể đang phát âm thanh"
-                    : "Mở Đài Nghe Kể nghe truyện âm thanh từ máy chủ"
-                }
-                accessibilityRole="button"
-                onPress={handleQuickAudioPress}
-                style={[
-                  styles.controlLabeledBtn,
-                  ELEVATION.floating,
-                  {
-                    backgroundColor: audioPlayer?.isPlaying
-                      ? layers.amberTint
-                      : layers.jadeTint,
-                    borderColor: audioPlayer?.isPlaying
-                      ? palette.primaryAccessible
-                      : layers.jadeBorder,
-                  },
-                ]}
-              >
-                <Svg fill="none" height={17} viewBox="0 0 24 24" width={17}>
-                  <Path
-                    d="M4 13V12a8 8 0 0 1 16 0v1"
-                    stroke={
-                      audioPlayer?.isPlaying
-                        ? palette.primaryAccessible
-                        : palette.secondaryField
-                    }
-                    strokeLinecap="round"
-                    strokeWidth={1.9}
-                  />
-                  <Rect
-                    fill={
-                      audioPlayer?.isPlaying
-                        ? palette.primaryAccessible
-                        : palette.secondaryField
-                    }
-                    height={7}
-                    rx={2}
-                    width={3.6}
-                    x={3.2}
-                    y={12.2}
-                  />
-                  <Rect
-                    fill={
-                      audioPlayer?.isPlaying
-                        ? palette.primaryAccessible
-                        : palette.secondaryField
-                    }
-                    height={7}
-                    rx={2}
-                    width={3.6}
-                    x={17.2}
-                    y={12.2}
-                  />
-                </Svg>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    TYPOGRAPHY.caption,
-                    styles.railMiniLabel,
-                    {
-                      color: audioPlayer?.isPlaying
-                        ? palette.primaryAccessible
-                        : palette.secondaryField,
-                    },
-                  ]}
-                >
-                  {audioPlayer?.isPlaying ? "Đang bật" : "Đài"}
-                </Text>
-                {audioPlayer?.isPlaying ? (
-                  <View pointerEvents="none" style={styles.controlPulseAnchor}>
-                    <BreathingPulseDot active color={palette.primaryAccessible} size={6} />
-                  </View>
-                ) : null}
-              </TactilePressable>
-            </View>
-          ) : null}
-
-          <View collapsable={false} ref={exploreBtnRef}>
-            <TactilePressable
-              accessibilityLabel="Mở ngăn Khám phá và Nhiệm vụ hằng ngày"
-              accessibilityRole="button"
-              onPress={() => setExplorerToolsOpen(true)}
-              style={[
-                styles.controlLabeledBtn,
-                ELEVATION.floating,
-                {
-                  backgroundColor: explorerToolsOpen ? layers.amberTint : palette.surface,
-                  borderColor: !dailyCheckinClaimed ? layers.amberBorder : palette.border,
-                },
-              ]}
-            >
-              <Svg fill="none" height={17} viewBox="0 0 24 24" width={17}>
-                <Circle cx={12} cy={12} r={9} stroke={palette.primaryAccessible} strokeWidth={1.8} />
-                <Polygon
-                  fill={palette.primaryAccessible}
-                  points="15.8,8.2 13.7,13.7 8.2,15.8 10.3,10.3"
-                />
-              </Svg>
-              <Text numberOfLines={1} style={[TYPOGRAPHY.caption, styles.railMiniLabel, { color: palette.primaryAccessible }]}>
-                Khám
-              </Text>
-              {!dailyCheckinClaimed ? (
-                <View pointerEvents="none" style={styles.controlPulseAnchor}>
-                  <BreathingPulseDot active color={palette.alertMystery} size={6} />
-                </View>
-              ) : null}
-            </TactilePressable>
-          </View>
-
-          <View collapsable={false} ref={settingsBtnRef}>
-            <TactilePressable
-              accessibilityLabel={`Mở Cài đặt bản đồ (${activeLayerHint})`}
-              accessibilityRole="button"
-              onPress={() => setMapSettingsOpen(true)}
-              style={[
-                styles.controlLabeledBtn,
-                ELEVATION.floating,
-                {
-                  backgroundColor: mapSettingsOpen ? layers.jadeTint : palette.surface,
-                  borderColor: mapSettingsOpen ? palette.secondaryField : palette.border,
-                },
-              ]}
-            >
-              <Svg fill="none" height={17} viewBox="0 0 24 24" width={17}>
-                <Line stroke={palette.textPrimary} strokeLinecap="round" strokeWidth={1.8} x1={4} x2={20} y1={7} y2={7} />
-                <Line stroke={palette.textPrimary} strokeLinecap="round" strokeWidth={1.8} x1={4} x2={20} y1={17} y2={17} />
-                <Circle cx={9} cy={7} fill={palette.surface} r={2.6} stroke={palette.secondaryField} strokeWidth={1.8} />
-                <Circle cx={15} cy={17} fill={palette.surface} r={2.6} stroke={palette.secondaryField} strokeWidth={1.8} />
-              </Svg>
-              <Text numberOfLines={1} style={[TYPOGRAPHY.caption, styles.railMiniLabel, { color: palette.textPrimary }]}>
-                Cài đặt
-              </Text>
-            </TactilePressable>
-          </View>
+          <TactilePressable
+            accessibilityLabel="Lớp bản đồ và Cài đặt"
+            accessibilityRole="button"
+            onPress={() => setMapSettingsOpen(true)}
+            style={[
+              styles.circleControlBtn,
+              ELEVATION.floating,
+              { backgroundColor: palette.surface },
+            ]}
+          >
+            <Svg fill="none" height={19} viewBox="0 0 24 24" width={19}>
+              <Line stroke={palette.textPrimary} strokeLinecap="round" strokeWidth={1.8} x1={4} x2={20} y1={7} y2={7} />
+              <Line stroke={palette.textPrimary} strokeLinecap="round" strokeWidth={1.8} x1={4} x2={20} y1={17} y2={17} />
+              <Circle cx={9} cy={7} fill={palette.surface} r={2.6} stroke={palette.primaryAccessible} strokeWidth={1.8} />
+              <Circle cx={15} cy={17} fill={palette.surface} r={2.6} stroke={palette.primaryAccessible} strokeWidth={1.8} />
+            </Svg>
+          </TactilePressable>
         </View>
 
-        {/* Thanh gợi ý bước đầu (1 dòng, xuất hiện êm bằng SpringReveal) */}
-        {!hintDismissed && !welcomeGuideOpen && sheetDetent === "collapsed" && activeTrail === null ? (
+        {/* 1 dòng gợi ý mảnh duy nhất, đồng bộ màu theme, tự ẩn khi chạm bản đồ */}
+        {!hintDismissed && sheetDetent === "collapsed" && activeTrail === null && selectedLandmarkPlace === null ? (
           <View style={[styles.firstStepHintWrap, { bottom: 108 + miniDockOffset }]}>
-            <SpringReveal offsetY={12} style={styles.hintRevealFill}>
+            <SpringReveal offsetY={10} style={styles.hintRevealFill}>
               <View
                 style={[
                   styles.firstStepHintPill,
                   ELEVATION.floating,
-                  {
-                    backgroundColor:
-                      styleMode === "night" ? "rgba(18, 21, 28, 0.94)" : "rgba(252, 249, 242, 0.96)",
-                    borderColor: layers.amberBorder,
-                  },
+                  { backgroundColor: palette.surface },
                 ]}
               >
-                <Text numberOfLines={2} style={[TYPOGRAPHY.caption, styles.firstStepHintText, { color: palette.textPrimary }]}>
-                  Chạm vào 1 ngọn đèn trên bản đồ hoặc kéo khay bên dưới để đọc thử 20%
+                <Text
+                  numberOfLines={2}
+                  style={[TYPOGRAPHY.caption, styles.firstStepHintText, { color: palette.textPrimary }]}
+                >
+                  Chạm vào một địa danh bất kỳ để đọc thử
                 </Text>
                 <Pressable
                   accessibilityLabel="Ẩn gợi ý bước đầu"
@@ -1698,15 +1395,15 @@ export function MapScreen({
           </View>
         ) : null}
 
-        {/* Thanh nổi địa danh nổi tiếng vừa chọn từ tìm kiếm >1.000 địa danh */}
+        {/* Thanh nổi địa danh vừa chọn từ tìm kiếm */}
         {selectedLandmarkPlace !== null && sheetDetent === "collapsed" && activeTrail === null ? (
           <View style={[styles.firstStepHintWrap, { bottom: 108 + miniDockOffset }]}>
-            <SpringReveal offsetY={12} style={styles.hintRevealFill}>
+            <SpringReveal offsetY={10} style={styles.hintRevealFill}>
               <View
                 style={[
                   styles.landmarkFocusPill,
                   ELEVATION.floating,
-                  { backgroundColor: palette.surface, borderColor: layers.jadeBorder },
+                  { backgroundColor: palette.surface },
                 ]}
               >
                 <View style={styles.landmarkFocusCopy}>
@@ -1728,11 +1425,11 @@ export function MapScreen({
                     }}
                     style={[
                       styles.landmarkFocusAction,
-                      { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
+                      { backgroundColor: palette.surfaceSubtle },
                     ]}
                   >
-                    <Text style={[TYPOGRAPHY.caption, { color: palette.secondaryField }]}>
-                      Dư Địa Chí →
+                    <Text style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
+                      Dư Địa Chí
                     </Text>
                   </TactilePressable>
                 ) : null}
@@ -1762,7 +1459,7 @@ export function MapScreen({
               style={[
                 styles.gazetteerContextPill,
                 ELEVATION.floating,
-                { backgroundColor: palette.surface, borderColor: layers.amberBorder },
+                { backgroundColor: palette.surface },
               ]}
             >
               <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.primaryAccessible }]}>
@@ -1792,89 +1489,15 @@ export function MapScreen({
           </View>
         ) : null}
 
-        {/* Khay Quanh Bạn thiết kế mới (TD-62): 1 thanh phân đoạn gọn + danh sách thẻ biên tập dọc rộng rãi */}
+        {/* Khay kéo đáy tối giản: khi thu gọn chỉ cao 1 hàng gọn, khi mở là danh sách tạp chí phẳng */}
         <SpringBottomSheet
           bottomOffset={miniDockOffset}
           defaultDetent={DEFAULT_SHEET_DETENT}
           detent={sheetDetent}
           headerRight={
-            <View style={styles.sheetHeaderRight}>
-              {isLoading ? (
-                <ActivityIndicator color={palette.primaryAccessible} size="small" />
-              ) : null}
-              {LT_AUDIO_ENABLED ? (
-                <TactilePressable
-                  accessibilityLabel={
-                    audioPlayer?.isPlaying
-                      ? "Mở Đài Nghe Kể đang phát"
-                      : "Mở Đài Nghe Kể nghe truyện từ máy chủ"
-                  }
-                  accessibilityRole="button"
-                  hitSlop={6}
-                  onPress={handleQuickAudioPress}
-                  style={[
-                    styles.audioQuickChip,
-                    {
-                      backgroundColor: audioPlayer?.isPlaying
-                        ? layers.amberTint
-                        : layers.jadeTint,
-                      borderColor: audioPlayer?.isPlaying
-                        ? layers.amberBorder
-                        : layers.jadeBorder,
-                    },
-                  ]}
-                >
-                  <Svg fill="none" height={13} viewBox="0 0 24 24" width={13}>
-                    <Path
-                      d="M4 13V12a8 8 0 0 1 16 0v1"
-                      stroke={
-                        audioPlayer?.isPlaying
-                          ? palette.primaryAccessible
-                          : palette.secondaryField
-                      }
-                      strokeLinecap="round"
-                      strokeWidth={2.1}
-                    />
-                    <Rect
-                      fill={
-                        audioPlayer?.isPlaying
-                          ? palette.primaryAccessible
-                          : palette.secondaryField
-                      }
-                      height={7.5}
-                      rx={2}
-                      width={3.8}
-                      x={3.1}
-                      y={12}
-                    />
-                    <Rect
-                      fill={
-                        audioPlayer?.isPlaying
-                          ? palette.primaryAccessible
-                          : palette.secondaryField
-                      }
-                      height={7.5}
-                      rx={2}
-                      width={3.8}
-                      x={17.1}
-                      y={12}
-                    />
-                  </Svg>
-                  <Text
-                    style={[
-                      TYPOGRAPHY.caption,
-                      {
-                        color: audioPlayer?.isPlaying
-                          ? palette.primaryAccessible
-                          : palette.secondaryField,
-                      },
-                    ]}
-                  >
-                    {audioPlayer?.isPlaying ? "Đang phát" : "Nghe kể"}
-                  </Text>
-                </TactilePressable>
-              ) : null}
-            </View>
+            isLoading ? (
+              <ActivityIndicator color={palette.primaryAccessible} size="small" />
+            ) : undefined
           }
           onDetentChange={setSheetDetent}
           styleMode={styleMode}
@@ -1953,13 +1576,22 @@ export function MapScreen({
           ) : null}
 
           <ScrollView
-            contentContainerStyle={styles.verticalListContent}
+            contentContainerStyle={[
+              styles.verticalListContent,
+              { paddingBottom: miniDockOffset + 36 },
+            ]}
             nestedScrollEnabled
             showsVerticalScrollIndicator={false}
           >
             {data?.mode === "pins" && visiblePins.length > 0 ? (
-              visiblePins.slice(0, 20).map((pin) =>
-                renderEditorialDeckCard(pin, () => handleOpenPinPreview(pin)),
+              visiblePins.slice(0, 20).map((pin, idx, arr) =>
+                renderEditorialDeckCard(
+                  pin,
+                  () => handleOpenPinPreview(pin),
+                  undefined,
+                  undefined,
+                  idx === arr.length - 1,
+                ),
               )
             ) : data?.mode === "cell" ? (
               <View style={styles.cellSection}>
@@ -1976,7 +1608,7 @@ export function MapScreen({
                       onPress={() => handleSelectCellCluster(cluster)}
                       style={[
                         styles.unlockChip,
-                        { backgroundColor: palette.background, borderColor: palette.border },
+                        { backgroundColor: palette.surfaceSubtle },
                       ]}
                     >
                       <Text style={[TYPOGRAPHY.caption, { color: palette.textPrimary }]}>
@@ -1985,26 +1617,29 @@ export function MapScreen({
                     </TactilePressable>
                   ))}
                 </ScrollView>
-                {showcaseItems.map((item) =>
+                {showcaseItems.map((item, idx, arr) =>
                   renderEditorialDeckCard(
                     item.pin,
                     () => handleOpenShowcaseCard(item),
                     item.preview.hook_preview,
                     item.preview.province_name,
+                    idx === arr.length - 1,
                   ),
                 )}
               </View>
             ) : data?.mode === "province" && data.clusters.length > 0 ? (
-              <View style={styles.provinceGrid}>
-                {data.clusters.slice(0, 20).map((cluster) => (
+              <View style={styles.provinceList}>
+                {data.clusters.slice(0, 20).map((cluster, idx, arr) => (
                   <TactilePressable
                     accessibilityLabel={`Phóng tới ${cluster.name}`}
                     accessibilityRole="button"
                     key={cluster.province_code}
                     onPress={() => handleSelectProvinceCluster(cluster)}
                     style={[
-                      styles.provinceGridCard,
-                      { backgroundColor: palette.background, borderColor: palette.border },
+                      styles.provinceListRow,
+                      idx < arr.length - 1
+                        ? { borderBottomWidth: HAIRLINE_WIDTH, borderBottomColor: palette.border }
+                        : null,
                     ]}
                   >
                     <Text numberOfLines={1} style={[TYPOGRAPHY.label, { color: palette.textPrimary }]}>
@@ -2017,18 +1652,19 @@ export function MapScreen({
                 ))}
               </View>
             ) : (
-              showcaseItems.map((item) =>
+              showcaseItems.map((item, idx, arr) =>
                 renderEditorialDeckCard(
                   item.pin,
                   () => handleOpenShowcaseCard(item),
                   item.preview.hook_preview,
                   item.preview.province_name,
+                  idx === arr.length - 1,
                 ),
               )
             )}
 
             {/* Ghi công nguồn bản đồ & nhãn chủ quyền bắt buộc đặt gọn ở chân danh sách */}
-            <View style={styles.attributionRow}>
+            <View style={[styles.attributionRow, { borderTopColor: palette.border }]}>
               <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
                 {SOVEREIGNTY_LABELS.map((item) => item.nameVi).join(" · ")}
               </Text>
@@ -2040,22 +1676,13 @@ export function MapScreen({
         </SpringBottomSheet>
       </View>
 
-      <WelcomeGuideModal
-        onDismiss={handleDismissOnboarding}
-        onStartHanoi={handleOnboardingStartHanoi}
-        onStartNearMe={handleOnboardingStartNearMe}
-        styleMode={styleMode}
-        targets={tourTargets}
-        visible={welcomeGuideOpen}
-      />
-
       <ExplorerToolsSheet
         activeTrailEnabled={activeTrail !== null}
         canhLabel={canhInfo.canhLabel}
         dailyCheckinBusy={dailyCheckinBusy}
         dailyCheckinClaimed={dailyCheckinClaimed}
         dailyStreak={dailyStreak}
-        illuminatedCount={fogState.illuminatedCount}
+        illuminatedCount={canonicalPassport.illuminatedCount}
         onClose={() => setExplorerToolsOpen(false)}
         onOpenGazetteer={
           onOpenProvinceGazetteer
@@ -2090,8 +1717,14 @@ export function MapScreen({
         mockGpsLabel={stagingMock.label}
         nonProd={nonProd}
         onClose={() => setMapSettingsOpen(false)}
-        onOpenGuide={() => setWelcomeGuideOpen(true)}
         onOpenMockGps={() => setMockGpsSheetVisible(true)}
+        onOpenRadio={handleQuickAudioPress}
+        onResetOverview={() => {
+          hasUserMovedMapRef.current = true;
+          setSelectedProvinceCode(null);
+          setSelectedLandmarkPlace(null);
+          resetCamera();
+        }}
         onSelectMapArtStyle={(nextStyle) => themeControl.setMapArtStyle(nextStyle)}
         onSelectThemeOverride={handleSelectThemeOverride}
         onToggleMapLayer={(key) =>
@@ -2218,9 +1851,9 @@ const styles = StyleSheet.create({
   topOverlay: {
     position: "absolute",
     top: 6,
-    left: 12,
-    right: 12,
-    gap: 6,
+    left: 14,
+    right: 14,
+    gap: 8,
     zIndex: 20,
   },
   topOverlayCollapsedMax: {
@@ -2229,68 +1862,22 @@ const styles = StyleSheet.create({
   topRowPrimary: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 48,
+    height: 46,
     zIndex: 25,
-  },
-  searchBarMeasureWrap: {
-    flex: 1,
-  },
-  zoomAndVnWrap: {
-    gap: 8,
-  },
-  controlLabeledBtn: {
-    width: 48,
-    minHeight: 48,
-    paddingVertical: 5,
-    paddingHorizontal: 3,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    position: "relative",
-  },
-  railMiniLabel: {
-    fontSize: 9.5,
-    lineHeight: 11,
-  },
-  helpIconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   rightControls: {
     position: "absolute",
-    right: 12,
-    gap: 8,
+    right: 14,
+    gap: 10,
     zIndex: 14,
     alignItems: "center",
   },
-  zoomGroup: {
-    width: 48,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    overflow: "hidden",
-  },
-  zoomHalfBtn: {
-    width: 48,
+  circleControlBtn: {
+    width: 44,
     height: 44,
-    minWidth: 44,
-    minHeight: 44,
+    borderRadius: RADII.full,
     alignItems: "center",
     justifyContent: "center",
-  },
-  zoomDivider: {
-    height: HAIRLINE_WIDTH,
-    marginHorizontal: 8,
-    opacity: 0.65,
   },
   trailBarDock: {
     position: "absolute",
@@ -2298,28 +1885,14 @@ const styles = StyleSheet.create({
     right: 12,
     zIndex: 17,
   },
-  controlButton: {
-    width: 48,
-    height: 46,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-  },
-  controlPulseAnchor: {
-    position: "absolute",
-    top: 3,
-    right: 3,
-  },
   hintRevealFill: {
     width: "100%",
+    alignItems: "center",
   },
   firstStepHintWrap: {
     position: "absolute",
-    left: 12,
-    right: 12,
+    left: 16,
+    right: 16,
     bottom: 108,
     zIndex: 16,
     alignItems: "center",
@@ -2327,29 +1900,29 @@ const styles = StyleSheet.create({
   firstStepHintPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    borderRadius: RADII.md,
+    gap: 8,
+    borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    width: "100%",
+    paddingVertical: 6,
+    paddingLeft: 16,
+    paddingRight: 6,
+    maxWidth: "100%",
   },
   firstStepHintText: {
-    flex: 1,
+    flexShrink: 1,
   },
   firstStepCloseBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 32,
+    height: 32,
+    borderRadius: RADII.full,
     alignItems: "center",
     justifyContent: "center",
   },
   gazetteerContextPill: {
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
   landmarkFocusPill: {
     flexDirection: "row",
@@ -2357,9 +1930,8 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: RADII.md,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     width: "100%",
   },
   landmarkFocusCopy: {
@@ -2367,26 +1939,9 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   landmarkFocusAction: {
-    minHeight: 44,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetHeaderRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  audioQuickChip: {
     minHeight: 36,
-    flexDirection: "row",
-    gap: 5,
     borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2399,10 +1954,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   locationPromptPill: {
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -2417,8 +1971,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2432,10 +1985,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   retryChip: {
-    minHeight: 44,
+    minHeight: 36,
     minWidth: 68,
     borderRadius: RADII.full,
-    borderWidth: 1,
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
@@ -2444,88 +1997,36 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   verticalListContent: {
-    gap: 10,
-    paddingBottom: 28,
+    paddingBottom: 36,
   },
-  deckCard: {
-    width: "100%",
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    overflow: "hidden",
+  storyListRow: {
+    paddingVertical: 14,
+    gap: 5,
   },
-  deckCardInner: {
-    flexDirection: "row",
-  },
-  deckAccentBar: {
-    width: MONOGRAPH_METRICS.categoryStripeWidth,
-  },
-  deckContent: {
-    flex: 1,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  deckEyebrowRow: {
+  storyRowTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  deckCategoryWrap: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  deckCategoryDot: {
-    width: 6,
-    height: 6,
-    borderRadius: RADII.full,
-  },
-  deckLocationText: {
+  storyMetaLine: {
     flex: 1,
   },
-  distanceBadge: {
+  storyStatusTag: {
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 2,
   },
-  deckFooterRow: {
+  provinceList: {
+    gap: 0,
+  },
+  provinceListRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-    paddingTop: 8,
-    marginTop: 2,
-    borderTopWidth: HAIRLINE_WIDTH,
-  },
-  deckHintText: {
-    flex: 1,
-  },
-  deckCtaPill: {
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  provinceGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  provinceGridCard: {
-    width: "48%",
-    minHeight: 62,
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    justifyContent: "center",
-    gap: 3,
+    minHeight: 50,
+    paddingVertical: 12,
+    gap: 10,
   },
   attributionRow: {
     flexDirection: "row",
@@ -2533,9 +2034,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
-    paddingTop: 10,
+    paddingTop: 14,
+    marginTop: 8,
     borderTopWidth: HAIRLINE_WIDTH,
-    borderTopColor: "rgba(154, 140, 120, 0.18)",
   },
   tabularNums: {
     fontVariant: ["tabular-nums"],

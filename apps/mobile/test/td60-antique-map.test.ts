@@ -101,8 +101,7 @@ describe("TD-60 Acceptance — Mobile 2D Antique 3-Style Map, Settings & WebView
     const mapScreenSrc = stripComments(readMobileFile("src/features/map/MapScreen.tsx"));
     expect(mapScreenSrc).not.toContain("setPitchMode");
     expect(mapScreenSrc).not.toContain("Chuyển sang góc nhìn bản đồ");
-    expect(mapScreenSrc).toContain("Phù điêu & Nhà");
-    expect(mapScreenSrc).toContain("Danh thắng 2D");
+    expect(mapScreenSrc).toContain("MapSettingsSheet");
 
     const geoMapSrc = stripComments(readMobileFile("src/features/map/VietnamGeoMap2D.tsx"));
     expect(geoMapSrc).toContain("AntiqueUserBeaconGlyph");
@@ -139,34 +138,22 @@ describe("TD-60 Acceptance — Mobile 2D Antique 3-Style Map, Settings & WebView
     expect(objects3dSrc).toContain("new CircleGeometry(1.46");
     expect(objects3dSrc).not.toContain("new CylinderGeometry(1.46");
 
-    // TD-63: Hướng dẫn tương tác mũi tên 10 bước chỉ từng nút & đầy đủ tính năng
-    const guideSrc = stripComments(readMobileFile("src/features/map/WelcomeGuideModal.tsx"));
-    expect(guideSrc).toContain("ONBOARDING_SEEN_STORAGE_KEY");
-    expect(guideSrc).toContain("INTERACTIVE_TOUR_STEPS");
-    expect(guideSrc).toContain("Tìm chuyện quanh tôi");
-    expect(guideSrc).toContain("Khám phá Phố Cổ Hà Nội");
-
-    // TD-63: Tách bạch Khám Phá vs Cài Đặt Bản Đồ (có dấu ? giải thích từng mục)
-    const toolsSrc = stripComments(readMobileFile("src/features/map/ExplorerToolsSheet.tsx"));
-    expect(toolsSrc).toContain("Tiện ích khám phá");
-    expect(toolsSrc).toContain("Thắp Đèn Đêm Nay");
-    expect(toolsSrc).toContain("Gieo Quẻ Đêm 3D");
-    expect(toolsSrc).not.toContain("ANTIQUE_MAP_ART_STYLES");
+    // TD-68: Gỡ tour 11 bước WelcomeGuideModal, thay bằng 1 dòng gợi ý tự ẩn trên bản đồ
+    const mapHintSrc = stripComments(readMobileFile("src/features/map/map-hint.ts"));
+    expect(mapHintSrc).toContain("FIRST_STORY_HINT_DISMISSED_KEY");
+    expect(mapScreenSrc).not.toContain("WelcomeGuideModal");
+    expect(mapScreenSrc).toContain("Chạm vào một địa danh bất kỳ để đọc thử");
 
     const mapSettingsSrc = stripComments(readMobileFile("src/features/map/MapSettingsSheet.tsx"));
-    expect(mapSettingsSrc).toContain("Cài đặt bản đồ");
-    expect(mapSettingsSrc).toContain("SettingHelpRow");
+    expect(mapSettingsSrc).toContain("Lớp bản đồ & Cài đặt");
     expect(mapSettingsSrc).toContain("ANTIQUE_MAP_ART_STYLES");
 
     const profileHelpSrc = stripComments(readMobileFile("src/features/profile/ProfileScreen.tsx"));
     expect(profileHelpSrc).toContain("SettingHelpRow");
 
     const feedSrc = stripComments(readMobileFile("src/features/feed/FeedScreen.tsx"));
-    expect(feedSrc).toContain("Bảng Tin Truyện");
-    expect(feedSrc).toContain("SettingHelpRow");
+    expect(feedSrc).toContain("Bảng Tin");
 
-    expect(mapScreenSrc).toContain("WelcomeGuideModal");
-    expect(mapScreenSrc).toContain("ExplorerToolsSheet");
     expect(mapScreenSrc).toContain("MapSettingsSheet");
     expect(mapScreenSrc).toContain("AntiqueUserBeaconGlyph");
   });

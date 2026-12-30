@@ -384,7 +384,9 @@ export function WaxSealRitualWeb({
   }, [fractured, isReduced, stopHoldRaf]);
 
   const methodAriaLabel =
-    method === "gps" ? "Đến tận nơi mở miễn phí 0đ" : `Mở từ xa bằng ${priceDomLua} Đốm Lửa`;
+    method === "gps"
+      ? "Bạn đang ở ngay đây · Mở miễn phí"
+      : `Mở bằng ${priceDomLua} Đốm Lửa`;
 
   let actionLabel: string;
   if (fractured) {
@@ -538,10 +540,10 @@ export function WaxSealRitualWeb({
         >
           <span className="chr-seal-method__title">
             <MethodGlyph kind="gps" />
-            <span>Đến tận nơi · Mở miễn phí 0đ</span>
+            <span>Bạn đang ở ngay đây · Mở miễn phí</span>
           </span>
           <span className="chr-seal-method__sub">
-            Xác nhận thực địa trong vùng bán kính để mở 0đ và đóng triện Hộ Chiếu
+            Xác nhận vị trí để mở khóa và đóng triện Hộ Chiếu
           </span>
         </button>
 
@@ -554,7 +556,7 @@ export function WaxSealRitualWeb({
         >
           <span className="chr-seal-method__title">
             <MethodGlyph kind="remote" />
-            <span className="chr-tabular">Mở từ xa · {priceDomLua} Đốm Lửa</span>
+            <span className="chr-tabular">Mở bằng {priceDomLua} Đốm Lửa</span>
           </span>
           <span className="chr-seal-method__sub chr-tabular">
             {balanceDomLua !== null

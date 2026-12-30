@@ -231,18 +231,18 @@ export function WaxSealHoldButton({
     if (tone === "amber") {
       return {
         sealBg: themeSpec.accent,
-        sealRing: themeSpec.isDark ? "#FCD34D" : "#B45309",
+        sealRing: themeSpec.isDark ? "#C98A3A" : "#9E3B28",
         glowBg: layers.amberTint,
         borderColor: layers.amberBorder,
-        textOnSeal: themeSpec.isDark ? themeSpec.background : "#FFFFFF",
+        textOnSeal: themeSpec.isDark ? themeSpec.background : "#FDFBF7",
       };
     }
     return {
-      sealBg: themeSpec.isDark ? "#A83429" : "#9A2D22",
-      sealRing: themeSpec.isDark ? "#F59E0B" : "#C86D1F",
+      sealBg: "#9E3B28",
+      sealRing: themeSpec.isDark ? "#C98A3A" : "#9E3B28",
       glowBg: layers.crimsonTint,
       borderColor: layers.crimsonBorder,
-      textOnSeal: "#F7F3E8",
+      textOnSeal: "#F6F1E7",
     };
   }, [layers, themeSpec, tone]);
 
@@ -469,8 +469,7 @@ export function WaxSealHoldButton({
         style={[
           styles.ritualCard,
           {
-            backgroundColor: phase === "holding" ? palette.glowBg : themeSpec.surface,
-            borderColor: phase === "holding" ? palette.sealRing : palette.borderColor,
+            backgroundColor: phase === "holding" ? palette.glowBg : "transparent",
             opacity: disabled ? 0.5 : 1,
           },
         ]}
@@ -619,12 +618,12 @@ export function WaxSealHoldButton({
           {sublabel ? (
             <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>{sublabel}</Text>
           ) : null}
-          <Text style={[TYPOGRAPHY.caption, { color: palette.sealRing }]}>
+          <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
             {reduceMotion
-              ? "Chế độ giảm chuyển động: chạm 1 lần để khai ấn"
+              ? "Chạm 1 lần để mở"
               : phase === "holding"
-                ? "Giữ nguyên tay cho tới khi vòng đồng khép kín..."
-                : "Nhấn giữ 0,95 giây để phá triện niêm phong"}
+                ? "Giữ nguyên tay..."
+                : "Nhấn giữ gần 1 giây để mở"}
           </Text>
         </View>
       </Pressable>
@@ -637,7 +636,7 @@ export function WaxSealHoldButton({
           accessibilityState={{ disabled: disabled || isBusy }}
           disabled={disabled || isBusy}
           onPress={handleQuickConfirm}
-          style={[styles.accessibleQuickLink, { borderColor: layers.hairline }]}
+          style={styles.accessibleQuickLink}
         >
           <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
             Chạm 1 lần nếu hạn chế chuyển động
@@ -656,12 +655,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    borderRadius: 18,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 104,
+    paddingHorizontal: 0,
+    paddingVertical: 10,
+    minHeight: 92,
+    borderRadius: 12,
   },
   sealStage: {
     width: RING_DIAMETER,
@@ -764,12 +761,9 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   accessibleQuickLink: {
-    alignSelf: "flex-end",
+    alignSelf: "flex-start",
     minHeight: 36,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingVertical: 4,
     justifyContent: "center",
   },
 });

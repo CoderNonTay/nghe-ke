@@ -56,12 +56,12 @@ export interface MobileAudioMiniDockProps {
 }
 
 /**
- * Thanh phát âm thanh thu gọn gắn trên thanh 5 tab (TD-65/TD-67):
- * - Xuất hiện bằng lò xo `SPRING_CONFIGS.vitaSnappy` (`translateY: 20 -> 0`, `scale: 0.96 -> 1`).
- * - Tích hợp sóng âm 5 thanh `AnimatedAudioEqualizer` khi đang phát và thanh tiến độ trượt mượt.
+ * Thanh phát âm thanh thu gọn gắn phía trên thanh 5 tab:
+ * - Đồng bộ màu bề mặt Giấy Dó (`#FDFBF7`) / Đêm Phố Cổ (`#1D1815`), kẻ ngang mảnh phía trên, không viền nặng.
+ * - Không lộ thuật ngữ kỹ thuật hay IP ra UI.
  */
 export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) {
-  const { theme, surfaces } = useThemeSurfaces();
+  const { theme } = useThemeSurfaces();
   const player = useOptionalAudioPlayer();
   const reduceMotion = useReducedMotion();
 
@@ -147,6 +147,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
   };
 
   const AnimatedView = (Animated?.View ?? View) as typeof Animated.View;
+  const glyphColor = theme.isDark ? theme.colors.background : "#FDFBF7";
 
   return (
     <AnimatedView
@@ -156,12 +157,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
         ELEVATION.floating,
         {
           backgroundColor: theme.colors.surface,
-          borderColor:
-            player.errorMessage !== null
-              ? surfaces.crimsonBorder
-              : player.isPlaying
-                ? surfaces.amberBorder
-                : theme.colors.border,
+          borderTopColor: theme.colors.border,
         },
         hasAnimated && !reduceMotion
           ? {
@@ -180,7 +176,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
             ? theme.colors.alertMystery
             : theme.colors.primaryAccessible
         }
-        height={3}
+        height={2.5}
         progress={progressRatio}
         style={styles.progressBar}
         trackColor={theme.colors.border}
@@ -209,19 +205,20 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
           ]}
         >
           {player.isLoading ? (
-            <ActivityIndicator
-              color={theme.isDark ? theme.colors.background : "#FFFFFF"}
-              size="small"
-            />
+            <ActivityIndicator color={glyphColor} size="small" />
           ) : player.isPlaying ? (
-            <MiniPauseIcon color={theme.isDark ? theme.colors.background : "#FFFFFF"} />
+            <MiniPauseIcon color={glyphColor} />
           ) : (
-            <MiniPlayIcon color={theme.isDark ? theme.colors.background : "#FFFFFF"} />
+            <MiniPlayIcon color={glyphColor} />
           )}
         </TactilePressable>
 
         <TactilePressable
-          accessibilityLabel={`Mở Đài Nghe Kể cho ${track.title}`}
+          accessibilityLabel={
+            player.errorMessage !== null
+              ? `Chạm để thử phát lại ${track.title}`
+              : `Mở Đài Nghe Kể cho ${track.title}`
+          }
           accessibilityRole="button"
           feedback="tint"
           onPress={handleOpenTrack}
@@ -239,7 +236,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
                 active
                 barCount={4}
                 color={theme.colors.primaryAccessible}
-                height={13}
+                height={12}
               />
             ) : null}
           </View>
@@ -257,7 +254,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
             ]}
           >
             {player.errorMessage !== null
-              ? "Chưa nối máy chủ LAN · Chạm để kiểm tra Đài"
+              ? "Chạm để thử phát lại"
               : `${track.subtitle} · ${formatAudioClock(player.currentTime)}${
                   totalSec > 0
                     ? ` / ${formatAudioClock(totalSec)}`
@@ -272,13 +269,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
           accessibilityLabel="Đóng trình phát âm thanh"
           accessibilityRole="button"
           onPress={player.dismiss}
-          style={[
-            styles.dismissBtn,
-            {
-              backgroundColor: theme.colors.background,
-              borderColor: theme.colors.border,
-            },
-          ]}
+          style={[styles.dismissBtn, { backgroundColor: theme.colors.surfaceSubtle }]}
         >
           <MiniCloseIcon color={theme.colors.textMuted} />
         </TactilePressable>
@@ -289,11 +280,7 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
 
 const styles = StyleSheet.create({
   dockContainer: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    borderRadius: RADII.lg,
-    borderCurve: "continuous",
-    borderWidth: 1,
+    borderTopWidth: HAIRLINE_WIDTH,
     overflow: "hidden",
   },
   progressBar: {
@@ -302,13 +289,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     gap: 10,
   },
   controlBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: RADII.full,
     alignItems: "center",
     justifyContent: "center",
@@ -317,7 +304,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     justifyContent: "center",
-    gap: 2,
+    gap: 1,
   },
   titleRow: {
     flexDirection: "row",
@@ -331,10 +318,9 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   dismissBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },

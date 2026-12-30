@@ -3,9 +3,10 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { RADII } from "../../theme/design-system";
 import { SPRING_CONFIGS, useReducedMotion } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
+import { THEME_TOKENS } from "../../theme/tokens";
 import { requireAuth } from "../auth/requireAuth";
 
 export type ReactionType = "CAPTIVATING" | "NOSTALGIC" | "CHILLING";
@@ -228,8 +229,7 @@ export function ReactionBar({
   disabled = false,
   compact = false,
 }: ReactionBarProps) {
-  const { colors, typography, isDark, mode } = useTheme();
-  const layers = SURFACE_LAYERS[mode];
+  const { colors, typography, isDark } = useTheme();
   const [selected, setSelected] = useState<ReactionType | null>(initialReaction);
   const [count, setCount] = useState<number>(Math.max(0, initialCount));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -326,8 +326,7 @@ export function ReactionBar({
                 styles.chip,
                 compact ? styles.chipCompact : null,
                 {
-                  backgroundColor: isSelected ? activeBg : colors.background,
-                  borderColor: isSelected ? activeBg : layers.hairline,
+                  backgroundColor: isSelected ? activeBg : colors.surfaceSubtle,
                   opacity: disabled ? 0.55 : 1,
                 },
               ]}
@@ -335,7 +334,7 @@ export function ReactionBar({
               <ReactionLacquerGlyph color={glyphColor} filled={isSelected} type={option.type} />
               <Text
                 style={[
-                  typography.label,
+                  compact ? styles.compactLabel : typography.label,
                   { color: isSelected ? activeTextColor : colors.textPrimary },
                 ]}
               >
@@ -346,11 +345,13 @@ export function ReactionBar({
         })}
       </View>
 
-      <View style={styles.metaRow}>
-        <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
-          {count} lượt đồng cảm
-        </Text>
-      </View>
+      {!compact ? (
+        <View style={styles.metaRow}>
+          <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+            {count} lượt đồng cảm
+          </Text>
+        </View>
+      ) : null}
 
       {errorMessage !== null ? (
         <Text
@@ -370,22 +371,28 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+    flexWrap: "nowrap",
+    gap: 6,
   },
   chip: {
-    minHeight: 44,
+    flex: 1,
+    minHeight: 42,
     borderRadius: RADII.full,
     borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
   },
   chipCompact: {
-    paddingHorizontal: 12,
+    minHeight: 38,
+    paddingHorizontal: 6,
+  },
+  compactLabel: {
+    fontFamily: THEME_TOKENS.fonts.sansSemiBold,
+    fontSize: 12,
+    lineHeight: 16,
   },
   metaRow: {
     flexDirection: "row",

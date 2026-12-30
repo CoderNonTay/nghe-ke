@@ -21,16 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { TactilePressable } from "../../components/TactilePressable";
 import type { AppStorage } from "../../lib/key-value-storage";
 import { storage as defaultAppStorage } from "../../lib/storage";
-import {
-  resolveCategoryAccent,
-  resolveRegionCodeMonogram,
-} from "../../lib/story-artwork";
-import {
-  HAIRLINE_WIDTH,
-  LT_AUDIO_ENABLED,
-  RADII,
-  SURFACE_LAYERS,
-} from "../../theme/design-system";
+import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import { StoryAudioPlayerCard } from "../audio";
@@ -83,12 +74,16 @@ export interface ReaderScreenProps {
   readonly footerSlot?: ReactNode;
 }
 
+function formatShortProvinceName(name: string): string {
+  return name.replace(/^(Thành phố|Tỉnh)\s+/i, "").trim();
+}
+
 /**
- * Màn hình Trình đọc Editorial Monograph (Giấy Dó / Sáng / Đêm Khuya, lấy cảm hứng Apple Books & Bear):
- * - Hoàn toàn không dùng ảnh AI `.webp` hay hộp trang trí nặng; ưu tiên chữ Lora thoáng đãng.
- * - Khi chưa mở khóa: chỉ hiện 20% đọc thử + `FadeOverlay` + `UnlockGate` (2 lựa chọn Phase 1A).
- * - Khi mở khóa xong: thay toàn bộ bằng `fullStory.body` và giữ vị trí cuộn.
- * - Cuối bài nhãn `REAL_HISTORICAL` luôn hiện mục "NGUỒN THAM KHẢO".
+ * Màn hình Trình đọc chuẩn Dư Địa Chí thanh lịch (Substack / Readwise):
+ * - Thanh trên cùng gọn: ← · Địa danh · Tỉnh · Aa (không viền pill).
+ * - Đầu bài phẳng, không hộp thẻ, không monogram, không dãy pill.
+ * - Audio bar đồng bộ theme ngay dưới tiêu đề, nội dung truyện mở đầu ngay nửa trên màn hình.
+ * - Toàn bộ metadata phụ (Nguồn tham khảo, Lề sách, Dư Địa Chí, Cung Đường, Đọc tiếp) xếp phẳng bên dưới bằng đường kẻ mảnh.
  */
 export function ReaderScreen({
   preview,
@@ -181,15 +176,7 @@ export function ReaderScreen({
   const authorName = getAuthorDisplayName(preview.author);
   const allowProfileTap = canOpenAuthorProfile(preview.author) && onPressAuthor !== undefined;
   const readingLineHeight = Math.round(prefs.fontSize * prefs.lineHeightMultiplier);
-  const layers = themeSpec.isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
-  const categoryAccent = resolveCategoryAccent(
-    preview.category,
-    themeSpec.isDark ? "night" : "day",
-  );
-  const regionMonogram = resolveRegionCodeMonogram(
-    preview.province_code,
-    preview.province_name,
-  );
+  const shortProvince = formatShortProvinceName(preview.province_name);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -260,6 +247,8 @@ export function ReaderScreen({
   }, [activeTrail, preview.id]);
 
   const progressPercent = `${Math.round(scrollProgress * 100)}%` as `${number}%`;
+  const metadataLine = `${getCategoryEditorialLabel(preview.category)} · ${getOriginEditorialLabel(preview.origin_declaration)} · ${formatReadingTime(preview.reading_time_sec, preview.word_count)}`;
+  const contextLine = distanceSummary !== null ? distanceSummary.label : preview.ward_display_name;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeSpec.background }]}>
@@ -272,39 +261,31 @@ export function ReaderScreen({
         />
       </View>
 
+      {/* Thanh trên cùng gọn kiểu sách: ← · Địa danh · Tỉnh · Aa */}
       <View style={[styles.toolbar, { borderBottomColor: themeSpec.border }]}>
         <TactilePressable
           accessibilityLabel="Quay lại"
           accessibilityRole="button"
           onPress={onBack}
-          style={styles.toolbarButton}
+          style={styles.toolbarIconButton}
         >
-          <Text style={[TYPOGRAPHY.label, { color: themeSpec.textPrimary }]}>← Quay lại</Text>
+          <Text style={[TYPOGRAPHY.heading, { color: themeSpec.textPrimary }]}>←</Text>
         </TactilePressable>
 
         <Text
-          ellipsizeMode="tail"
           numberOfLines={1}
           style={[TYPOGRAPHY.label, styles.toolbarTitle, { color: themeSpec.textMuted }]}
         >
-          {preview.province_name} · {preview.ward_display_name}
+          {preview.place_label} · {shortProvince}
         </Text>
 
         <TactilePressable
           accessibilityLabel="Tùy chỉnh nền đọc và cỡ chữ"
           accessibilityRole="button"
           onPress={() => setSettingsOpen(true)}
-          style={[
-            styles.settingsButton,
-            {
-              backgroundColor: themeSpec.surface,
-              borderColor: themeSpec.border,
-              borderRadius: RADII.full,
-              borderCurve: "continuous",
-            },
-          ]}
+          style={styles.toolbarIconButton}
         >
-          <Text style={[TYPOGRAPHY.label, { color: themeSpec.accent }]}>Aa</Text>
+          <Text style={[TYPOGRAPHY.button, { color: themeSpec.accent }]}>Aa</Text>
         </TactilePressable>
       </View>
 
@@ -314,80 +295,17 @@ export function ReaderScreen({
         ref={scrollViewRef}
         scrollEventThrottle={32}
       >
-        {/* Đầu bài Editorial Monograph thuần chữ */}
+        {/* Header phẳng: 1 dòng metadata -> tiêu đề Serif lớn -> 1 dòng tác giả & khoảng cách */}
         <View style={styles.headerBlock}>
-          <View style={styles.eyebrowLine}>
-            <View
-              style={[
-                styles.monogramBadge,
-                { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: categoryAccent }]}>
-                {regionMonogram}
-              </Text>
-            </View>
-            <Text style={[TYPOGRAPHY.caption, styles.placeLineText, { color: themeSpec.textMuted }]}>
-              {preview.place_label} · {preview.ward_display_name}, {preview.province_name} · Bán kính{" "}
-              {preview.unlock_radius_m} m
-            </Text>
-          </View>
-
-          {distanceSummary !== null ? (
-            <Text
-              style={[
-                TYPOGRAPHY.caption,
-                {
-                  color: distanceSummary.isWithinUnlockRadius
-                    ? themeSpec.secondaryField
-                    : themeSpec.textMuted,
-                },
-              ]}
-            >
-              {distanceSummary.label}
-            </Text>
-          ) : null}
+          <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
+            {metadataLine}
+          </Text>
 
           <Text style={[TYPOGRAPHY.storyTitle, { color: themeSpec.textPrimary }]}>
             {preview.title}
           </Text>
 
-          <View style={styles.badgeRow}>
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: categoryAccent }]}>
-                {getCategoryEditorialLabel(preview.category)}
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: themeSpec.accent }]}>
-                {getOriginEditorialLabel(preview.origin_declaration)}
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: themeSpec.textMuted }]}>
-                {formatReadingTime(preview.reading_time_sec, preview.word_count)}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.authorRow}>
+          <View style={styles.bylineRow}>
             {allowProfileTap ? (
               <Pressable
                 accessibilityLabel={`Xem hồ sơ tác giả ${authorName}`}
@@ -395,207 +313,71 @@ export function ReaderScreen({
                 onPress={() => onPressAuthor?.(preview.author.id)}
                 style={styles.authorTapTarget}
               >
-                <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.accent }]}>
+                <Text style={[TYPOGRAPHY.caption, { color: themeSpec.accent }]}>
                   {authorName}
-                </Text>
-                <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-                  @{preview.author.username}
                 </Text>
               </Pressable>
             ) : (
-              <View style={styles.authorStatic}>
-                <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.textMuted }]}>
-                  {authorName}
-                </Text>
-                {preview.author.is_deleted ? (
-                  <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-                    Tài khoản đã ẩn danh
-                  </Text>
-                ) : null}
-              </View>
+              <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
+                {authorName}
+              </Text>
             )}
 
-            {preview.viewer.stamp_label !== null ? (
-              <View
-                style={[
-                  styles.stampBadge,
-                  {
-                    borderColor: themeSpec.alertMystery,
-                    backgroundColor: layers.crimsonTint,
-                  },
-                ]}
-              >
-                <Text style={[TYPOGRAPHY.caption, { color: themeSpec.alertMystery }]}>
-                  THỰC ĐỊA · {preview.viewer.stamp_label}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Thanh lớp khám phá Dư Địa Chí & Cung đường (thuần dữ liệu công khai) */}
-          <View style={styles.layerControlsRow}>
-            <TactilePressable
-              accessibilityLabel={
-                marginaliaOpen ? "Ẩn Lề sách Dư Địa Chí" : "Mở Lề sách Dư Địa Chí"
-              }
-              accessibilityRole="button"
-              accessibilityState={{ expanded: marginaliaOpen }}
-              onPress={() => setMarginaliaOpen((prev) => !prev)}
+            <Text
               style={[
-                styles.layerToggleChip,
+                TYPOGRAPHY.caption,
+                styles.bylineContext,
                 {
-                  backgroundColor: marginaliaOpen ? layers.amberTint : themeSpec.surface,
-                  borderColor: marginaliaOpen ? layers.amberBorder : themeSpec.border,
+                  color:
+                    distanceSummary?.isWithinUnlockRadius === true
+                      ? themeSpec.secondaryField
+                      : themeSpec.textMuted,
                 },
               ]}
             >
-              <Text style={[TYPOGRAPHY.caption, { color: themeSpec.accent }]}>
-                Lề sách Dư Địa Chí ({marginaliaNotes.length})
-              </Text>
-            </TactilePressable>
-
-            <TactilePressable
-              accessibilityLabel={`Mở hồ sơ Dư Địa Chí ${preview.province_name}`}
-              accessibilityRole="button"
-              onPress={() => {
-                if (onOpenProvinceGazetteer) {
-                  onOpenProvinceGazetteer(preview.province_code);
-                } else {
-                  setInternalGazetteerOpen(true);
-                }
-              }}
-              style={[
-                styles.layerToggleChip,
-                {
-                  backgroundColor: layers.jadeTint,
-                  borderColor: layers.jadeBorder,
-                },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.caption, { color: themeSpec.secondaryField }]}>
-                Dư Địa Chí · {preview.province_name}
-              </Text>
-            </TactilePressable>
-
-            {trailStopContext !== null ? (
-              <View
-                style={[
-                  styles.layerToggleChip,
-                  { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-                ]}
-              >
-                <Text numberOfLines={1} style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-                  {trailStopContext.trailTitle} · Chặng {trailStopContext.romanOrder}/{trailStopContext.totalStops}
-                </Text>
-              </View>
-            ) : null}
+              {" "}
+              · {contextLine}
+              {preview.viewer.stamp_label !== null
+                ? ` · Thực địa · ${preview.viewer.stamp_label}`
+                : ""}
+            </Text>
           </View>
-
-          {marginaliaOpen && marginaliaNotes.length > 0 ? (
-            <View
-              accessibilityLabel="Lề sách Dư Địa Chí"
-              style={[
-                styles.marginaliaPanel,
-                { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-              ]}
-            >
-              <Text style={[TYPOGRAPHY.label, { color: themeSpec.accent }]}>
-                LỀ SÁCH DƯ ĐỊA CHÍ · GHI CHÚ BỐI CẢNH
-              </Text>
-              {marginaliaNotes.map((note) => (
-                <View
-                  key={note.id}
-                  style={[styles.marginaliaItem, { borderTopColor: themeSpec.border }]}
-                >
-                  <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.textPrimary }]}>
-                    {note.title}
-                  </Text>
-                  <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-                    {note.body}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {LT_AUDIO_ENABLED ? (
-            <StoryAudioPlayerCard
-              story={{
-                id: preview.id,
-                slug: preview.slug,
-                title: preview.title,
-                place_label: preview.place_label,
-                province_code: preview.province_code,
-                unlock_state: preview.viewer.unlock_state,
-              }}
-            />
-          ) : null}
         </View>
+
+        {/* Thanh nghe kể 1 hàng ngang đồng bộ theme ngay dưới header */}
+        {LT_AUDIO_ENABLED ? (
+          <StoryAudioPlayerCard
+            story={{
+              id: preview.id,
+              slug: preview.slug,
+              title: preview.title,
+              place_label: preview.place_label,
+              province_code: preview.province_code,
+              unlock_state: preview.viewer.unlock_state,
+            }}
+            themeSpec={themeSpec}
+          />
+        ) : null}
 
         <View style={[styles.divider, { backgroundColor: themeSpec.border }]} />
 
-        {/* Phần văn bản câu chuyện với Drop-Cap mở đầu chương */}
+        {/* Nội dung truyện trực tiếp, sạch chữ kiểu sách, không hộp drop-cap */}
         <View style={styles.bodyWrapper}>
-          {paragraphs.map((paragraph, idx) => {
-            if (idx === 0 && paragraph.text.length > 1) {
-              const chars = Array.from(paragraph.text);
-              const firstChar = chars[0] ?? "";
-              const restText = chars.slice(1).join("");
-              return (
-                <View key={paragraph.key} style={styles.dropCapRow}>
-                  <View
-                    style={[
-                      styles.dropCapBox,
-                      {
-                        borderColor: themeSpec.border,
-                        backgroundColor: themeSpec.surface,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.dropCapChar,
-                        {
-                          fontFamily: THEME_TOKENS.fonts.serifBold,
-                          color: themeSpec.alertMystery,
-                        },
-                      ]}
-                    >
-                      {firstChar}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.dropCapBody,
-                      {
-                        fontFamily: THEME_TOKENS.fonts.serif,
-                        fontSize: prefs.fontSize,
-                        lineHeight: readingLineHeight,
-                        color: themeSpec.textPrimary,
-                      },
-                    ]}
-                  >
-                    {restText}
-                  </Text>
-                </View>
-              );
-            }
-            return (
-              <Text
-                key={paragraph.key}
-                style={{
-                  fontFamily: THEME_TOKENS.fonts.serif,
-                  fontSize: prefs.fontSize,
-                  lineHeight: readingLineHeight,
-                  color: themeSpec.textPrimary,
-                }}
-              >
-                {paragraph.text}
-              </Text>
-            );
-          })}
+          {paragraphs.map((paragraph) => (
+            <Text
+              key={paragraph.key}
+              style={{
+                fontFamily: THEME_TOKENS.fonts.serif,
+                fontSize: prefs.fontSize,
+                lineHeight: readingLineHeight,
+                color: themeSpec.textPrimary,
+              }}
+            >
+              {paragraph.text}
+            </Text>
+          ))}
 
-          {!isUnlocked ? <FadeOverlay backgroundColor={themeSpec.background} height={108} /> : null}
+          {!isUnlocked ? <FadeOverlay backgroundColor={themeSpec.background} height={96} /> : null}
         </View>
 
         {isUnlocked && isLoadingFull ? (
@@ -608,12 +390,7 @@ export function ReaderScreen({
         ) : null}
 
         {isUnlocked && fullErrorMessage !== null ? (
-          <View
-            style={[
-              styles.errorCard,
-              { backgroundColor: themeSpec.surface, borderColor: themeSpec.border },
-            ]}
-          >
+          <View style={[styles.errorSection, { borderTopColor: themeSpec.border }]}>
             <Text
               accessibilityRole="alert"
               style={[TYPOGRAPHY.body, { color: themeSpec.alertMystery }]}
@@ -630,7 +407,7 @@ export function ReaderScreen({
                 <Text
                   style={[
                     TYPOGRAPHY.button,
-                    { color: themeSpec.isDark ? themeSpec.background : "#FFFFFF" },
+                    { color: themeSpec.isDark ? themeSpec.background : "#FDFBF7" },
                   ]}
                 >
                   Thử lại
@@ -666,34 +443,104 @@ export function ReaderScreen({
           </View>
         ) : null}
 
-        {isUnlocked && preview.origin_declaration === "REAL_HISTORICAL" ? (
-          <View
-            style={[
-              styles.sourceNoteCard,
-              {
-                backgroundColor: themeSpec.surface,
-                borderColor: themeSpec.border,
-              },
-            ]}
-          >
-            <Text style={[TYPOGRAPHY.label, { color: themeSpec.accent }]}>
-              NGUỒN THAM KHẢO
-            </Text>
-            <Text style={[TYPOGRAPHY.body, { color: themeSpec.textPrimary }]}>
-              {fullStory?.source_note !== null &&
-              fullStory?.source_note !== undefined &&
-              fullStory.source_note.trim().length > 0
-                ? fullStory.source_note
-                : "Đang cập nhật ghi chú nguồn tư liệu từ tác giả."}
+        {/* Metadata phụ xếp phẳng bên dưới nội dung & cổng mở khóa */}
+        <View style={styles.bottomMetaList}>
+          {isUnlocked && preview.origin_declaration === "REAL_HISTORICAL" ? (
+            <View style={[styles.metaRowSection, { borderTopColor: themeSpec.border }]}>
+              <Text style={[TYPOGRAPHY.label, { color: themeSpec.accent }]}>
+                Nguồn tham khảo
+              </Text>
+              <Text style={[TYPOGRAPHY.body, { color: themeSpec.textPrimary }]}>
+                {fullStory?.source_note !== null &&
+                fullStory?.source_note !== undefined &&
+                fullStory.source_note.trim().length > 0
+                  ? fullStory.source_note
+                  : "Đang cập nhật ghi chú nguồn tư liệu từ tác giả."}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={[styles.footerStats, { borderTopColor: themeSpec.border }]}>
+            <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: themeSpec.textMuted }]}>
+              {preview.reaction_count} đồng cảm · {preview.comment_count} bình luận ·{" "}
+              {preview.word_count} từ
             </Text>
           </View>
-        ) : null}
 
-        <View style={[styles.footerStats, { borderTopColor: themeSpec.border }]}>
-          <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: themeSpec.textMuted }]}>
-            {preview.reaction_count} đồng cảm · {preview.comment_count} bình luận ·{" "}
-            {preview.word_count} từ
-          </Text>
+          {marginaliaNotes.length > 0 ? (
+            <View style={[styles.flatRowWrapper, { borderTopColor: themeSpec.border }]}>
+              <TactilePressable
+                accessibilityLabel={
+                  marginaliaOpen ? "Ẩn Lề sách Dư Địa Chí" : "Mở Lề sách Dư Địa Chí"
+                }
+                accessibilityRole="button"
+                accessibilityState={{ expanded: marginaliaOpen }}
+                onPress={() => setMarginaliaOpen((prev) => !prev)}
+                style={styles.flatLinkRow}
+              >
+                <Text style={[TYPOGRAPHY.label, styles.flexText, { color: themeSpec.textPrimary }]}>
+                  Lề sách Dư Địa Chí ({marginaliaNotes.length})
+                </Text>
+                <Text style={[TYPOGRAPHY.label, { color: themeSpec.textMuted }]}>
+                  {marginaliaOpen ? "▾" : "▸"}
+                </Text>
+              </TactilePressable>
+
+              {marginaliaOpen ? (
+                <View style={styles.marginaliaList}>
+                  {marginaliaNotes.map((note) => (
+                    <View
+                      key={note.id}
+                      style={[styles.marginaliaItem, { borderTopColor: themeSpec.border }]}
+                    >
+                      <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.textPrimary }]}>
+                        {note.title}
+                      </Text>
+                      <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
+                        {note.body}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          <TactilePressable
+            accessibilityLabel={`Mở hồ sơ Dư Địa Chí ${preview.province_name}`}
+            accessibilityRole="button"
+            onPress={() => {
+              if (onOpenProvinceGazetteer) {
+                onOpenProvinceGazetteer(preview.province_code);
+              } else {
+                setInternalGazetteerOpen(true);
+              }
+            }}
+            style={[styles.flatLinkRow, styles.flatRowTopBorder, { borderTopColor: themeSpec.border }]}
+          >
+            <Text style={[TYPOGRAPHY.label, styles.flexText, { color: themeSpec.secondaryField }]}>
+              Dư Địa Chí · {preview.province_name}
+            </Text>
+            <Text style={[TYPOGRAPHY.label, { color: themeSpec.textMuted }]}>→</Text>
+          </TactilePressable>
+
+          {trailStopContext !== null ? (
+            <View
+              style={[
+                styles.flatLinkRow,
+                styles.flatRowTopBorder,
+                { borderTopColor: themeSpec.border },
+              ]}
+            >
+              <Text style={[TYPOGRAPHY.label, styles.flexText, { color: themeSpec.textPrimary }]}>
+                Cung Đường Đèn Lồng
+              </Text>
+              <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
+                {trailStopContext.trailTitle} · Chặng {trailStopContext.romanOrder}/
+                {trailStopContext.totalStops}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {isUnlocked && onSelectNextStory !== undefined && nextStoryCandidates.length > 0 ? (
@@ -740,126 +587,51 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   progressTrack: {
-    height: 3,
+    height: 2,
     width: "100%",
   },
   progressFill: {
-    height: 3,
+    height: 2,
   },
   toolbar: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
     borderBottomWidth: HAIRLINE_WIDTH,
-    gap: 10,
+    gap: 8,
   },
-  toolbarButton: {
+  toolbarIconButton: {
     minHeight: 44,
     minWidth: 44,
+    alignItems: "center",
     justifyContent: "center",
   },
   toolbarTitle: {
     flex: 1,
     textAlign: "center",
   },
-  settingsButton: {
-    minHeight: 44,
-    minWidth: 48,
-    borderWidth: HAIRLINE_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 12,
-  },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 44,
-    gap: 18,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 96,
+    gap: 14,
   },
   headerBlock: {
-    gap: 12,
+    gap: 6,
   },
-  eyebrowLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  monogramBadge: {
-    minWidth: 30,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  placeLineText: {
-    flex: 1,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  badge: {
-    borderRadius: RADII.full,
-    borderWidth: HAIRLINE_WIDTH,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  tabularText: {
-    fontVariant: ["tabular-nums"],
-  },
-  authorRow: {
+  bylineRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    marginTop: 2,
   },
   authorTapTarget: {
-    minHeight: 44,
+    minHeight: 28,
     justifyContent: "center",
   },
-  authorStatic: {
-    justifyContent: "center",
-    gap: 2,
-  },
-  stampBadge: {
-    borderRadius: RADII.xs,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  layerControlsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
-  },
-  layerToggleChip: {
-    minHeight: 36,
-    borderRadius: RADII.full,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  marginaliaPanel: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 12,
-    gap: 8,
-  },
-  marginaliaItem: {
-    borderTopWidth: HAIRLINE_WIDTH,
-    paddingTop: 8,
-    gap: 2,
+  bylineContext: {
+    flexShrink: 1,
   },
   divider: {
     height: HAIRLINE_WIDTH,
@@ -869,62 +641,69 @@ const styles = StyleSheet.create({
     position: "relative",
     gap: 16,
   },
-  dropCapRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  dropCapBox: {
-    width: 48,
-    height: 52,
-    borderRadius: RADII.sm,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-  },
-  dropCapChar: {
-    fontSize: 32,
-    lineHeight: 38,
-  },
-  dropCapBody: {
-    flex: 1,
-  },
   loadingFullBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingVertical: 8,
   },
-  errorCard: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 16,
+  errorSection: {
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingTop: 16,
     gap: 12,
   },
   retryButton: {
+    alignSelf: "flex-start",
     minHeight: 44,
     borderRadius: RADII.full,
     borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   unlockSection: {
     gap: 10,
+    marginTop: 4,
   },
-  sourceNoteCard: {
-    borderRadius: RADII.md,
-    borderCurve: "continuous",
-    borderWidth: HAIRLINE_WIDTH,
-    padding: 16,
-    gap: 8,
+  bottomMetaList: {
+    marginTop: 8,
+  },
+  metaRowSection: {
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingVertical: 14,
+    gap: 6,
   },
   footerStats: {
     borderTopWidth: HAIRLINE_WIDTH,
-    paddingTop: 14,
+    paddingVertical: 14,
+  },
+  flatRowWrapper: {
+    borderTopWidth: HAIRLINE_WIDTH,
+  },
+  flatRowTopBorder: {
+    borderTopWidth: HAIRLINE_WIDTH,
+  },
+  flatLinkRow: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  flexText: {
+    flex: 1,
+  },
+  marginaliaList: {
+    paddingBottom: 12,
+    gap: 10,
+  },
+  marginaliaItem: {
+    borderTopWidth: HAIRLINE_WIDTH,
+    paddingTop: 10,
+    gap: 2,
+  },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
   },
   footerSlot: {
     gap: 16,
