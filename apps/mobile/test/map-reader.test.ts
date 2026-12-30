@@ -197,6 +197,21 @@ describe("S2-05 — place-search & stripVietnameseDiacritics", () => {
       expect(r.subtitle.toLowerCase()).not.toContain("huyện");
     }
   });
+
+  it("tìm mở rộng full địa danh Việt Nam gồm 170+ danh thắng nổi tiếng & Hoàng Sa, Trường Sa (TD-63)", () => {
+    const chuaMotCot = searchPlaces("chua mot cot");
+    expect(chuaMotCot[0]?.name).toBe("Chùa Một Cột");
+    expect(chuaMotCot[0]?.kind).toBe("landmark");
+
+    const cauVang = searchPlaces("ba na");
+    expect(cauVang.some((item) => item.name === "Cầu Vàng Bà Nà")).toBe(true);
+
+    const phuQuoc = searchPlaces("phu quoc");
+    expect(phuQuoc.some((item) => item.name === "Dinh Cậu Phú Quốc")).toBe(true);
+
+    const hoangSa = searchPlaces("hoang sa");
+    expect(hoangSa.some((item) => item.name === "Quần đảo Hoàng Sa (Việt Nam)")).toBe(true);
+  });
 });
 
 // ============================================================================

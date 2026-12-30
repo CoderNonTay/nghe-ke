@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nghe Kể — Bảng Phác Thảo Bản Đồ 3D &amp; Model Blender (Interactive Preview)</title>
+  <style>
+    :root {
+      --bg: #080b0f;
+      --surface: #12161d;
+      --surface-2: #181f29;
+      --border: #283240;
+      --text: #eae6df;
+      --muted: #9ca3af;
+      --cham: #2a5c55;
+      --cham-light: #8cbab2;
+      --amber: #f59e0b;
+      --amber-soft: #d9933b;
+      --crimson: #a83429;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #102022 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 20px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 4px; font-family: Georgia, serif; font-size: 24px; letter-spacing: 0.2px; }
+    .sub { color: var(--cham-light); font-size: 13px; margin: 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      padding: 9px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; transition: all 0.16s ease;
+    }
+    button:hover { border-color: var(--cham-light); }
+    button.active { background: var(--cham); border-color: var(--cham-light); color: #fff; }
+    .grid { display: grid; grid-template-columns: 410px 1fr; gap: 28px; align-items: start; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    /* Interactive Phone Preview */
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .phone {
+      position: relative; width: 390px; height: 780px; border-radius: 42px; overflow: hidden;
+      border: 3px solid #2f3947; background: #0b0f14; box-shadow: 0 28px 70px rgba(0,0,0,0.65);
+    }
+    .phone img.backdrop {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.25s ease;
+    }
+    .phone .top-bar {
+      position: absolute; top: 18px; left: 16px; right: 16px; height: 46px; border-radius: 23px;
+      background: rgba(18, 22, 29, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; z-index: 5;
+    }
+    .phone.day .top-bar { background: rgba(247, 243, 232, 0.9); border-color: rgba(143, 93, 30, 0.28); color: #1f2328; }
+    .pill-title { font-size: 13px; font-weight: 700; }
+    .pill-sub { font-size: 10px; color: var(--cham-light); }
+    .phone.day .pill-sub { color: var(--cham); }
+    .badge-3d { background: var(--cham); color: #fff; font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+
+    .right-rail {
+      position: absolute; right: 14px; top: 82px; display: flex; flex-direction: column; gap: 8px;
+      padding: 10px 7px; border-radius: 22px; background: rgba(18, 22, 29, 0.86); border: 1px solid rgba(255,255,255,0.12);
+      z-index: 5; font-size: 10px; text-align: center; color: var(--text);
+    }
+    .phone.day .right-rail { background: rgba(247, 243, 232, 0.92); color: #1f2328; border-color: rgba(143, 93, 30, 0.25); }
+    .rail-btn { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,0.06); font-weight: 700; }
+
+    .bottom-fade {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 250px;
+      background: linear-gradient(to bottom, rgba(12,16,22,0), rgba(12,16,22,0.92) 45%, rgba(9,12,17,0.99));
+      z-index: 4;
+    }
+    .phone.day .bottom-fade {
+      background: linear-gradient(to bottom, rgba(247,243,232,0), rgba(247,243,232,0.92) 45%, rgba(239,232,214,0.99));
+    }
+    .story-rail {
+      position: absolute; left: 16px; right: 16px; bottom: 92px; z-index: 6;
+      display: flex; gap: 10px; overflow: hidden;
+    }
+    .story-card {
+      flex: 0 0 245px; padding: 12px 14px; border-radius: 18px;
+      background: rgba(22, 28, 36, 0.94); border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+    .phone.day .story-card { background: rgba(255, 253, 249, 0.95); border-color: rgba(154, 79, 18, 0.45); color: #1f2328; }
+    .story-card.dim { flex: 0 0 120px; border-color: rgba(255,255,255,0.12); opacity: 0.85; }
+    .tag { font-size: 10px; font-weight: 700; color: var(--amber); letter-spacing: 0.4px; }
+    .phone.day .tag { color: #9a4f12; }
+    .card-title { font-family: Georgia, serif; font-size: 14.5px; font-weight: 700; margin: 3px 0; }
+    .card-desc { font-size: 11px; color: var(--muted); margin: 0 0 8px; }
+    .phone.day .card-desc { color: #5b5f66; }
+    .gps-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 9.5px; font-weight: 700; background: rgba(42,92,85,0.4); color: var(--cham-light); }
+    .phone.day .gps-pill { background: rgba(42,92,85,0.15); color: var(--cham); }
+
+    .dock {
+      position: absolute; left: 16px; right: 16px; bottom: 18px; height: 58px; border-radius: 29px; z-index: 6;
+      background: rgba(18, 22, 29, 0.96); border: 1px solid rgba(255,255,255,0.12);
+      display: grid; align-items: center; text-align: center; padding: 0 8px; font-size: 10.5px; color: var(--muted);
+    }
+    .phone.day .dock { background: rgba(255, 253, 249, 0.96); border-color: #d9d0bd; color: #5b5f66; }
+    .dock.tabs-4 { grid-template-columns: repeat(4, 1fr); }
+    .dock.tabs-5 { grid-template-columns: repeat(5, 1fr); font-size: 9.5px; }
+    .dock .tab-active { background: rgba(42,92,85,0.35); border: 1px solid #4b7f78; color: #fff; border-radius: 22px; padding: 9px 4px; font-weight: 700; }
+    .phone.day .dock .tab-active { background: var(--cham); color: #fff; }
+
+    .sov-badge {
+      position: absolute; z-index: 6; background: rgba(18, 23, 30, 0.92); border: 1px solid rgba(245, 158, 11, 0.65);
+      border-radius: 8px; padding: 4px 8px; font-size: 9.5px; font-weight: 700; color: #eae6df; pointer-events: none;
+    }
+
+    /* Right Panel */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 18px; }
+    .panel h2 { margin: 0 0 12px; font-size: 16px; color: var(--amber); }
+    .asset-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); display: block; }
+    .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .meta-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .meta-box strong { display: block; font-size: 12.5px; color: var(--text); margin-bottom: 2px; }
+    .meta-box span { font-size: 11.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Nghe Kể — Bảng Phác Thảo 3D Map &amp; Blender Models (v2.0)</h1>
+        <p class="sub">Đêm Sơn Mài / Giấy Dó / Chàm · Tạm bỏ AR · Dùng thử chuyển đổi cảnh &amp; thanh tab trực tiếp (0% GPU)</p>
+      </div>
+      <div class="controls">
+        <button class="active" onclick="setScene('hanoi-night', this)">1. Hồ Gươm 3D (Đêm)</button>
+        <button onclick="setScene('hanoi-day', this)">2. Hồ Gươm 3D (Giấy Dó)</button>
+        <button onclick="setScene('vietnam', this)">3. Sa bàn 3D Việt Nam</button>
+        <button id="dockToggle" onclick="toggleDock()">Đang xem: 4 Tab (Bấm thử 5 Tab)</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="phone-wrap">
+        <div id="phone" class="phone">
+          <img id="backdrop" class="backdrop" src="./concepts/01-hanoi-3d-night.jpg" alt="3D Map Concept" />
+          <div class="top-bar">
+            <div>
+              <div id="topTitle" class="pill-title">Phố Cổ Hà Nội</div>
+              <div id="topSub" class="pill-sub">Canh Hai · 14 truyện quanh bạn</div>
+            </div>
+            <span class="badge-3d">3D · 60°</span>
+          </div>
+
+          <div class="right-rail">
+            <div class="rail-btn" title="La bàn 3D">N</div>
+            <div class="rail-btn" title="Sa bàn 34 tỉnh">VN</div>
+            <div class="rail-btn" title="Vị trí GPS">◎</div>
+          </div>
+
+          <div id="sovHS" class="sov-badge" style="display:none; right: 16px; top: 380px;">Quần đảo Hoàng Sa (VN)</div>
+          <div id="sovTS" class="sov-badge" style="display:none; right: 16px; top: 535px;">Quần đảo Trường Sa (VN)</div>
+
+          <div class="bottom-fade"></div>
+
+          <div id="storyRail" class="story-rail">
+            <div class="story-card">
+              <div class="tag">VĂN HÓA · CÁCH 120M</div>
+              <div class="card-title">Đêm sương bên Tháp Rùa</div>
+              <p class="card-desc">Ánh đèn dầu phản chiếu mặt hồ canh ba và lời kể bên gò Rùa...</p>
+              <span class="gps-pill">Mở miễn phí (GPS) · 0đ</span>
+            </div>
+            <div class="story-card dim">
+              <div class="tag">BÍ ẨN · 340M</div>
+              <div class="card-title">Ngõ Phất Lộc</div>
+              <p class="card-desc">Tiếng rao khuya...</p>
+            </div>
+          </div>
+
+          <div id="dock" class="dock tabs-4">
+            <div class="tab-active">Bản Đồ 3D</div>
+            <div>Dòng Chảy</div>
+            <div>Kể Chuyện</div>
+            <div>Hành Trình</div>
+          </div>
+        </div>
+        <small style="color: var(--muted);">Khung thử nghiệm 390×780 — Tỉ lệ khung 3D hiển thị &gt; 90% màn hình, không còn ngăn kéo che bản đồ</small>
+      </div>
+
+      <div>
+        <div class="panel">
+          <h2>Bộ 6 Model 3D Mục Tiêu Dựng Trong Blender (.GLB + Draco)</h2>
+          <img class="asset-img" src="./concepts/04-blender-landmarks-sheet.jpg" alt="Blender 3D Landmarks Sheet" />
+          <div class="meta-grid">
+            <div class="meta-box"><strong>1. Tháp Rùa (Mẫu đợt 1)</strong><span>~5.500 tris · &lt; 280 KB · Đá rêu + đèn ấm</span></div>
+            <div class="meta-box"><strong>2. Ngọ Môn Huế</strong><span>~7.500 tris · Dựng chuẩn 5 cửa vòm</span></div>
+            <div class="meta-box"><strong>3. Cầu Rồng Đà Nẵng</strong><span>~6.000 tris · Đồng vàng cổ trên sông Hàn</span></div>
+            <div class="meta-box"><strong>4. Chùa Cầu Hội An</strong><span>~5.800 tris · Ngói âm dương + đèn hiên</span></div>
+            <div class="meta-box"><strong>5. Bến Nhà Rồng</strong><span>~6.500 tris · Vòm cổ + lưỡng long mái</span></div>
+            <div class="meta-box"><strong>6. Đèn Lồng &amp; Hải Đăng</strong><span>~2.800–3.200 tris · Biển Đông &amp; điểm truyện</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Bản Vẽ Vector 5 Khung (File .SVG Kéo-Thả Trực Tiếp Vào Figma)</h2>
+          <a href="./nghe-ke-3d-map-blueprint.svg" target="_blank" style="display:block;">
+            <img class="asset-img" src="./nghe-ke-3d-map-blueprint.svg" alt="Figma Importable Blueprint SVG" />
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let isFourTabs = true;
+    function setScene(mode, btn) {
+      document.querySelectorAll('.controls button:not(#dockToggle)').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const phone = document.getElementById('phone');
+      const img = document.getElementById('backdrop');
+      const title = document.getElementById('topTitle');
+      const sub = document.getElementById('topSub');
+      const sovHS = document.getElementById('sovHS');
+      const sovTS = document.getElementById('sovTS');
+      phone.classList.remove('day');
+      sovHS.style.display = 'none';
+      sovTS.style.display = 'none';
+      if (mode === 'hanoi-night') {
+        img.src = './concepts/01-hanoi-3d-night.jpg';
+        title.textContent = 'Phố Cổ Hà Nội';
+        sub.textContent = 'Canh Hai · 14 truyện quanh bạn';
+      } else if (mode === 'hanoi-day') {
+        phone.classList.add('day');
+        img.src = './concepts/02-hanoi-3d-day.jpg';
+        title.textContent = 'Phố Cổ Hà Nội';
+        sub.textContent = 'Chế độ Giấy Dó · 14 truyện quanh bạn';
+      } else {
+        img.src = './concepts/03-vietnam-3d-overview.jpg';
+        title.textContent = 'Sa bàn Việt Nam · 34 Tỉnh/Thành';
+        sub.textContent = 'Đã thắp sáng 6/34 tỉnh · 400 truyện';
+        sovHS.style.display = 'block';
+        sovTS.style.display = 'block';
+      }
+    }
+    function toggleDock() {
+      isFourTabs = !isFourTabs;
+      const dock = document.getElementById('dock');
+      const btn = document.getElementById('dockToggle');
+      if (isFourTabs) {
+        dock.className = 'dock tabs-4';
+        dock.innerHTML = '<div class="tab-active">Bản Đồ 3D</div><div>Dòng Chảy</div><div>Kể Chuyện</div><div>Hành Trình</div>';
+        btn.textContent = 'Đang xem: 4 Tab (Bấm thử 5 Tab)';
+      } else {
+        dock.className = 'dock tabs-5';
+        dock.innerHTML = '<div class="tab-active">Bản Đồ</div><div>Dòng Chảy</div><div>Kể Chuyện</div><div>Ký Ức</div><div>Hồ Sơ</div>';
+        btn.textContent = 'Đang xem: 5 Tab (Bấm thử 4 Tab)';
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,5 +1,10 @@
 import { createMMKV, type MMKV } from "react-native-mmkv";
-import { type AppStorage, createStorage, type KeyValueStore } from "./key-value-storage";
+import {
+  type AppStorage,
+  createMemoryKeyValueStore,
+  createStorage,
+  type KeyValueStore,
+} from "./key-value-storage";
 
 /**
  * Kho lưu cặp khóa-giá trị trên MMKV v4 cho cài đặt giao diện và bản nháp (docs/10 KT-13).
@@ -22,32 +27,39 @@ export type { AppStorage, KeyValueStore } from "./key-value-storage";
 const STORAGE_ID = "nghe-ke.app";
 
 let mmkvInstance: MMKV | null = null;
+let fallbackStore: KeyValueStore | null = null;
 
-function getMmkv(): MMKV {
-  if (mmkvInstance === null) {
-    mmkvInstance = createMMKV({ id: STORAGE_ID });
+function getBackingStore(): KeyValueStore {
+  if (fallbackStore !== null) return fallbackStore;
+  try {
+    if (mmkvInstance === null) {
+      mmkvInstance = createMMKV({ id: STORAGE_ID });
+    }
+    return mmkvInstance;
+  } catch {
+    fallbackStore = createMemoryKeyValueStore();
+    return fallbackStore;
   }
-  return mmkvInstance;
 }
 
 const mmkvStore: KeyValueStore = {
   set(key, value) {
-    getMmkv().set(key, value);
+    getBackingStore().set(key, value);
   },
   getString(key) {
-    return getMmkv().getString(key);
+    return getBackingStore().getString(key);
   },
   getNumber(key) {
-    return getMmkv().getNumber(key);
+    return getBackingStore().getNumber(key);
   },
   getBoolean(key) {
-    return getMmkv().getBoolean(key);
+    return getBackingStore().getBoolean(key);
   },
   contains(key) {
-    return getMmkv().contains(key);
+    return getBackingStore().contains(key);
   },
   remove(key) {
-    return getMmkv().remove(key);
+    return getBackingStore().remove(key);
   },
 };
 

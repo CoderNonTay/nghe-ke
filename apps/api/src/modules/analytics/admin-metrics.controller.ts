@@ -19,8 +19,8 @@ interface HttpResponseLike {
 }
 
 /**
- * Endpoint chỉ số vận hành & Sao Bắc Đẩu cho trang Admin (`GET /admin/metrics`, docs/06 mục 5.6 & docs/15 S6-04).
- * Yêu cầu vai trò `ADMIN` hoặc `MODERATOR`; nếu `ADMIN_TOTP_SECRET` được cấu hình thì kiểm tra thêm TOTP / phiên 8 giờ.
+ * Endpoint chỉ số vận hành & Sao Bắc Đẩu cho trang Admin (`GET /admin/metrics`, docs/06 mục 5.6, docs/15 S6-04 & TECH-P0-07).
+ * Yêu cầu vai trò `ADMIN` (Phase 1A Solo Founder) và xác thực 2FA TOTP / phiên 8 giờ.
  */
 @Controller("/admin")
 export class AdminMetricsController {
@@ -45,11 +45,8 @@ export class AdminMetricsController {
   ) {
     res.setHeader("Cache-Control", "private, no-store");
     const actor = await requireAuthenticatedActor(this.db, this.actorResolver, req);
-    if (actor.role !== "ADMIN" && actor.role !== "MODERATOR") {
-      throw new AppError(
-        "FORBIDDEN",
-        "Chỉ quản trị viên hoặc kiểm duyệt viên mới được xem bảng chỉ số.",
-      );
+    if (actor.role !== "ADMIN") {
+      throw new AppError("FORBIDDEN", "Chỉ quản trị viên mới được xem bảng chỉ số.");
     }
     this.adminTotp.assertRequestAuthorized(actor.id, req);
     return this.analyticsService.getAdminMetrics();

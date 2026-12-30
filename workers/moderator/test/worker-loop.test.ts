@@ -92,8 +92,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embedding", () => {
-  it("chạy đúng thứ tự: Pha 1 embed toàn lô (gồm backfill) → xả bge-m3 (keep_alive: 0) → Pha 2 LLM (bài >1800 từ dùng num_ctx=12288) → xả LLM (keep_alive: 0)", async () => {
+describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha (3 bước) VRAM-safe, Pha 2B Jev & bù embedding", () => {
+  it("chạy đúng thứ tự: Pha 1 embed toàn lô → xả bge-m3 → Pha 2A + Pha 2B Jev (chỉ khi D1=APPROVE, gửi tier_flags) → xả LLM", async () => {
     const backfill = makeBackfillCandidate();
     const shortJob = makeLeasedJob({ title: "Bài ngắn 400 từ", wordCount: 400 });
     const longJob = makeLeasedJob({ title: "Bài dài 2.100 từ", wordCount: 2100 });
@@ -101,12 +101,14 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
     const events: string[] = [];
     const seenChatBodies: Array<{
       model: string;
-      options: { temperature: number; num_ctx: number };
-      format: { required?: string[] };
+      logprobs?: boolean;
+      top_logprobs?: number;
+      options: { temperature: number; num_ctx: number; num_predict?: number };
+      format?: { required?: string[] };
       messages: Array<{ role: string; content: string }>;
     }> = [];
     const seenSecretHeaders: string[] = [];
-    const submittedJobIds: string[] = [];
+    const submittedPayloads: Array<{ job_id: string; tier_flags?: string[] }> = [];
 
     const fetchStub = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -167,13 +169,37 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
       if (url.endsWith("/api/chat")) {
         const chatBody = parsedBody as {
           model: string;
-          options: { temperature: number; num_ctx: number };
-          format: { required?: string[] };
+          logprobs?: boolean;
+          top_logprobs?: number;
+          options: { temperature: number; num_ctx: number; num_predict?: number };
+          format?: { required?: string[] };
           messages: Array<{ role: string; content: string }>;
         };
         seenChatBodies.push(chatBody);
         const lastMsg = chatBody.messages.at(-1)?.content ?? "";
         const tag = lastMsg.includes(shortJob.input.title) ? "short" : "long";
+        if (chatBody.logprobs) {
+          events.push(`ollama:jev:${chatBody.model}:${tag}:ctx=${chatBody.options.num_ctx}`);
+          // Trả xác suất rủi ro cao cho shortJob để kiểm chứng worker gửi `tier_flags: ["calibration_uncertain"]`.
+          return new Response(
+            JSON.stringify({
+              message: { content: "B" },
+              prompt_eval_count: 420,
+              logprobs: [
+                {
+                  token: "B",
+                  logprob: Math.log(0.85),
+                  top_logprobs: [
+                    { token: "B", logprob: Math.log(0.85) },
+                    { token: "A", logprob: Math.log(0.1) },
+                    { token: "C", logprob: Math.log(0.05) },
+                  ],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
         events.push(`ollama:chat:${chatBody.model}:${tag}:ctx=${chatBody.options.num_ctx}`);
         return new Response(
           JSON.stringify({
@@ -187,7 +213,10 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
       if (url.endsWith("/internal/moderation-worker/submit-result")) {
         seenSecretHeaders.push(headers["X-Worker-Secret-Key"] ?? "");
         const jobId = String(parsedBody.job_id);
-        submittedJobIds.push(jobId);
+        submittedPayloads.push({
+          job_id: jobId,
+          ...(Array.isArray(parsedBody.tier_flags) ? { tier_flags: parsedBody.tier_flags as string[] } : {}),
+        });
         const tag = jobId === shortJob.job_id ? "short" : "long";
         events.push(`api:submit-result:${tag}`);
         return new Response(
@@ -233,8 +262,8 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
       hadWork: true,
     });
 
-    // Kiểm tra CHÍNH XÁC thứ tự 2 pha:
-    // Toàn bộ Pha 1 (backfill + short + long) → xả bge-m3 → toàn bộ Pha 2 (short ctx=8192, long ctx=12288) → xả LLM!
+    // Kiểm tra CHÍNH XÁC thứ tự Pha 1 → xả bge-m3 → Pha 2A (short) → Pha 2B Jev (short, D1=APPROVE) →
+    // submit-result (kèm tier_flags) → Pha 2A (long, max_similarity=0.95 → D1=REJECT nên BỎ QUA Pha 2B!) → xả LLM!
     expect(events).toEqual([
       "api:lease-batch",
       "ollama:embed:bge-m3:backfill",
@@ -245,6 +274,7 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
       "api:similarity:long",
       "ollama:unload:bge-m3:keep_alive=0",
       "ollama:chat:ngheke-moderator:short:ctx=8192",
+      "ollama:jev:ngheke-moderator:short:ctx=8192",
       "api:submit-result:short",
       "ollama:chat:ngheke-moderator:long:ctx=12288",
       "api:submit-result:long",
@@ -255,15 +285,24 @@ describe("@nghe-ke/moderator — S4-04 vòng lặp 2 pha VRAM-safe & bù embeddi
     expect(seenSecretHeaders.length).toBe(6);
     expect(seenSecretHeaders.every((h) => h === "secret-64-chars-test-key")).toBe(true);
 
-    // Kiểm tra tham số /api/chat: temperature = 0, format có đủ 10 trường schema, prompt gắn đúng max_similarity từ Pha 1.
-    expect(seenChatBodies).toHaveLength(2);
+    // Kiểm tra 3 lượt /api/chat: Pha 2A (short) → Pha 2B Jev (short, không format) → Pha 2A (long, bỏ qua Pha 2B vì trùng 0.95)
+    expect(seenChatBodies).toHaveLength(3);
     expect(seenChatBodies[0]?.options).toEqual({ temperature: 0, num_ctx: 8192 });
-    expect(seenChatBodies[0]?.format.required).toHaveLength(10);
+    expect(seenChatBodies[0]?.format?.required).toHaveLength(10);
     expect(seenChatBodies[0]?.messages.at(-1)?.content).toContain("0.14");
 
-    expect(seenChatBodies[1]?.options).toEqual({ temperature: 0, num_ctx: 12288 });
-    expect(seenChatBodies[1]?.messages.at(-1)?.content).toContain("0.95");
-    expect(submittedJobIds).toEqual([shortJob.job_id, longJob.job_id]);
+    expect(seenChatBodies[1]?.logprobs).toBe(true);
+    expect(seenChatBodies[1]?.top_logprobs).toBe(20);
+    expect(seenChatBodies[1]?.format).toBeUndefined();
+    expect(seenChatBodies[1]?.options).toEqual({ temperature: 0, num_ctx: 8192, num_predict: 1 });
+
+    expect(seenChatBodies[2]?.options).toEqual({ temperature: 0, num_ctx: 12288 });
+    expect(seenChatBodies[2]?.messages.at(-1)?.content).toContain("0.95");
+
+    expect(submittedPayloads).toEqual([
+      { job_id: shortJob.job_id, tier_flags: ["calibration_uncertain"] },
+      { job_id: longJob.job_id },
+    ]);
   });
 
   it("chặn nộp kết quả (KHÔNG gọi submit-result) khi prompt_eval_count > num_ctx - 512 và vẫn xử lý bài còn lại + xả VRAM", async () => {

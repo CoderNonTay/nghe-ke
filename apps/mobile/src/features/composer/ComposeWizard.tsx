@@ -17,7 +17,6 @@ import {
   type AppStateStatus,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,7 +24,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AnimatedProgressBar } from "../../components/SpringReveal";
+import { TactilePressable } from "../../components/TactilePressable";
 import { ApiClientError } from "../../lib/api-client";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import {
   COMPOSE_DRAFT_AUTOSAVE_INTERVAL_MS,
@@ -211,6 +213,7 @@ export function ComposeWizard({
   onSubmit,
 }: ComposeWizardProps) {
   const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
   const [draft, setDraft] = useState<StoryComposeDraftInput>(() => createEmptyComposeDraft());
@@ -218,6 +221,9 @@ export function ComposeWizard({
     draftStore.loadDraft(ownerUserId),
   );
   const [provinceQuery, setProvinceQuery] = useState("");
+  const [fuzzyRadiusPreviewM, setFuzzyRadiusPreviewM] = useState<number>(
+    BUSINESS_RULES.FUZZY_RADIUS_DEFAULT_M,
+  );
   const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -410,6 +416,9 @@ export function ComposeWizard({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.headerBlock}>
+            <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+              BIÊN TẬP THỰC ĐỊA
+            </Text>
             <Text style={[typography.heading, { color: colors.textPrimary }]}>Kể Chuyện Mới</Text>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
               {lastSavedLabel ?? "Tự động lưu nháp mỗi 5 giây trên thiết bị của bạn."}
@@ -420,7 +429,7 @@ export function ComposeWizard({
             <View
               style={[
                 styles.noticeCard,
-                { backgroundColor: colors.surface, borderColor: colors.primaryAccessible },
+                { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
               ]}
             >
               <Text style={[typography.label, { color: colors.primaryAccessible }]}>
@@ -437,7 +446,8 @@ export function ComposeWizard({
             <View
               style={[
                 styles.restoreCard,
-                { backgroundColor: colors.surface, borderColor: colors.primaryAccessible },
+                ELEVATION.card,
+                { backgroundColor: colors.surface, borderColor: layers.amberBorder },
               ]}
             >
               <Text style={[typography.bodySemiBold, { color: colors.textPrimary }]}>
@@ -449,7 +459,7 @@ export function ComposeWizard({
                   : `Đang viết dở tại Bước ${pendingSavedDraft.step}/3`}
               </Text>
               <View style={styles.rowActions}>
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Khôi phục bản nháp"
                   accessibilityRole="button"
                   onPress={handleRestoreDraft}
@@ -458,18 +468,18 @@ export function ComposeWizard({
                   <Text style={[typography.label, { color: primaryButtonTextColor }]}>
                     Khôi phục
                   </Text>
-                </Pressable>
-                <Pressable
+                </TactilePressable>
+                <TactilePressable
                   accessibilityLabel="Xóa bản nháp cũ và viết mới"
                   accessibilityRole="button"
                   onPress={handleDiscardSavedDraft}
                   style={[
                     styles.secondarySmallButton,
-                    { backgroundColor: colors.background, borderColor: colors.border },
+                    { backgroundColor: colors.background, borderColor: layers.hairline },
                   ]}
                 >
                   <Text style={[typography.label, { color: colors.textPrimary }]}>Viết mới</Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
           ) : null}
@@ -478,14 +488,14 @@ export function ComposeWizard({
             <View
               style={[
                 styles.noticeCard,
-                { backgroundColor: colors.surface, borderColor: colors.secondaryField },
+                { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
               ]}
             >
               <Text style={[typography.subheading, { color: colors.secondaryField }]}>
                 Đã gửi câu chuyện thành công
               </Text>
               <Text style={[typography.body, { color: colors.textPrimary }]}>
-                Cảm ơn bạn đã góp một lát cắt ký ức cho vùng đất này. Bài viết đang chờ kiểm duyệt —
+                Cảm ơn bạn đã góp một lát cắt ký ức cho vùng đất này. Bài viết đang chờ kiểm duyệt,
                 thường trong vòng {BUSINESS_RULES.MODERATION_SLA_HOURS} giờ.
               </Text>
             </View>
@@ -494,19 +504,19 @@ export function ComposeWizard({
           <View
             style={[
               styles.stepperBar,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              { backgroundColor: colors.surface, borderColor: layers.amberBorder },
             ]}
           >
             {(
               [
-                { id: 1 as ComposeStep, label: "1. Địa điểm" },
-                { id: 2 as ComposeStep, label: "2. Nguồn gốc" },
-                { id: 3 as ComposeStep, label: "3. Viết bài" },
+                { id: 1 as ComposeStep, label: "1. Vùng mờ", done: report.step1Valid },
+                { id: 2 as ComposeStep, label: "2. Khai nguồn", done: report.step2Valid },
+                { id: 3 as ComposeStep, label: "3. Kể & Gửi", done: report.step3Valid },
               ] as const
             ).map((item) => {
               const active = draft.step === item.id;
               return (
-                <Pressable
+                <TactilePressable
                   accessibilityLabel={`Chuyển sang bước ${item.label}`}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
@@ -515,19 +525,30 @@ export function ComposeWizard({
                   style={[
                     styles.stepTab,
                     {
-                      backgroundColor: active ? colors.primaryAccessible : "transparent",
+                      backgroundColor: active
+                        ? colors.primaryAccessible
+                        : item.done
+                          ? layers.jadeTint
+                          : "transparent",
                     },
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
-                      typography.label,
-                      { color: active ? primaryButtonTextColor : colors.textPrimary },
+                      typography.caption,
+                      {
+                        color: active
+                          ? primaryButtonTextColor
+                          : item.done
+                            ? colors.secondaryField
+                            : colors.textPrimary,
+                      },
                     ]}
                   >
-                    {item.label}
+                    {item.done && !active ? `${item.label} ✓` : item.label}
                   </Text>
-                </Pressable>
+                </TactilePressable>
               );
             })}
           </View>
@@ -567,7 +588,7 @@ export function ComposeWizard({
                   {filteredProvinces.map((province) => {
                     const selected = province.code === draft.provinceCode;
                     return (
-                      <Pressable
+                      <TactilePressable
                         accessibilityLabel={`Chọn ${province.name}`}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
@@ -577,7 +598,7 @@ export function ComposeWizard({
                           styles.choiceChip,
                           {
                             backgroundColor: selected ? colors.primaryAccessible : colors.surface,
-                            borderColor: selected ? colors.primaryAccessible : colors.border,
+                            borderColor: selected ? colors.primaryAccessible : layers.hairline,
                           },
                         ]}
                       >
@@ -589,7 +610,7 @@ export function ComposeWizard({
                         >
                           {province.name}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     );
                   })}
                 </ScrollView>
@@ -665,17 +686,19 @@ export function ComposeWizard({
                 ).map((opt) => {
                   const selected = draft.locationType === opt.type;
                   return (
-                    <Pressable
+                    <TactilePressable
                       accessibilityLabel={opt.title}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
+                      feedback="tint"
                       key={opt.type}
                       onPress={() => updateDraft({ locationType: opt.type })}
                       style={[
                         styles.optionCard,
+                        ELEVATION.card,
                         {
-                          backgroundColor: colors.surface,
-                          borderColor: selected ? colors.primaryAccessible : colors.border,
+                          backgroundColor: selected ? layers.amberTint : colors.surface,
+                          borderColor: selected ? layers.amberBorder : layers.hairline,
                         },
                       ]}
                     >
@@ -686,7 +709,7 @@ export function ComposeWizard({
                       <Text style={[typography.caption, { color: colors.textMuted }]}>
                         {opt.desc}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   );
                 })}
 
@@ -694,18 +717,66 @@ export function ComposeWizard({
                   <View
                     style={[
                       styles.fuzzyPreviewCard,
-                      { backgroundColor: colors.surface, borderColor: colors.secondaryField },
+                      { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
                     ]}
                   >
-                    <View style={[styles.fuzzyCircle, { borderColor: colors.secondaryField }]}>
-                      <Text style={[typography.caption, { color: colors.secondaryField }]}>
-                        Vùng mờ ~{BUSINESS_RULES.FUZZY_RADIUS_DEFAULT_M}m
+                    <View
+                      style={[
+                        styles.fuzzyCircle,
+                        { backgroundColor: colors.surface, borderColor: layers.jadeBorder },
+                      ]}
+                    >
+                      <Text style={[typography.caption, styles.tabularNums, { color: colors.secondaryField }]}>
+                        Vùng mờ ~{fuzzyRadiusPreviewM}m
                       </Text>
                     </View>
-                    <Text style={[typography.caption, styles.flex, { color: colors.textPrimary }]}>
-                      Độc giả chỉ thấy vòng tròn khu vực này; điểm gốc câu chuyện không bao giờ hiển
-                      thị công khai.
-                    </Text>
+                    <View style={styles.fuzzyRightCol}>
+                      <Text style={[typography.caption, { color: colors.textPrimary }]}>
+                        Độc giả chỉ thấy vòng tròn khu vực này; điểm gốc câu chuyện không bao giờ
+                        hiển thị công khai.
+                      </Text>
+                      <View style={styles.radiusChipsRow}>
+                        {([
+                          BUSINESS_RULES.FUZZY_RADIUS_DEFAULT_M,
+                          400,
+                          BUSINESS_RULES.FUZZY_RADIUS_MAX_M,
+                        ] as const).map((radiusOpt) => {
+                          const selectedRadius = fuzzyRadiusPreviewM === radiusOpt;
+                          return (
+                            <TactilePressable
+                              accessibilityLabel={`Chọn bán kính vùng mờ ${radiusOpt} mét`}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: selectedRadius }}
+                              key={radiusOpt}
+                              onPress={() => setFuzzyRadiusPreviewM(radiusOpt)}
+                              style={[
+                                styles.radiusChip,
+                                {
+                                  backgroundColor: selectedRadius
+                                    ? colors.secondaryField
+                                    : colors.surface,
+                                  borderColor: selectedRadius
+                                    ? colors.secondaryField
+                                    : layers.jadeBorder,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  typography.caption,
+                                  styles.tabularNums,
+                                  {
+                                    color: selectedRadius ? "#FFFFFF" : colors.secondaryField,
+                                  },
+                                ]}
+                              >
+                                {radiusOpt}m
+                              </Text>
+                            </TactilePressable>
+                          );
+                        })}
+                      </View>
+                    </View>
                   </View>
                 ) : null}
               </View>
@@ -716,7 +787,7 @@ export function ComposeWizard({
                 </Text>
               ) : null}
 
-              <Pressable
+              <TactilePressable
                 accessibilityLabel="Sang bước 2 chọn nguồn gốc câu chuyện"
                 accessibilityRole="button"
                 disabled={!report.step1Valid}
@@ -725,14 +796,13 @@ export function ComposeWizard({
                   styles.primaryButton,
                   {
                     backgroundColor: colors.primaryAccessible,
-                    opacity: report.step1Valid ? 1 : 0.45,
                   },
                 ]}
               >
                 <Text style={[typography.button, { color: primaryButtonTextColor }]}>
                   Tiếp tục · Nguồn gốc
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           ) : draft.step === 2 ? (
             <View style={styles.stepBody}>
@@ -743,17 +813,19 @@ export function ComposeWizard({
               {ORIGIN_OPTIONS.map((opt) => {
                 const selected = draft.originDeclaration === opt.value;
                 return (
-                  <Pressable
+                  <TactilePressable
                     accessibilityLabel={opt.title}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
+                    feedback="tint"
                     key={opt.value}
                     onPress={() => updateDraft({ originDeclaration: opt.value })}
                     style={[
                       styles.optionCard,
+                      ELEVATION.card,
                       {
-                        backgroundColor: colors.surface,
-                        borderColor: selected ? colors.primaryAccessible : colors.border,
+                        backgroundColor: selected ? layers.amberTint : colors.surface,
+                        borderColor: selected ? layers.amberBorder : layers.hairline,
                       },
                     ]}
                   >
@@ -764,7 +836,7 @@ export function ComposeWizard({
                     <Text style={[typography.caption, { color: colors.textMuted }]}>
                       {opt.description}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
 
@@ -808,18 +880,18 @@ export function ComposeWizard({
               ) : null}
 
               <View style={styles.rowActions}>
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Quay lại bước 1"
                   accessibilityRole="button"
                   onPress={() => setStep(1)}
                   style={[
                     styles.secondaryButton,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    { backgroundColor: colors.surface, borderColor: layers.hairline },
                   ]}
                 >
                   <Text style={[typography.button, { color: colors.textPrimary }]}>Quay lại</Text>
-                </Pressable>
-                <Pressable
+                </TactilePressable>
+                <TactilePressable
                   accessibilityLabel="Sang bước 3 viết nội dung"
                   accessibilityRole="button"
                   disabled={!report.step2Valid}
@@ -828,14 +900,13 @@ export function ComposeWizard({
                     styles.primaryButtonFlex,
                     {
                       backgroundColor: colors.primaryAccessible,
-                      opacity: report.step2Valid ? 1 : 0.45,
                     },
                   ]}
                 >
                   <Text style={[typography.button, { color: primaryButtonTextColor }]}>
                     Tiếp tục · Viết bài
                   </Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
           ) : (
@@ -850,7 +921,7 @@ export function ComposeWizard({
                   {CATEGORY_OPTIONS.map((cat) => {
                     const selected = draft.category === cat.value;
                     return (
-                      <Pressable
+                      <TactilePressable
                         accessibilityLabel={cat.label}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
@@ -860,7 +931,7 @@ export function ComposeWizard({
                           styles.choiceChip,
                           {
                             backgroundColor: selected ? colors.primaryAccessible : colors.surface,
-                            borderColor: selected ? colors.primaryAccessible : colors.border,
+                            borderColor: selected ? colors.primaryAccessible : layers.hairline,
                           },
                         ]}
                       >
@@ -872,7 +943,7 @@ export function ComposeWizard({
                         >
                           {cat.label}
                         </Text>
-                      </Pressable>
+                      </TactilePressable>
                     );
                   })}
                 </View>
@@ -886,6 +957,7 @@ export function ComposeWizard({
                   <Text
                     style={[
                       typography.caption,
+                      styles.tabularNums,
                       {
                         color:
                           report.titleLength > BUSINESS_RULES.STORY_TITLE_MAX_CHARS
@@ -909,7 +981,7 @@ export function ComposeWizard({
                     {
                       color: colors.textPrimary,
                       backgroundColor: colors.surface,
-                      borderColor: report.titleError !== null ? colors.alertMystery : colors.border,
+                      borderColor: report.titleError !== null ? colors.alertMystery : layers.hairline,
                     },
                   ]}
                   value={draft.title}
@@ -929,6 +1001,7 @@ export function ComposeWizard({
                   <Text
                     style={[
                       typography.caption,
+                      styles.tabularNums,
                       {
                         color:
                           report.bodyError !== null
@@ -941,6 +1014,19 @@ export function ComposeWizard({
                     {BUSINESS_RULES.STORY_MAX_WORDS} từ
                   </Text>
                 </View>
+                <AnimatedProgressBar
+                  fillColor={
+                    report.wordCount >= BUSINESS_RULES.STORY_MIN_WORDS &&
+                    report.wordCount <= BUSINESS_RULES.STORY_MAX_WORDS
+                      ? colors.secondaryField
+                      : report.wordCount > BUSINESS_RULES.STORY_MAX_WORDS
+                        ? colors.alertMystery
+                        : colors.primaryAccessible
+                  }
+                  height={6}
+                  progress={Math.min(1, report.wordCount / BUSINESS_RULES.STORY_MIN_WORDS)}
+                  trackColor={layers.hairline}
+                />
                 <TextInput
                   accessibilityLabel="Nội dung câu chuyện"
                   multiline
@@ -957,7 +1043,7 @@ export function ComposeWizard({
                       borderColor:
                         report.tier1Issues.length > 0 || report.bodyError !== null
                           ? colors.alertMystery
-                          : colors.border,
+                          : layers.hairline,
                     },
                   ]}
                   textAlignVertical="top"
@@ -976,8 +1062,8 @@ export function ComposeWizard({
                   style={[
                     styles.tier1AlertBox,
                     {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.alertMystery,
+                      backgroundColor: layers.crimsonTint,
+                      borderColor: layers.crimsonBorder,
                     },
                   ]}
                 >
@@ -989,7 +1075,7 @@ export function ComposeWizard({
                       key={key}
                       style={[
                         styles.tier1IssueRow,
-                        { borderColor: colors.border, backgroundColor: colors.background },
+                        { borderColor: layers.hairline, backgroundColor: colors.background },
                       ]}
                     >
                       <Text style={[typography.bodySemiBold, { color: colors.alertMystery }]}>
@@ -1013,20 +1099,20 @@ export function ComposeWizard({
               ) : null}
 
               <View style={styles.rowActions}>
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Quay lại bước 2"
                   accessibilityRole="button"
                   disabled={submitting}
                   onPress={() => setStep(2)}
                   style={[
                     styles.secondaryButton,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    { backgroundColor: colors.surface, borderColor: layers.hairline },
                   ]}
                 >
                   <Text style={[typography.button, { color: colors.textPrimary }]}>Quay lại</Text>
-                </Pressable>
+                </TactilePressable>
 
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Gửi duyệt câu chuyện"
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !report.canSubmit || submitting, busy: submitting }}
@@ -1038,7 +1124,6 @@ export function ComposeWizard({
                     styles.primaryButtonFlex,
                     {
                       backgroundColor: colors.primaryAccessible,
-                      opacity: report.canSubmit && !submitting ? 1 : 0.45,
                     },
                   ]}
                 >
@@ -1049,7 +1134,7 @@ export function ComposeWizard({
                       Gửi duyệt
                     </Text>
                   )}
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
           )}
@@ -1068,37 +1153,54 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 20,
+    paddingBottom: 104,
     gap: 16,
   },
   headerBlock: {
     gap: 4,
   },
   noticeCard: {
-    borderRadius: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 14,
     gap: 6,
   },
   restoreCard: {
-    borderRadius: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
-    padding: 14,
+    padding: 16,
     gap: 10,
   },
   stepperBar: {
     flexDirection: "row",
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 4,
     gap: 4,
   },
   stepTab: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 6,
+  },
+  tabularNums: {
+    fontVariant: ["tabular-nums"],
+  },
+  wordMeterTrack: {
+    height: 4,
+    borderRadius: RADII.full,
+    overflow: "hidden",
+  },
+  wordMeterFill: {
+    height: "100%",
+    borderRadius: RADII.full,
   },
   stepBody: {
     gap: 14,
@@ -1114,21 +1216,24 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 46,
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   multilineSmall: {
     minHeight: 96,
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   storyBodyInput: {
     minHeight: 240,
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -1144,20 +1249,23 @@ const styles = StyleSheet.create({
   },
   choiceChip: {
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   optionCard: {
-    borderRadius: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 14,
     gap: 6,
   },
   fuzzyPreviewCard: {
-    borderRadius: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 12,
     flexDirection: "row",
@@ -1168,20 +1276,37 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     padding: 6,
   },
+  fuzzyRightCol: {
+    flex: 1,
+    gap: 8,
+  },
+  radiusChipsRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  radiusChip: {
+    minHeight: 34,
+    borderRadius: RADII.full,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   tier1AlertBox: {
-    borderRadius: 14,
-    borderWidth: 1.5,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: 1,
     padding: 14,
     gap: 10,
   },
   tier1IssueRow: {
-    borderRadius: 10,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 10,
     gap: 4,
@@ -1192,7 +1317,8 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -1200,14 +1326,16 @@ const styles = StyleSheet.create({
   primaryButtonFlex: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
   },
   secondaryButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -1216,7 +1344,8 @@ const styles = StyleSheet.create({
   primarySmallButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
@@ -1224,7 +1353,8 @@ const styles = StyleSheet.create({
   secondarySmallButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

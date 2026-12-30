@@ -12,7 +12,7 @@ import {
   type MapViewportBbox,
 } from "./useMapFilters";
 
-/** Khung camera khởi đầu ôm trọn đất liền + hai quần đảo Hoàng Sa & Trường Sa (docs/15 S2-01). */
+/** Khung camera toàn cảnh ôm trọn đất liền + hai quần đảo Hoàng Sa & Trường Sa (docs/15 S2-01). */
 export const DEFAULT_MAP_CAMERA = Object.freeze({
   center: [108.2, 16.0] as readonly [number, number],
   zoom: 5.2,
@@ -23,6 +23,43 @@ export const DEFAULT_MAP_CAMERA = Object.freeze({
     [119.5, 24.5] as readonly [number, number],
   ] as readonly [readonly [number, number], readonly [number, number]],
 });
+
+/** Góc nhìn khởi tạo tập trung vừa phải ở Hà Nội Cổ (zoom 12.2 — SPEC §5.3). */
+export const INITIAL_FOCUS_CAMERA = Object.freeze({
+  center: [105.8542, 21.0285] as readonly [number, number],
+  zoom: 12.2,
+  minZoom: DEFAULT_MAP_CAMERA.minZoom,
+  maxZoom: DEFAULT_MAP_CAMERA.maxZoom,
+  maxBounds: DEFAULT_MAP_CAMERA.maxBounds,
+});
+
+export interface MapCameraPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly lat: number;
+  readonly lng: number;
+  readonly zoom: number;
+  readonly isOverview?: boolean;
+}
+
+export const CITY_CAMERA_PRESETS: readonly MapCameraPreset[] = Object.freeze([
+  { id: "hanoi", label: "Hà Nội", lat: 21.0285, lng: 105.8542, zoom: 12.2 },
+  { id: "hue", label: "Huế", lat: 16.4637, lng: 107.5909, zoom: 12.4 },
+  { id: "danang", label: "Đà Nẵng", lat: 16.0544, lng: 108.2022, zoom: 12.2 },
+  { id: "hoian", label: "Hội An", lat: 15.8801, lng: 108.338, zoom: 13.4 },
+  { id: "dalat", label: "Đà Lạt", lat: 11.9404, lng: 108.4583, zoom: 12.4 },
+  { id: "hcm", label: "TP.HCM", lat: 10.7769, lng: 106.7009, zoom: 12.2 },
+  { id: "hoang-sa", label: "Hoàng Sa", lat: 16.5333, lng: 111.6167, zoom: 8.5 },
+  { id: "truong-sa", label: "Trường Sa", lat: 9.65, lng: 114.25, zoom: 8.5 },
+  {
+    id: "overview",
+    label: "Toàn cảnh VN",
+    lat: DEFAULT_MAP_CAMERA.center[1],
+    lng: DEFAULT_MAP_CAMERA.center[0],
+    zoom: DEFAULT_MAP_CAMERA.zoom,
+    isOverview: true,
+  },
+]);
 
 export const VIEWPORT_DEBOUNCE_MS = 250;
 

@@ -15,8 +15,10 @@
 | **4. Tùy biến tông màu *"Hoài Cổ Đương Đại"*** | ✅ Hỗ trợ custom style JSON với gói vector tile. | ✅ Toàn quyền chỉnh từng lớp đường, sông, công viên theo tông *Giấy Dó* (`#F7F3E8`) và *Đêm Phố Cổ* (`#121417`). | Hạn chế / phụ thuộc SDK độc quyền. |
 
 ### Kết luận kiến trúc bản đồ (`KT-03` chi tiết hóa)
-1. **Hiển thị bản đồ nền (`MapLibre`) ở Phase 1A**: Ưu tiên thử và dùng **Vector Tile của nhà cung cấp bản đồ trong nước** (TrackAsia / Goong / Vietmap), phủ cứng lớp `sovereignty-labels.geojson` ở trên cùng và giữ bộ lọc vùng Biển Đông. Nếu vượt 10.000 MAU hoặc chi phí vượt ngân sách `14` mục 2.2, chuyển sang **PMTiles tự chủ đặt trên Cloudflare R2** kèm script lọc chủ quyền ngay từ bước build `.pmtiles`.
-   - **Lý do thực tế cho Solo Founder**: Không phải tự xây và bảo trì pipeline Planetiler/OSM + build bộ glyph PBF tiếng Việt ở MVP, đồng thời giữ dữ liệu bản đồ và IP xem bản đồ trong nước ở Phase 1A.
+1. **Hiển thị bản đồ nền (`MapLibre`) ở Phase 1A**:
+   - **Bản thử nghiệm/Preview toàn quốc (`TD-62`)**: Dùng **Vector Tile chuẩn OpenMapTiles từ OpenFreeMap (`https://tiles.openfreemap.org/planet`)** miễn phí không cần API key, kết hợp **Custom Antique 3-Style JSON của riêng Nghe Kể** (7 tầng đường sá từ quốc lộ tới từng con ngõ, hẻm nhỏ, cầu, sông suối, công viên, tòa nhà & tên đường tiếng Việt từ zoom `4` tới `19`), **tắt hoàn toàn lớp biên giới biển/tranh chấp và nhãn hành chính ngoại lai của OSM**, và **phủ cứng GeoJSON 34 tỉnh/thành mới + lớp chủ quyền Hoàng Sa & Trường Sa của Nghe Kể ở trên cùng** (kèm lớp dự phòng ngoại tuyến `VietnamGeoMap2D`).
+   - **Khi phát hành thương mại chính thức Phase 1A (`TD-04`)**: Chuyển linh hoạt sang **Vector Tile của nhà cung cấp bản đồ trong nước** (TrackAsia / Goong / Vietmap) qua cùng lớp Custom Style JSON + phủ cứng `sovereignty-labels.geojson`. Nếu vượt 10.000 MAU hoặc chi phí vượt ngân sách `14` mục 2.2, chuyển sang **PMTiles tự chủ đặt trên Cloudflare R2** kèm script lọc chủ quyền ngay từ bước build `.pmtiles`.
+   - **Lý do thực tế cho Solo Founder**: Có ngay bản đồ chi tiết 100% từng con đường, con ngõ toàn Việt Nam ở `0 đ`, kiểm soát 100% chủ quyền Hoàng Sa/Trường Sa & 34 tỉnh/thành mới mà không phải tự vận hành hạ tầng Planetiler/tile server ở MVP.
 2. **Tìm kiếm địa danh lúc đăng truyện**: Gộp tìm kiếm nội bộ `34 tỉnh/thành + 3.321 phường/xã/đặc khu` (`wards.json`, tốn 0 đ) cho 90% thao tác; chỉ khi tác giả gõ tìm tên di tích cụ thể mới gọi API Geocoding của nhà cung cấp bản đồ trong nước (giới hạn tần suất chặt).
 
 ---

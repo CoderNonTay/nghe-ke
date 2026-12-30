@@ -12,3 +12,6 @@ Thumbs.db
 *.tsbuildinfo
 .tmp/
 .env.production
+apps/mobile/android/
+__pycache__/
+*.py[cod]

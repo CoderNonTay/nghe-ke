@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nghe Kể — Prototype Bản Đồ 3D Hướng B (Stylized Game Map · WYSIWYG)</title>
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
+  <style>
+    :root {
+      /* Giấy Dó (Light System Theme) — Zero AI glow, crisp matte architectural surfaces */
+      --bg: #f4efe2;
+      --surface: #fffdf9;
+      --surface-2: #f1eadb;
+      --border: #d8cfbc;
+      --text: #1c2024;
+      --muted: #5a5f66;
+      --cham: #2a5c55;
+      --cham-soft: #e0edeb;
+      --cham-text: #2a5c55;
+      --amber: #9a4f12;
+      --vermilion: #a83429;
+      --shadow: 0 6px 18px rgba(28, 32, 36, 0.12);
+      --dock-shadow: 0 10px 26px rgba(28, 32, 36, 0.14);
+    }
+    html[data-theme="night"] {
+      /* Đêm Sơn Mài (Dark System Theme) — Rich matte twilight slate, ZERO neon/glassmorphism AI slop */
+      --bg: #11161c;
+      --surface: #192028;
+      --surface-2: #222b36;
+      --border: #313c4a;
+      --text: #ede8e0;
+      --muted: #a0a9b4;
+      --cham: #397067;
+      --cham-soft: #1f3734;
+      --cham-text: #94c2ba;
+      --amber: #dfa045;
+      --vermilion: #cf4c3d;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --dock-shadow: 0 12px 30px rgba(0, 0, 0, 0.56);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .maplibregl-ctrl-attrib { display: none !important; }
+
+    /* Minimal Single-Line Top Bar — Never wraps on narrow phones */
+    .top-bar {
+      position: absolute; top: 14px; left: 14px; right: 14px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .place-pill {
+      pointer-events: auto; display: flex; align-items: center; gap: 8px;
+      height: 44px; padding: 0 13px; border-radius: 14px; min-width: 0;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      white-space: nowrap;
+    }
+    .place-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--cham); flex-shrink: 0;
+    }
+    .place-name {
+      font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .place-meta {
+      font-size: 11.5px; font-weight: 700; color: var(--cham-text);
+      padding-left: 8px; border-left: 1px solid var(--border);
+    }
+
+    .top-actions { pointer-events: auto; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .icon-btn {
+      height: 44px; min-width: 44px; padding: 0 11px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background-color 0.16s ease;
+    }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.active { background: var(--cham); border-color: var(--cham); color: #fff; }
+    .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    /* Right Tactile Rail */
+    .right-rail {
+      position: absolute; right: 14px; top: 70px; z-index: 10;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .rail-btn {
+      width: 44px; height: 44px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+    .rail-btn:active { transform: scale(0.95); }
+    .rail-btn.active { background: var(--cham); border-color: var(--cham); color: #fff; }
+
+    /* On-Map Projected Sovereignty Labels (Always crisp right next to Hoàng Sa & Trường Sa) */
+    .map-sov-tag {
+      position: absolute; z-index: 9; pointer-events: auto; cursor: pointer;
+      transform: translate(-50%, 10px);
+      padding: 4px 8px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      font-size: 10.5px; font-weight: 700; color: var(--text); white-space: nowrap;
+      display: none; align-items: center; gap: 5px;
+    }
+    .map-sov-tag .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--vermilion); flex-shrink: 0; }
+
+    /* Compact Horizontal Landmark Strip */
+    .quick-strip {
+      position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 10;
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+      scrollbar-width: none; transition: opacity 0.18s ease, transform 0.2s ease;
+    }
+    .quick-strip::-webkit-scrollbar { display: none; }
+    .quick-strip.hidden { opacity: 0; transform: translateY(14px); pointer-events: none; }
+    .spot-chip {
+      flex: 0 0 auto; height: 38px; padding: 0 13px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    }
+    .spot-chip .swatch { width: 8px; height: 8px; border-radius: 2px; }
+    .spot-chip.unlocked { border-color: var(--cham); }
+
+    /* Focused Landmark / Story Card — Solid matte editorial surface, ZERO AI stickers, ZERO glow */
+    .story-sheet {
+      position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 12;
+      max-width: 420px; margin: 0 auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      box-shadow: var(--dock-shadow); padding: 16px 18px;
+      transform: translateY(140%); opacity: 0; pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .story-sheet.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .cat-tag {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--cham-text); background: var(--cham-soft); padding: 4px 9px; border-radius: 8px;
+    }
+    .close-btn {
+      width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-size: 15px; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .story-title {
+      margin: 4px 0 6px; font-family: "Lora", Georgia, serif; font-size: 19px; font-weight: 700;
+      line-height: 1.25; color: var(--text);
+    }
+    .story-excerpt {
+      margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--muted);
+    }
+    .sheet-actions { display: flex; gap: 8px; }
+    .cta-primary {
+      flex: 1; height: 44px; border-radius: 12px; border: none;
+      background: var(--cham); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .cta-secondary {
+      height: 44px; padding: 0 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Clean Solid 4-Tab Bottom Navigation */
+    .bottom-dock {
+      position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 11;
+      max-width: 420px; margin: 0 auto; height: 58px; border-radius: 18px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--dock-shadow);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px;
+    }
+    .nav-item {
+      border: none; background: transparent; color: var(--muted); border-radius: 13px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-size: 10.5px; font-weight: 600; cursor: pointer;
+    }
+    .nav-item svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-item.active { background: var(--cham-soft); color: var(--cham-text); font-weight: 700; }
+
+    .proto-badge {
+      position: absolute; left: 14px; bottom: 136px; z-index: 8;
+      font-size: 10.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 8px; pointer-events: none; opacity: 0.92;
+    }
+    @media (max-width: 640px) { .proto-badge { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Minimal Single-Line Top Bar -->
+  <div class="top-bar">
+    <div class="place-pill">
+      <span class="place-dot"></span>
+      <span id="placeName" class="place-name">Hoàn Kiếm</span>
+      <span id="placeMeta" class="place-meta">3/6</span>
+    </div>
+    <div class="top-actions">
+      <button id="themeBtn" class="icon-btn" title="Theo theme máy · Bấm để đổi Sáng / Tối">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <span id="themeLabel">Sáng</span>
+      </button>
+      <button id="pitchBtn" class="icon-btn active" title="Nghiêng 3D 60° / Phẳng 2D">3D</button>
+    </div>
+  </div>
+
+  <!-- On-Map Sovereignty Labels positioned dynamically at Hoàng Sa & Trường Sa -->
+  <button id="sovTagHS" class="map-sov-tag" onclick="flyToPoint(111.6167, 16.5333, 7.6, 40, 0)">
+    <span class="dot"></span>Hoàng Sa (VN)
+  </button>
+  <button id="sovTagTS" class="map-sov-tag" onclick="flyToPoint(114.25, 9.65, 7.6, 40, 0)">
+    <span class="dot"></span>Trường Sa (VN)
+  </button>
+
+  <!-- Right Tactile Rail -->
+  <div class="right-rail">
+    <button id="compassBtn" class="rail-btn" title="Đưa về hướng Bắc">
+      <svg id="compassNeedle" width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#a83429"/>
+        <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="currentColor" opacity="0.55"/>
+      </svg>
+    </button>
+    <button id="scaleBtn" class="rail-btn" title="Chuyển Phố 3D ↔ Sa bàn Việt Nam 34 tỉnh">VN</button>
+    <button id="fogBtn" class="rail-btn active" title="Bật/tắt Sương Mù Khám Phá (Bump Hex Fog)">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="protoBadge" class="proto-badge">OSM thật · 13.199 khối nhà 3D · Kéo chuột phải để xoay 360°</div>
+
+  <!-- Quick Spot Chips -->
+  <div id="quickStrip" class="quick-strip"></div>
+
+  <!-- Focused Landmark / Story Card -->
+  <div id="storySheet" class="story-sheet">
+    <div class="sheet-head">
+      <span id="sheetCat" class="cat-tag">Văn hóa · 95 m</span>
+      <button class="close-btn" onclick="closeSheet()" aria-label="Đóng">×</button>
+    </div>
+    <h2 id="sheetTitle" class="story-title">Đêm sương bên Tháp Rùa</h2>
+    <p id="sheetExcerpt" class="story-excerpt"></p>
+    <div class="sheet-actions">
+      <button id="unlockBtn" class="cta-primary" onclick="unlockSelectedStory()">Mở bằng GPS · Tan sương mù (0đ)</button>
+      <button class="cta-secondary" onclick="orbitSelected()">Xoay 360°</button>
+    </div>
+  </div>
+
+  <!-- Clean Solid 4-Tab Bottom Navigation -->
+  <nav class="bottom-dock" aria-label="Điều hướng chính">
+    <button class="nav-item active">
+      <svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      <span>Bản Đồ 3D</span>
+    </button>
+    <button class="nav-item" onclick="showToast('Đang thử nghiệm lõi Bản Đồ 3D Hướng B')">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
+      <span>Dòng Chảy</span>
+    </button>
+    <button class="nav-item" onclick="showToast('Đang thử nghiệm lõi Bản Đồ 3D Hướng B')">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Kể Chuyện</span>
+    </button>
+    <button class="nav-item" onclick="toggleScale()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 10 16 8 14 14 8 16"/></svg>
+      <span>Hành Trình</span>
+    </button>
+  </nav>
+
+  <script src="./vendor/maplibre-gl.js"></script>
+  <script src="./vendor/three.min.js"></script>
+  <script src="./landmarks-3d.js"></script>
+  <script>
+    const HANOI_ANCHOR = [105.85228, 21.02789];
+    const VIETNAM_OVERVIEW_BOUNDS = [[101.8, 8.2], [115.6, 23.4]];
+
+    const STORIES = [
+      {
+        id: "thap-rua",
+        chip: "Tháp Rùa",
+        title: "Đêm sương bên Tháp Rùa",
+        place: "Gò Rùa · Hồ Hoàn Kiếm",
+        category: "CULTURE_HISTORY",
+        catLabel: "Văn hóa · 95 m",
+        lng: 105.85228,
+        lat: 21.02789,
+        bearing: -24,
+        zoom: 16.5,
+        pitch: 62,
+        unlocked: true,
+        radiusM: 290,
+        excerpt: "Người bán nước già đầu phố Hàng Khay vẫn kể, những đêm gió mùa đầu tiên về ngang hồ, ánh đèn từ ba cửa vòm gò Rùa lại rọi thẳng về phía bến thuyền cũ...",
+      },
+      {
+        id: "cau-the-huc",
+        chip: "Cầu Thê Húc",
+        title: "Nhịp cầu son đón nắng sớm",
+        place: "Cầu Thê Húc · Đền Ngọc Sơn",
+        category: "CULTURE_HISTORY",
+        catLabel: "Di sản · 180 m",
+        lng: 105.85272,
+        lat: 21.03071,
+        bearing: -38,
+        zoom: 16.4,
+        pitch: 62,
+        unlocked: true,
+        radiusM: 280,
+        excerpt: "Mười lăm nhịp gỗ sơn son cong mình về hướng mặt trời mọc. Dưới bóng cây đa cổ thụ bên Tháp Bút, câu đối cũ vẫn nhắc tên vị danh sĩ dựng cầu...",
+      },
+      {
+        id: "nha-tho-lon",
+        chip: "Nhà Thờ Lớn",
+        title: "Tiếng chuông bảy giờ phố Nhà Chung",
+        place: "Nhà Thờ Lớn Hà Nội",
+        category: "STREET_LIFE",
+        catLabel: "Phố phường · 360 m",
+        lng: 105.84890,
+        lat: 21.02875,
+        bearing: 42,
+        zoom: 16.3,
+        pitch: 60,
+        unlocked: false,
+        radiusM: 320,
+        excerpt: "Giữa khoảng sân gạch loang màu thời gian, hàng trà chanh vừa kê xong chiếc ghế nhựa đầu tiên thì năm quả chuông đồng trên tháp đôi cùng ngân vang...",
+      },
+      {
+        id: "o-quan-chuong",
+        chip: "Ô Quan Chưởng",
+        title: "Người gác cửa cuối cùng ở Ô Đông Hà",
+        place: "Ô Quan Chưởng · Hàng Chiếu",
+        category: "LEGEND_MYSTERY",
+        catLabel: "Bí ẩn · 740 m",
+        lng: 105.85482,
+        lat: 21.03652,
+        bearing: -18,
+        zoom: 16.5,
+        pitch: 62,
+        unlocked: false,
+        radiusM: 330,
+        excerpt: "Cánh cửa ô duy nhất còn sót lại của kinh thành Thăng Long xưa. Đêm muộn đi qua vòm gạch cũ, người phố Hàng Chiếu hay nhắc tấm bia đá cấm lính canh sách nhiễu...",
+      },
+      {
+        id: "ngo-phat-loc",
+        chip: "Ngõ Phất Lộc",
+        title: "Tiếng rao khuya trong ngõ Phất Lộc",
+        place: "Ngõ Phất Lộc · 36 Phố Phường",
+        category: "LEGEND_MYSTERY",
+        catLabel: "Bí ẩn · 520 m",
+        lng: 105.85355,
+        lat: 21.03425,
+        bearing: 16,
+        zoom: 16.2,
+        pitch: 60,
+        unlocked: false,
+        radiusM: 290,
+        excerpt: "Con ngõ ngoằn ngoèo nối từ Hàng Bạc ra bờ sông Hồng, nơi có ngôi miếu nhỏ giấu sau hai bức tường gạch rêu chỉ mở cửa vào mùng một...",
+      },
+      {
+        id: "vuon-hoa-ly-thai-to",
+        chip: "Vườn Lý Thái Tổ",
+        title: "Chiếc ghế đá thứ tư bên Bờ Hồ",
+        place: "Vườn hoa Lý Thái Tổ",
+        category: "STREET_LIFE",
+        catLabel: "Phố phường · 240 m",
+        lng: 105.85420,
+        lat: 21.02875,
+        bearing: -55,
+        zoom: 16.1,
+        pitch: 58,
+        unlocked: true,
+        radiusM: 260,
+        excerpt: "Mỗi sáng chủ nhật, hai ông cụ cờ tướng lại hẹn nhau dưới tán xà cừ phía đông hồ, giữ nguyên bàn cờ bỏ dở từ mùa thu năm bảy nhăm...",
+      },
+    ];
+
+    // 36 lush Monument Valley stylized lakeside trees framing Hoan Kiem & Ly Thai To park
+    const LAKESIDE_TREES = [
+      [105.8509, 21.0306], [105.8509, 21.0298], [105.8510, 21.0290], [105.8510, 21.0282],
+      [105.8511, 21.0274], [105.8513, 21.0266], [105.8517, 21.0260], [105.8522, 21.0257],
+      [105.8528, 21.0259], [105.8532, 21.0265], [105.8535, 21.0272], [105.8536, 21.0280],
+      [105.8537, 21.0288], [105.8538, 21.0296], [105.8537, 21.0304], [105.8535, 21.0312],
+      [105.8530, 21.0317], [105.8524, 21.0318], [105.8518, 21.0316], [105.8513, 21.0312],
+      [105.8540, 21.0280], [105.8544, 21.0284], [105.8545, 21.0291], [105.8541, 21.0296],
+      [105.8547, 21.0286], [105.8546, 21.0277], [105.8542, 21.0274], [105.8539, 21.0268],
+      [105.8521, 21.0309], [105.8526, 21.0305], [105.8520, 21.0304], [105.8525, 21.0310],
+      [105.8505, 21.0284], [105.8505, 21.0294], [105.8516, 21.0254], [105.8533, 21.0258],
+    ];
+
+    const params = new URLSearchParams(window.location.search);
+    const mqDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+    let themeMode = params.get("theme") === "night" || params.get("theme") === "day"
+      ? params.get("theme")
+      : (mqDark && mqDark.matches ? "night" : "day");
+    let themeAuto = !params.get("theme");
+    let isOverview = params.get("view") === "vietnam";
+    let is3D = true;
+    let fogEnabled = true;
+    let selectedStory = null;
+    let orbitAnimId = null;
+
+    let cachedData = null;
+    let map = null;
+    let threeLayerApi = null;
+
+    function applyDomTheme() {
+      document.documentElement.setAttribute("data-theme", themeMode);
+      const lbl = document.getElementById("themeLabel");
+      if (lbl) {
+        lbl.textContent = themeMode === "night" ? "Tối" : "Sáng";
+      }
+    }
+
+    /**
+     * Chaikin corner-cutting smoothing (2 passes) on Hồ Hoàn Kiếm outer ring
+     * so the lake curve is graceful & architectural instead of a sharp 17-gon.
+     */
+    function smoothClosedRing(ring, passes = 2) {
+      let pts = ring.slice(0, ring.length - 1);
+      for (let p = 0; p < passes; p++) {
+        const next = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+          next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+        }
+        pts = next;
+      }
+      pts.push(pts[0]);
+      return pts;
+    }
+
+    function enhanceUrbanData(raw) {
+      return {
+        type: "FeatureCollection",
+        features: raw.features.map((f) => {
+          if (f.properties && f.properties.n && String(f.properties.n).includes("Hoàn Kiếm") && f.geometry.type === "Polygon") {
+            return {
+              ...f,
+              geometry: {
+                type: "Polygon",
+                coordinates: f.geometry.coordinates.map((ring, idx) =>
+                  idx === 0 ? smoothClosedRing(ring, 2) : smoothClosedRing(ring, 1),
+                ),
+              },
+            };
+          }
+          return f;
+        }),
+      };
+    }
+
+    /**
+     * Enrich 34 Vietnam provinces with stylized Monument Valley plateau elevations
+     * and explored-province highlights for the National 3D Relief Overview.
+     */
+    const EXPLORED_PROVINCES = new Set(["01", "46", "48", "79", "68", "92"]);
+    const MOUNTAIN_PROVINCES = new Set(["10", "11", "12", "14", "15", "04", "08", "20", "66", "68", "51"]);
+    function enhanceVietnam34(raw) {
+      return {
+        type: "FeatureCollection",
+        features: raw.features.map((f, idx) => {
+          const code = String(f.properties?.code || f.properties?.province_code || "");
+          const explored = EXPLORED_PROVINCES.has(code);
+          const mountain = MOUNTAIN_PROVINCES.has(code);
+          const elev = mountain ? 26000 : explored ? 18000 : 9000 + (idx % 4) * 3200;
+          return {
+            ...f,
+            properties: {
+              ...(f.properties || {}),
+              code,
+              explored: explored ? 1 : 0,
+              elev,
+            },
+          };
+        }),
+      };
+    }
+
+    /**
+     * Bump-Style Stylized Hexagonal Fog-of-War (ZERO overlapping GeoJSON holes / ZERO triangulation bugs!).
+     * Any hex tile within an UNLOCKED story radius disappears cleanly to reveal the 3D buildings underneath.
+     */
+    function buildHexFogGeoJson() {
+      const features = [];
+      const minLng = 105.838, maxLng = 105.866;
+      const minLat = 21.016, maxLat = 21.044;
+      const rMeters = 68;
+      const latRad = (21.03 * Math.PI) / 180;
+      const dLat = rMeters / 111320;
+      const dLng = rMeters / (111320 * Math.cos(latRad));
+      const stepLng = dLng * 1.54;
+      const stepLat = dLat * Math.sqrt(3) * 1.03;
+
+      const unlocked = STORIES.filter((s) => s.unlocked);
+
+      let col = 0;
+      for (let lng = minLng; lng <= maxLng; lng += stepLng, col++) {
+        const latOffset = (col % 2) * (stepLat / 2);
+        for (let lat = minLat + latOffset; lat <= maxLat; lat += stepLat) {
+          let cleared = false;
+          for (const s of unlocked) {
+            const dx = (lng - s.lng) * 111320 * Math.cos(latRad);
+            const dy = (lat - s.lat) * 111320;
+            if (dx * dx + dy * dy <= s.radiusM * s.radiusM) {
+              cleared = true;
+              break;
+            }
+          }
+          if (cleared) continue;
+
+          // Build crisp flat-top hexagon
+          const ring = [];
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            ring.push([lng + Math.cos(a) * dLng * 0.96, lat + Math.sin(a) * dLat * 0.96]);
+          }
+          ring.push(ring[0]);
+          features.push({
+            type: "Feature",
+            properties: { shade: (col + Math.round(lat * 1000)) % 3 },
+            geometry: { type: "Polygon", coordinates: [ring] },
+          });
+        }
+      }
+      return { type: "FeatureCollection", features };
+    }
+
+    function buildTrailGeoJson() {
+      return {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: STORIES.map((s) => [s.lng, s.lat]),
+            },
+          },
+        ],
+      };
+    }
+
+    function buildSovereigntyGeoJson() {
+      return {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: { id: "hs", name_vi: "Quần đảo Hoàng Sa (Việt Nam)" },
+            geometry: { type: "Point", coordinates: [111.6167, 16.5333] },
+          },
+          {
+            type: "Feature",
+            properties: { id: "ts", name_vi: "Quần đảo Trường Sa (Việt Nam)" },
+            geometry: { type: "Point", coordinates: [114.25, 9.65] },
+          },
+        ],
+      };
+    }
+
+    function buildStyle(mode, data) {
+      const isNight = mode === "night";
+      const c = isNight
+        ? {
+            sea: "#0f2329",
+            neighbor: "#151d25",
+            neighborLine: "#23303d",
+            land: "#171e26",
+            landExplored: "#274744",
+            provinceLine: "#314152",
+            park: "#1c3331",
+            parkStroke: "#2b4d49",
+            water: "#1c4b47",
+            waterStroke: "#396e67",
+            roadMajor: "#283240",
+            roadMinor: "#1e2631",
+            roadHistoric: "#2c323b",
+            roadCasing: "#10151c",
+            bOld: "#2e3947",
+            bFrench: "#364454",
+            bHeritage: "#5c4a3c",
+            bTall: "#27313d",
+            bFootprint: "#0f141a",
+            fog0: "#0d1218",
+            fog1: "#111820",
+            fog2: "#141d26",
+            fogEdge: "#21323b",
+            trail: "#dfa045",
+          }
+        : {
+            sea: "#2a5c55",
+            neighbor: "#ded6c4",
+            neighborLine: "#c7bea9",
+            land: "#f2ebdc",
+            landExplored: "#e0c89e",
+            provinceLine: "#c7bda6",
+            park: "#c4d6bf",
+            parkStroke: "#a4bba0",
+            water: "#2a5c55",
+            waterStroke: "#e4dcc8",
+            roadMajor: "#fffdf8",
+            roadMinor: "#e8dfd0",
+            roadHistoric: "#dfd3bc",
+            roadCasing: "#cfc3ac",
+            bOld: "#e2d0b2",
+            bFrench: "#efe5d1",
+            bHeritage: "#cb9067",
+            bTall: "#d4c6ac",
+            bFootprint: "#bfb298",
+            fog0: "#e9e1cf",
+            fog1: "#e3dac6",
+            fog2: "#eee7d8",
+            fogEdge: "#cfc5b0",
+            trail: "#b23e2e",
+          };
+
+      return {
+        version: 8,
+        sources: {
+          neighbors: { type: "geojson", data: data.neighbors },
+          vietnam34: { type: "geojson", data: data.vietnam34 },
+          urban: { type: "geojson", data: data.hanoi },
+          buildings: { type: "geojson", data: data.buildings },
+          fog: { type: "geojson", data: buildHexFogGeoJson() },
+          trail: { type: "geojson", data: buildTrailGeoJson() },
+          sovereignty: { type: "geojson", data: buildSovereigntyGeoJson() },
+        },
+        sky: isNight
+          ? {
+              "sky-color": "#0d161d",
+              "sky-horizon-blend": 0.45,
+              "horizon-color": "#1a2a33",
+              "horizon-fog-blend": 0.55,
+              "fog-color": "#141e26",
+              "fog-ground-blend": 0.28,
+            }
+          : {
+              "sky-color": "#dfd8c5",
+              "sky-horizon-blend": 0.4,
+              "horizon-color": "#f3ede0",
+              "horizon-fog-blend": 0.5,
+              "fog-color": "#efe8d9",
+              "fog-ground-blend": 0.25,
+            },
+        light: isNight
+          ? { anchor: "viewport", color: "#def0ed", intensity: 0.68, position: [1.35, 130, 44] }
+          : { anchor: "viewport", color: "#fff8eb", intensity: 0.54, position: [1.35, 132, 46] },
+        layers: [
+          { id: "bg-sea", type: "background", paint: { "background-color": c.sea } },
+          {
+            id: "neighbors-fill",
+            type: "fill",
+            source: "neighbors",
+            paint: { "fill-color": c.neighbor, "fill-outline-color": c.neighborLine },
+          },
+          // Flat land base for city zoom (>= 10)
+          {
+            id: "vietnam-land-base",
+            type: "fill",
+            source: "vietnam34",
+            paint: {
+              "fill-color": c.land,
+              "fill-outline-color": c.provinceLine,
+            },
+          },
+          // Stylized Monument Valley 3D Stepped Plateaus for Vietnam 34 Provinces at National Overview!
+          {
+            id: "vietnam-3d-relief",
+            type: "fill-extrusion",
+            source: "vietnam34",
+            maxzoom: 10.2,
+            paint: {
+              "fill-extrusion-color": [
+                "case",
+                ["==", ["get", "explored"], 1], c.landExplored,
+                c.land,
+              ],
+              "fill-extrusion-height": [
+                "interpolate", ["linear"], ["zoom"],
+                4.5, ["get", "elev"],
+                9.5, 0,
+              ],
+              "fill-extrusion-base": 0,
+              "fill-extrusion-opacity": 0.96,
+              "fill-extrusion-vertical-gradient": true,
+            },
+          },
+          {
+            id: "vietnam-borders",
+            type: "line",
+            source: "vietnam34",
+            paint: {
+              "line-color": c.provinceLine,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.9, 10, 1.4],
+            },
+          },
+          // Urban Parks
+          {
+            id: "urban-parks",
+            type: "fill",
+            source: "urban",
+            minzoom: 11,
+            filter: ["==", ["get", "k"], "park"],
+            paint: { "fill-color": c.park, "fill-outline-color": c.parkStroke },
+          },
+          // Urban Water (Smoothed Hồ Hoàn Kiếm, Hồ Tây, Sông Hồng)
+          {
+            id: "urban-water",
+            type: "fill",
+            source: "urban",
+            minzoom: 10.5,
+            filter: ["==", ["get", "k"], "water"],
+            paint: { "fill-color": c.water },
+          },
+          {
+            id: "urban-water-rim",
+            type: "line",
+            source: "urban",
+            minzoom: 12,
+            filter: ["==", ["get", "k"], "water"],
+            paint: { "line-color": c.waterStroke, "line-width": 3.0 },
+          },
+          // Streets
+          {
+            id: "road-minor-casing",
+            type: "line",
+            source: "urban",
+            minzoom: 13.5,
+            filter: ["in", ["get", "k"], ["literal", ["road_minor", "road_historic"]]],
+            paint: { "line-color": c.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 2.2, 17, 9.2] },
+          },
+          {
+            id: "road-minor",
+            type: "line",
+            source: "urban",
+            minzoom: 13.5,
+            filter: ["in", ["get", "k"], ["literal", ["road_minor", "road_historic"]]],
+            paint: {
+              "line-color": ["match", ["get", "k"], "road_historic", c.roadHistoric, c.roadMinor],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.4, 17, 7.2],
+            },
+          },
+          {
+            id: "road-major-casing",
+            type: "line",
+            source: "urban",
+            minzoom: 11.5,
+            filter: ["==", ["get", "k"], "road_major"],
+            paint: { "line-color": c.roadCasing, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2.5, 17, 14] },
+          },
+          {
+            id: "road-major",
+            type: "line",
+            source: "urban",
+            minzoom: 11.5,
+            filter: ["==", ["get", "k"], "road_major"],
+            paint: { "line-color": c.roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.6, 17, 11.2] },
+          },
+          // Crisp Cartographic Trail Connecting Landmarks
+          {
+            id: "story-trail",
+            type: "line",
+            source: "trail",
+            minzoom: 12,
+            paint: {
+              "line-color": c.trail,
+              "line-width": 2.6,
+              "line-dasharray": [2.2, 2.0],
+              "line-opacity": 0.84,
+            },
+          },
+          // Crisp Ground Footprint Shadow under every 3D Building
+          {
+            id: "buildings-footprint",
+            type: "fill",
+            source: "buildings",
+            minzoom: 13.5,
+            paint: {
+              "fill-color": c.bFootprint,
+              "fill-translate": [2.5, 3],
+              "fill-opacity": 0.55,
+            },
+          },
+          // REAL 13,199 OSM 3D EXTRUDED BUILDINGS (Stylized Monument Valley Matte Facets)
+          {
+            id: "buildings-3d",
+            type: "fill-extrusion",
+            source: "buildings",
+            minzoom: 13.2,
+            paint: {
+              "fill-extrusion-color": [
+                "match",
+                ["get", "t"],
+                "heritage", c.bHeritage,
+                "french_quarter", c.bFrench,
+                "tall", c.bTall,
+                c.bOld,
+              ],
+              "fill-extrusion-height": [
+                "interpolate", ["linear"], ["zoom"],
+                13.2, 0,
+                14.2, ["get", "h"],
+              ],
+              "fill-extrusion-base": 0,
+              "fill-extrusion-opacity": 0.97,
+              "fill-extrusion-vertical-gradient": true,
+            },
+          },
+          // Bump-Style Stylized Hexagonal Fog-of-War (Zero Earcut artifacts!)
+          {
+            id: "fog-hex-fill",
+            type: "fill",
+            source: "fog",
+            minzoom: 12.5,
+            layout: { visibility: fogEnabled ? "visible" : "none" },
+            paint: {
+              "fill-color": [
+                "match",
+                ["get", "shade"],
+                0, c.fog0,
+                1, c.fog1,
+                c.fog2,
+              ],
+              "fill-opacity": isNight ? 0.66 : 0.58,
+            },
+          },
+          {
+            id: "fog-hex-edge",
+            type: "line",
+            source: "fog",
+            minzoom: 12.5,
+            layout: { visibility: fogEnabled ? "visible" : "none" },
+            paint: {
+              "line-color": c.fogEdge,
+              "line-width": 0.85,
+              "line-opacity": 0.52,
+            },
+          },
+          // Sovereignty Beacons on East Sea (Hoàng Sa & Trường Sa)
+          {
+            id: "sovereignty-ring",
+            type: "circle",
+            source: "sovereignty",
+            maxzoom: 10.5,
+            paint: {
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], 4.2, 13, 8.5, 24],
+              "circle-color": isNight ? "#245751" : "#f4efe2",
+              "circle-opacity": isNight ? 0.55 : 0.35,
+              "circle-stroke-width": 1.8,
+              "circle-stroke-color": isNight ? "#dfa045" : "#f4efe2",
+            },
+          },
+          {
+            id: "sovereignty-core",
+            type: "circle",
+            source: "sovereignty",
+            maxzoom: 10.5,
+            paint: {
+              "circle-radius": 5.2,
+              "circle-color": "#c23e30",
+              "circle-stroke-width": 1.8,
+              "circle-stroke-color": "#fffdf9",
+            },
+          },
+        ],
+      };
+    }
+
+    function createStylizedThreeLayer(mode) {
+      const originMerc = maplibregl.MercatorCoordinate.fromLngLat(HANOI_ANCHOR, 0);
+      const meterScale = originMerc.meterInMercatorCoordinateUnits();
+      const baseMatrix = new THREE.Matrix4()
+        .makeTranslation(originMerc.x, originMerc.y, originMerc.z)
+        .scale(new THREE.Vector3(meterScale, meterScale, meterScale))
+        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+
+      function lngLatToLocal(lng, lat) {
+        const m = maplibregl.MercatorCoordinate.fromLngLat([lng, lat], 0);
+        return {
+          x: (m.x - originMerc.x) / meterScale,
+          z: -(m.y - originMerc.y) / meterScale,
+        };
+      }
+
+      const state = {
+        camera: new THREE.Camera(),
+        scene: new THREE.Scene(),
+        renderer: null,
+        cityGroup: new THREE.Group(),
+        totems: [],
+        startTime: performance.now(),
+      };
+
+      const isNight = mode === "night";
+      const hemi = new THREE.HemisphereLight(
+        isNight ? 0xb4dad4 : 0xfffaf0,
+        isNight ? 0x1e2c36 : 0xb5a88e,
+        isNight ? 1.15 : 1.08,
+      );
+      const sun = new THREE.DirectionalLight(isNight ? 0xe5f4f0 : 0xfff4dd, isNight ? 1.35 : 1.38);
+      sun.position.set(160, 260, 120);
+      const rim = new THREE.DirectionalLight(isNight ? 0xdfa045 : 0x4b7f78, isNight ? 0.55 : 0.28);
+      rim.position.set(-140, 90, -110);
+      state.scene.add(hemi, sun, rim);
+
+      const L = window.NgheKeLandmarks3D;
+
+      // 1. Tháp Rùa (Hero Monument Scale)
+      const thapRua = L.buildThapRua(THREE, mode);
+      thapRua.position.set(0, 0, 0);
+      thapRua.scale.setScalar(1.62);
+      state.cityGroup.add(thapRua);
+
+      // 2. Đền Ngọc Sơn & Cầu Thê Húc
+      const ngocSonPos = lngLatToLocal(105.85236, 21.03066);
+      const ngocSon = L.buildNgocSonAndTheHuc(THREE, mode);
+      ngocSon.position.set(ngocSonPos.x, 0, ngocSonPos.z);
+      ngocSon.scale.setScalar(1.28);
+      state.cityGroup.add(ngocSon);
+
+      // 3. Nhà Thờ Lớn Hà Nội
+      const cathPos = lngLatToLocal(105.84890, 21.02875);
+      const cathedral = L.buildNhaThoLon(THREE, mode);
+      cathedral.position.set(cathPos.x, 0, cathPos.z);
+      cathedral.scale.setScalar(1.28);
+      state.cityGroup.add(cathedral);
+
+      // 4. Ô Quan Chưởng
+      const gatePos = lngLatToLocal(105.85482, 21.03652);
+      const gate = L.buildOQuanChuong(THREE, mode);
+      gate.position.set(gatePos.x, 0, gatePos.z);
+      gate.scale.setScalar(1.32);
+      state.cityGroup.add(gate);
+
+      // 5. Lush Monument Valley Stylized Lakeside Trees
+      LAKESIDE_TREES.forEach(([lng, lat], idx) => {
+        const pos = lngLatToLocal(lng, lat);
+        const tree = L.buildStylizedTree(THREE, mode, idx);
+        tree.position.set(pos.x, 0, pos.z);
+        tree.rotation.y = (idx * 1.1) % (Math.PI * 2);
+        tree.scale.setScalar(1.15 + (idx % 3) * 0.25);
+        state.cityGroup.add(tree);
+      });
+
+      // 6. Floating Sculpted Story Totems
+      function rebuildTotems() {
+        for (const t of state.totems) state.cityGroup.remove(t.mesh);
+        state.totems = [];
+        STORIES.forEach((story, idx) => {
+          const pos = lngLatToLocal(story.lng, story.lat);
+          const mesh = L.buildStoryTotem(THREE, mode, story.category, story.unlocked);
+          const offsetX = story.id === "thap-rua" ? 36 : story.id === "cau-the-huc" ? 42 : 0;
+          mesh.position.set(pos.x + offsetX, 0, pos.z);
+          state.cityGroup.add(mesh);
+          state.totems.push({ story, mesh, phase: idx * 1.1 });
+        });
+      }
+      rebuildTotems();
+      state.scene.add(state.cityGroup);
+
+      const customLayer = {
+        id: "ngheke-stylized-3d",
+        type: "custom",
+        renderingMode: "3d",
+        onAdd(mapInstance, gl) {
+          state.renderer = new THREE.WebGLRenderer({
+            canvas: mapInstance.getCanvas(),
+            context: gl,
+            antialias: true,
+          });
+          state.renderer.autoClear = false;
+        },
+        render(gl, args) {
+          const zoom = map.getZoom();
+          state.cityGroup.visible = zoom >= 12.2;
+          if (!state.cityGroup.visible || !state.renderer) return;
+
+          const t = (performance.now() - state.startTime) / 1000;
+          for (const item of state.totems) {
+            const fl = item.mesh.getObjectByName("floater");
+            if (fl) {
+              fl.position.y = 30 + Math.sin(t * 2.1 + item.phase) * 2.6;
+              fl.rotation.y = t * 0.55 + item.phase;
+            }
+          }
+
+          const projArr = args && args.defaultProjectionData
+            ? args.defaultProjectionData.mainMatrix
+            : args;
+          const m = new THREE.Matrix4().fromArray(projArr);
+          state.camera.projectionMatrix = m.multiply(baseMatrix);
+          state.renderer.resetState();
+          state.renderer.render(state.scene, state.camera);
+          map.triggerRepaint();
+        },
+      };
+
+      threeLayerApi = { rebuildTotems };
+      return customLayer;
+    }
+
+    function updateSovereigntyLabels() {
+      const hsEl = document.getElementById("sovTagHS");
+      const tsEl = document.getElementById("sovTagTS");
+      if (!map || !hsEl || !tsEl) return;
+      const show = map.getZoom() < 10.2;
+      if (!show) {
+        hsEl.style.display = "none";
+        tsEl.style.display = "none";
+        return;
+      }
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      [
+        [hsEl, [111.6167, 16.5333]],
+        [tsEl, [114.25, 9.65]],
+      ].forEach(([el, coords]) => {
+        const pt = map.project(coords);
+        const clampedX = Math.max(72, Math.min(w - 72, pt.x));
+        const clampedY = Math.max(82, Math.min(h - 150, pt.y));
+        el.style.left = `${clampedX}px`;
+        el.style.top = `${clampedY}px`;
+        el.style.display = "inline-flex";
+      });
+    }
+
+    function renderQuickStrip() {
+      const strip = document.getElementById("quickStrip");
+      strip.innerHTML = "";
+      STORIES.forEach((s) => {
+        const btn = document.createElement("button");
+        btn.className = "spot-chip" + (s.unlocked ? " unlocked" : "");
+        const color = s.unlocked
+          ? (themeMode === "night" ? "#94c2ba" : "#2a5c55")
+          : s.category === "LEGEND_MYSTERY"
+            ? "#c23e30"
+            : "#c98c32";
+        btn.innerHTML = `<span class="swatch" style="background:${color}"></span>${s.chip}`;
+        btn.onclick = () => selectStory(s);
+        strip.appendChild(btn);
+      });
+      const unlockedCount = STORIES.filter((s) => s.unlocked).length;
+      document.getElementById("placeMeta").textContent = `${unlockedCount}/${STORIES.length}`;
+    }
+
+    function selectStory(story) {
+      selectedStory = story;
+      stopOrbit();
+      if (isOverview) {
+        isOverview = false;
+        syncScaleUi();
+      }
+      map.flyTo({
+        center: [story.lng, story.lat],
+        zoom: story.zoom,
+        pitch: is3D ? story.pitch : 0,
+        bearing: story.bearing,
+        duration: 950,
+        essential: true,
+      });
+
+      document.getElementById("sheetCat").textContent = story.unlocked
+        ? `Đã mở · ${story.place}`
+        : `${story.catLabel} · ${story.place}`;
+      document.getElementById("sheetTitle").textContent = story.title;
+      document.getElementById("sheetExcerpt").textContent = story.excerpt;
+      document.getElementById("unlockBtn").textContent = story.unlocked
+        ? "Đọc toàn văn câu chuyện"
+        : "Mở bằng GPS · Tan sương mù (0đ)";
+      document.getElementById("storySheet").classList.add("open");
+      document.getElementById("quickStrip").classList.add("hidden");
+    }
+
+    function closeSheet() {
+      selectedStory = null;
+      stopOrbit();
+      document.getElementById("storySheet").classList.remove("open");
+      document.getElementById("quickStrip").classList.remove("hidden");
+    }
+
+    function unlockSelectedStory() {
+      if (!selectedStory) return;
+      if (!selectedStory.unlocked) {
+        selectedStory.unlocked = true;
+        const src = map.getSource("fog");
+        if (src) src.setData(buildHexFogGeoJson());
+        if (threeLayerApi) threeLayerApi.rebuildTotems();
+        renderQuickStrip();
+        document.getElementById("sheetCat").textContent = `Đã mở GPS · ${selectedStory.place}`;
+        document.getElementById("unlockBtn").textContent = "Đã tan sương mù ✓ · Đọc toàn văn";
+      }
+    }
+
+    function stopOrbit() {
+      if (orbitAnimId) {
+        cancelAnimationFrame(orbitAnimId);
+        orbitAnimId = null;
+      }
+    }
+
+    function orbitSelected() {
+      if (!selectedStory || !map) return;
+      stopOrbit();
+      let b = map.getBearing();
+      const targetEnd = b + 120;
+      function step() {
+        b += 0.65;
+        map.setBearing(b);
+        if (b < targetEnd && selectedStory) {
+          orbitAnimId = requestAnimationFrame(step);
+        } else {
+          orbitAnimId = null;
+        }
+      }
+      orbitAnimId = requestAnimationFrame(step);
+    }
+
+    function flyToPoint(lng, lat, zoom, pitch, bearing) {
+      map.flyTo({ center: [lng, lat], zoom, pitch: is3D ? pitch : 0, bearing, duration: 900 });
+    }
+
+    function syncScaleUi() {
+      const btn = document.getElementById("scaleBtn");
+      const name = document.getElementById("placeName");
+      btn.textContent = isOverview ? "HN" : "VN";
+      btn.classList.toggle("active", isOverview);
+      name.textContent = isOverview ? "Việt Nam · 34 Tỉnh" : "Hoàn Kiếm";
+      updateSovereigntyLabels();
+    }
+
+    function fitVietnamOverview(animate) {
+      map.fitBounds(VIETNAM_OVERVIEW_BOUNDS, {
+        padding: { top: 84, bottom: 132, left: 16, right: 34 },
+        pitch: is3D ? 38 : 0,
+        bearing: 0,
+        duration: animate ? 1050 : 0,
+      });
+    }
+
+    function toggleScale() {
+      closeSheet();
+      isOverview = !isOverview;
+      syncScaleUi();
+      if (isOverview) {
+        fitVietnamOverview(true);
+      } else {
+        map.flyTo({ center: [105.8523, 21.0294], zoom: 15.65, pitch: is3D ? 60 : 0, bearing: -26, duration: 1050 });
+      }
+    }
+
+    function showToast(msg) {
+      document.getElementById("protoBadge").textContent = msg;
+    }
+
+    function mountMapStyle(mode) {
+      applyDomTheme();
+      map.setStyle(buildStyle(mode, cachedData));
+      map.once("style.load", () => {
+        if (!map.getLayer("ngheke-stylized-3d")) {
+          map.addLayer(createStylizedThreeLayer(mode));
+        }
+        updateSovereigntyLabels();
+      });
+      renderQuickStrip();
+    }
+
+    async function boot() {
+      applyDomTheme();
+      const [hanoiRaw, buildings, vietnam34Raw, neighbors] = await Promise.all([
+        fetch("/maps/urban/hanoi.geojson").then((r) => r.json()),
+        fetch("/maps/urban/hanoi-buildings-core.geojson").then((r) => r.json()),
+        fetch("/maps/vietnam-34.geojson").then((r) => r.json()),
+        fetch("/maps/vietnam-neighbors.geojson").then((r) => r.json()),
+      ]);
+      cachedData = {
+        hanoi: enhanceUrbanData(hanoiRaw),
+        buildings,
+        vietnam34: enhanceVietnam34(vietnam34Raw),
+        neighbors,
+      };
+
+      map = new maplibregl.Map({
+        container: "map",
+        style: buildStyle(themeMode, cachedData),
+        center: [105.8523, 21.0294],
+        zoom: 15.65,
+        pitch: 60,
+        bearing: -26,
+        minZoom: 4.0,
+        maxZoom: 18,
+        antialias: true,
+      });
+
+      map.on("load", () => {
+        map.addLayer(createStylizedThreeLayer(themeMode));
+        if (isOverview) {
+          fitVietnamOverview(false);
+        }
+        syncScaleUi();
+        renderQuickStrip();
+
+        map.on("move", updateSovereigntyLabels);
+        map.on("zoom", updateSovereigntyLabels);
+        map.on("rotate", () => {
+          const needle = document.getElementById("compassNeedle");
+          if (needle) needle.style.transform = `rotate(${-map.getBearing()}deg)`;
+          updateSovereigntyLabels();
+        });
+
+        map.on("click", (e) => {
+          const { lng, lat } = e.lngLat;
+          let best = null;
+          let bestDist = 0.0014;
+          for (const s of STORIES) {
+            const d = Math.hypot(s.lng - lng, s.lat - lat);
+            if (d < bestDist) {
+              bestDist = d;
+              best = s;
+            }
+          }
+          if (best) selectStory(best);
+        });
+
+        const focusId = params.get("focus");
+        if (focusId) {
+          const target = STORIES.find((s) => s.id === focusId);
+          if (target) setTimeout(() => selectStory(target), 200);
+        }
+        window.__NGHEKE_PROTO_READY__ = true;
+      });
+
+      if (mqDark && mqDark.addEventListener) {
+        mqDark.addEventListener("change", (ev) => {
+          if (!themeAuto) return;
+          themeMode = ev.matches ? "night" : "day";
+          mountMapStyle(themeMode);
+        });
+      }
+
+      document.getElementById("themeBtn").onclick = () => {
+        themeAuto = false;
+        themeMode = themeMode === "night" ? "day" : "night";
+        mountMapStyle(themeMode);
+      };
+
+      document.getElementById("pitchBtn").onclick = (ev) => {
+        is3D = !is3D;
+        ev.currentTarget.classList.toggle("active", is3D);
+        ev.currentTarget.textContent = is3D ? "3D" : "2D";
+        map.easeTo({ pitch: is3D ? (isOverview ? 38 : 60) : 0, duration: 500 });
+      };
+
+      document.getElementById("compassBtn").onclick = () => {
+        stopOrbit();
+        map.easeTo({ bearing: 0, duration: 550 });
+      };
+
+      document.getElementById("scaleBtn").onclick = toggleScale;
+
+      document.getElementById("fogBtn").onclick = (ev) => {
+        fogEnabled = !fogEnabled;
+        ev.currentTarget.classList.toggle("active", fogEnabled);
+        const vis = fogEnabled ? "visible" : "none";
+        if (map.getLayer("fog-hex-fill")) map.setLayoutProperty("fog-hex-fill", "visibility", vis);
+        if (map.getLayer("fog-hex-edge")) map.setLayoutProperty("fog-hex-edge", "visibility", vis);
+      };
+    }
+
+    boot().catch((err) => {
+      console.error(err);
+      document.getElementById("placeName").textContent = "Lỗi nạp dữ liệu";
+    });
+  </script>
+</body>
+</html>

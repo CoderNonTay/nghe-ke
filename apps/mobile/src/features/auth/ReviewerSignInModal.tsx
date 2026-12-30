@@ -10,7 +10,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { ApiClientError } from "../../lib/api-client";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export interface ReviewerSignInCredentials {
@@ -32,6 +34,7 @@ const DEFAULT_REVIEWER_EMAIL = "reviewer@ngheke.vn";
  */
 export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSignInModalProps) {
   const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const [email, setEmail] = useState(DEFAULT_REVIEWER_EMAIL);
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -82,17 +85,29 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: layers.scrim }]}
       >
+        <Pressable
+          accessibilityLabel="Đóng hộp thoại thẩm định"
+          accessibilityRole="button"
+          disabled={submitting}
+          onPress={onClose}
+          style={styles.backdropDismiss}
+        />
+
         <View
           style={[
             styles.card,
+            ELEVATION.sheet,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.border,
+              borderColor: layers.hairline,
             },
           ]}
         >
+          <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+            APP REVIEW ACCESS
+          </Text>
           <Text style={[typography.heading, { color: colors.textPrimary }]}>
             Đăng nhập tài khoản thẩm định
           </Text>
@@ -119,7 +134,7 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
                 {
                   color: colors.textPrimary,
                   backgroundColor: colors.background,
-                  borderColor: colors.border,
+                  borderColor: layers.hairline,
                 },
               ]}
               value={email}
@@ -147,7 +162,7 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
                 {
                   color: colors.textPrimary,
                   backgroundColor: colors.background,
-                  borderColor: colors.border,
+                  borderColor: layers.hairline,
                 },
               ]}
               value={code}
@@ -164,7 +179,7 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Đóng hộp thoại đăng nhập thẩm định"
               accessibilityRole="button"
               disabled={submitting}
@@ -172,15 +187,15 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
               style={[
                 styles.secondaryButton,
                 {
-                  borderColor: colors.border,
+                  borderColor: layers.hairline,
                   backgroundColor: colors.background,
                 },
               ]}
             >
               <Text style={[typography.button, { color: colors.textPrimary }]}>Đóng</Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Đăng nhập tài khoản thẩm định"
               accessibilityRole="button"
               accessibilityState={{ busy: submitting, disabled: !canSubmit }}
@@ -203,7 +218,7 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
                   Đăng nhập
                 </Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -214,26 +229,34 @@ export function ReviewerSignInModal({ visible, onClose, onSubmit }: ReviewerSign
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(18, 20, 23, 0.65)",
     justifyContent: "center",
     paddingHorizontal: 20,
   },
+  backdropDismiss: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   card: {
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 20,
-    gap: 14,
+    gap: 12,
   },
   subtitle: {
-    marginTop: -4,
+    marginTop: -2,
   },
   fieldGroup: {
     gap: 6,
   },
   input: {
     minHeight: 46,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
@@ -248,8 +271,9 @@ const styles = StyleSheet.create({
   secondaryButton: {
     flex: 1,
     minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,
@@ -257,7 +281,8 @@ const styles = StyleSheet.create({
   primaryButton: {
     flex: 1,
     minHeight: 46,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

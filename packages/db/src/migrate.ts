@@ -32,7 +32,7 @@ export class MigrationChecksumError extends Error {
   constructor(public readonly version: string) {
     super(
       `Migration ${version} đã được áp dụng nhưng nội dung tệp đã bị sửa. ` +
-        `Không sửa migration cũ; hãy viết một migration mới.`,
+      `Không sửa migration cũ; hãy viết một migration mới.`,
     );
     this.name = "MigrationChecksumError";
   }

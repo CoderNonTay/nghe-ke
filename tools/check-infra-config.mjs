@@ -31,6 +31,11 @@ const REQUIRED_FILES = [
   "infra/scripts/rotate-backups.sh",
   "infra/scripts/healthcheck.sh",
   "infra/README.md",
+  "infra/cloudflare/r2-public-cors.json",
+  "infra/cloudflare/r2-private-audio-cors.json",
+  "infra/cloudflare/r2-lifecycle.json",
+  "infra/cloudflare/pages-_headers",
+  "infra/cloudflare/README.md",
   "apps/api/Dockerfile",
   "apps/web/Dockerfile",
   ".github/workflows/deploy-staging.yml",
@@ -183,7 +188,7 @@ function extractWorkflowRunBlocks(yaml) {
 // 1. Tồn tại đầy đủ các tệp hạ tầng
 const missingFiles = REQUIRED_FILES.filter((rel) => !existsSync(join(ROOT, rel)));
 check(
-  "Đủ 18 tệp hạ tầng, Dockerfile và workflow deploy staging",
+  `Đủ ${REQUIRED_FILES.length} tệp hạ tầng, Cloudflare local, Dockerfile và workflow deploy staging`,
   missingFiles.length === 0,
   `thiếu: ${missingFiles.join(", ")}`,
 );
@@ -319,6 +324,17 @@ for (const envName of ["staging", "production"]) {
       `${rel}: giới hạn RAM production khớp docs/16 (1800m / 768m / 512m)`,
       /memory:\s*1800m/.test(pgBlock) && /memory:\s*768m/.test(apiBlock) && /memory:\s*512m/.test(webBlock),
     );
+    const hasSplitEnvFiles =
+      /env_file:\s*\.env\.postgres\b/.test(pgBlock) &&
+      /env_file:\s*\.env\.api\b/.test(apiBlock) &&
+      /env_file:\s*\.env\.web\b/.test(webBlock) &&
+      /env_file:\s*\.env\.caddy\b/.test(caddyBlock) &&
+      !/env_file:\s*\.env\.production\b/.test(content);
+    check(
+      `${rel}: tách 4 tệp bí mật riêng (.env.postgres, .env.api, .env.web, .env.caddy — KHÔNG dùng chung .env.production)`,
+      hasSplitEnvFiles,
+      "phát hiện dùng chung .env.production hoặc thiếu 1 trong 4 tệp .env.*",
+    );
   }
 }
 
@@ -334,7 +350,12 @@ for (const cfg of [
     caddy.includes("Strict-Transport-Security") &&
     caddy.includes("X-Content-Type-Options") &&
     caddy.includes("X-Frame-Options") &&
+    caddy.includes("Content-Security-Policy") &&
+    caddy.includes("worker-src 'self' blob:") &&
+    caddy.includes("frame-ancestors 'none'") &&
     caddy.includes("-Server");
+  const blocksPublicRevalidate =
+    /path\s+\/api\/revalidate\b/.test(caddy) && /respond\s+@internal_revalidate\s+403\b/.test(caddy);
 
   const mediaHandleMatch = caddy.match(/handle\s+\/api\/v1\/media\/\*\s*\{([\s\S]*?)\n\t\}/);
   const defaultHandleMatch = caddy.match(/\thandle\s*\{([\s\S]*?)\n\t\}/);
@@ -345,14 +366,15 @@ for (const cfg of [
   const requestBodyCount = (caddy.match(/request_body\s*\{/g) ?? []).length;
 
   check(
-    `${cfg.rel}: dùng biến miền, đủ header bảo mật và 2 khối handle loại trừ nhau (3MB / 512KB)`,
-    hasDomains && hasHeaders && mediaHas3Mb && defaultHas512Kb && requestBodyCount === 2,
+    `${cfg.rel}: biến miền, CSP + chặn /api/revalidate 403, request_body web 512KB và 2 khối handle API (3MB / 512KB)`,
+    hasDomains && hasHeaders && blocksPublicRevalidate && mediaHas3Mb && defaultHas512Kb && requestBodyCount === 3,
     [
       !hasDomains ? "thiếu placeholder {$WEB_DOMAIN:...} hoặc {$API_DOMAIN:...}" : "",
-      !hasHeaders ? "thiếu header bảo mật bắt buộc" : "",
+      !hasHeaders ? "thiếu header bảo mật / CSP bắt buộc (worker-src blob:, frame-ancestors 'none')" : "",
+      !blocksPublicRevalidate ? "chưa chặn public /api/revalidate trả 403" : "",
       !mediaHas3Mb ? "thiếu handle /api/v1/media/* với max_size 3MB" : "",
       !defaultHas512Kb ? "thiếu handle mặc định với max_size 512KB" : "",
-      requestBodyCount !== 2 ? `số khối request_body phải bằng 2 (hiện tại: ${requestBodyCount})` : "",
+      requestBodyCount !== 3 ? `số khối request_body phải bằng 3 (hiện tại: ${requestBodyCount})` : "",
     ]
       .filter(Boolean)
       .join("; "),
@@ -368,25 +390,29 @@ const backupEnvIsolated =
   !backupSh.includes("backup-vn:ngheke-backups/daily/") &&
   /DEPLOY_ENV="\$DEPLOY_ENV"[^\n]*RCLONE_BASE_REMOTE="\$RCLONE_BASE_REMOTE"[^\n]*rotate-backups\.sh/.test(backupSh);
 const backupSafeEnvParse =
+  /\.env\.postgres/.test(backupSh) &&
   /\.env\.\$\{DEPLOY_ENV\}/.test(backupSh) &&
   backupSh.includes("POSTGRES_USER") &&
   backupSh.includes("POSTGRES_DB") &&
   !/^\s*(?:source|\.)\s+[^\n]*\.env/m.test(backupSh);
+const backupMinBytes50k = /MIN_BACKUP_BYTES="\$\{MIN_BACKUP_BYTES:-50000\}"/.test(backupSh);
 
 check(
-  "infra/scripts/backup.sh: pg_dump -Fc ống thẳng qua age -r, tách remote theo DEPLOY_ENV (KHÔNG R2), đọc .env an toàn, ghi last_success",
+  "infra/scripts/backup.sh: pg_dump -Fc ống thẳng qua age -r, MIN_BACKUP_BYTES=50000, tách remote theo DEPLOY_ENV (KHÔNG R2), đọc .env.postgres an toàn, ghi last_success",
   /pg_dump\b[^\n]*-Fc/.test(backupSh) &&
     /\|\s*age\s+-r\b/.test(backupSh) &&
     backupSh.includes("/etc/ngheke/backup-recipient.txt") &&
     /rclone\s+copy\b/.test(backupSh) &&
+    backupMinBytes50k &&
     backupEnvIsolated &&
     backupSafeEnvParse &&
     !forbiddenR2Pattern.test(backupSh) &&
     backupSh.includes("rotate-backups.sh") &&
     backupSh.includes("/var/lib/ngheke/backup-status/last_success"),
   [
+    !backupMinBytes50k ? "MIN_BACKUP_BYTES mặc định phải bằng 50000" : "",
     !backupEnvIsolated ? "chưa tách RCLONE_BASE_REMOTE theo DEPLOY_ENV hoặc chưa truyền sang rotate-backups.sh" : "",
-    !backupSafeEnvParse ? "chưa parse an toàn POSTGRES_USER/POSTGRES_DB từ tệp .env.<DEPLOY_ENV> (hoặc có source .env)" : "",
+    !backupSafeEnvParse ? "chưa parse an toàn POSTGRES_USER/POSTGRES_DB từ .env.postgres/.env.<DEPLOY_ENV> (hoặc có source .env)" : "",
   ]
     .filter(Boolean)
     .join("; "),
@@ -396,17 +422,26 @@ const rotateSh = readText("infra/scripts/rotate-backups.sh");
 const rotateEnvIsolated =
   /backup-vn:ngheke-backups\/\$\{DEPLOY_ENV\}/.test(rotateSh) &&
   !/backup-vn:ngheke-backups["']/.test(rotateSh);
+const rotateUsesVnTz =
+  /TZ=Asia\/Ho_Chi_Minh\s+date\s+\+%u/.test(rotateSh) &&
+  /TZ=Asia\/Ho_Chi_Minh\s+date\s+\+%d/.test(rotateSh);
 check(
-  "infra/scripts/rotate-backups.sh: tách remote theo DEPLOY_ENV, giữ 7 ngày / 4 tuần (Chủ nhật) / 6 tháng (ngày 1) qua rclone",
+  "infra/scripts/rotate-backups.sh: dùng TZ=Asia/Ho_Chi_Minh, tách remote theo DEPLOY_ENV, giữ 7 ngày / 4 tuần / 6 tháng qua rclone",
   rotateSh.includes("rclone") &&
     rotateEnvIsolated &&
+    rotateUsesVnTz &&
     /KEEP_DAILY.*7/.test(rotateSh) &&
     /KEEP_WEEKLY.*4/.test(rotateSh) &&
     /KEEP_MONTHLY.*6/.test(rotateSh) &&
     rotateSh.includes("/weekly/") &&
     rotateSh.includes("/monthly/") &&
     !forbiddenR2Pattern.test(rotateSh),
-  !rotateEnvIsolated ? "RCLONE_BASE_REMOTE chưa tách theo DEPLOY_ENV" : "",
+  [
+    !rotateEnvIsolated ? "RCLONE_BASE_REMOTE chưa tách theo DEPLOY_ENV" : "",
+    !rotateUsesVnTz ? "chưa dùng TZ=Asia/Ho_Chi_Minh cho DAY_OF_WEEK/DAY_OF_MONTH" : "",
+  ]
+    .filter(Boolean)
+    .join("; "),
 );
 
 const restoreSh = readText("infra/scripts/restore.sh");
@@ -439,16 +474,61 @@ check(
 const deploySh = readText("infra/scripts/deploy.sh");
 const deployPassesExpectedVersion =
   /EXPECTED_VERSION="\$\{RELEASE\}"[^\n]*healthcheck\.sh/.test(deploySh);
+const deployLoadsPgUserSafely =
+  /\.env\.postgres/.test(deploySh) &&
+  /read_env_value[^\n]*POSTGRES_USER/.test(deploySh) &&
+  !/^\s*(?:source|\.)\s+[^\n]*\.env/m.test(deploySh);
+const deployFailClosedProdBackup =
+  /\[\[\s*!\s*-r\s*"\$RECIPIENT_FILE"\s*\]\]/.test(deploySh) &&
+  /DEPLOY_ENV" == "production"[\s\S]{0,240}exit 1/.test(deploySh);
 check(
-  "infra/scripts/deploy.sh: kéo RELEASE, chạy migration qua api, kiểm healthcheck với EXPECTED_VERSION, tự rollback về PREVIOUS_RELEASE",
+  "infra/scripts/deploy.sh: kéo RELEASE, đọc POSTGRES_USER an toàn, fail-closed backup ở prod, chạy migration qua api, kiểm healthcheck với EXPECTED_VERSION, tự rollback",
   /docker compose[^\n]*pull api web/.test(deploySh) &&
-    /run --rm --no-deps api/.test(deploySh) &&
+    /run --rm --no-deps/.test(deploySh) &&
     deploySh.includes("migrate.js") &&
     deploySh.includes("healthcheck.sh") &&
     deployPassesExpectedVersion &&
+    deployLoadsPgUserSafely &&
+    deployFailClosedProdBackup &&
     deploySh.includes("PREVIOUS_RELEASE") &&
     deploySh.includes("--rollback"),
-  !deployPassesExpectedVersion ? `chưa truyền EXPECTED_VERSION="\${RELEASE}" khi gọi healthcheck.sh` : "",
+  [
+    !deployPassesExpectedVersion ? `chưa truyền EXPECTED_VERSION="\${RELEASE}" khi gọi healthcheck.sh` : "",
+    !deployLoadsPgUserSafely ? "chưa nạp POSTGRES_USER an toàn từ .env.postgres" : "",
+    !deployFailClosedProdBackup ? "chưa fail-closed khi thiếu khóa sao lưu trước migration ở production" : "",
+  ]
+    .filter(Boolean)
+    .join("; "),
+);
+
+// 6b. Gói cấu hình Cloudflare local miễn phí (0đ)
+const cfJsonFiles = [
+  "infra/cloudflare/r2-public-cors.json",
+  "infra/cloudflare/r2-private-audio-cors.json",
+  "infra/cloudflare/r2-lifecycle.json",
+];
+let cfJsonValid = true;
+const cfJsonErrors = [];
+for (const rel of cfJsonFiles) {
+  try {
+    const parsed = JSON.parse(readText(rel));
+    if (!parsed || !Array.isArray(parsed.rules) || parsed.rules.length === 0) {
+      cfJsonValid = false;
+      cfJsonErrors.push(`${rel}: thiếu mảng rules`);
+    }
+  } catch (err) {
+    cfJsonValid = false;
+    cfJsonErrors.push(`${rel}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+const cfPagesHeaders = readText("infra/cloudflare/pages-_headers");
+check(
+  "infra/cloudflare/*: JSON CORS/lifecycle hợp lệ và pages-_headers đủ HSTS + CSP frame-ancestors 'none'",
+  cfJsonValid &&
+    cfPagesHeaders.includes("Strict-Transport-Security") &&
+    cfPagesHeaders.includes("Content-Security-Policy") &&
+    cfPagesHeaders.includes("frame-ancestors 'none'"),
+  cfJsonErrors.join("; "),
 );
 
 const healthcheckSh = readText("infra/scripts/healthcheck.sh");
@@ -470,16 +550,17 @@ check(
 );
 
 for (const df of [
-  { rel: "apps/api/Dockerfile", port: "4000" },
-  { rel: "apps/web/Dockerfile", port: "3000" },
+  { rel: "apps/api/Dockerfile", port: "4000", maxOldSpace: "448" },
+  { rel: "apps/web/Dockerfile", port: "3000", maxOldSpace: "320" },
 ]) {
   const text = readText(df.rel);
   const fromCount = (text.match(/^FROM\s+/gm) ?? []).length;
   const userMatches = [...text.matchAll(/^USER\s+([^\s#]+)/gm)].map((m) => m[1]);
   const lastUser = userMatches.at(-1) ?? "";
   const copiesEnvOrAll = /^COPY\s+[^\n]*(?:\.env|\s\.\s+\.\/?$)/m.test(text);
+  const hasHeapLimit = new RegExp(`--max-old-space-size=${df.maxOldSpace}\\b`).test(text);
   check(
-    `${df.rel}: multi-stage Node 24-alpine, pnpm, non-root USER, không copy .env, EXPOSE ${df.port}`,
+    `${df.rel}: multi-stage Node 24-alpine, pnpm, non-root USER, không copy .env, NODE_OPTIONS heap ${df.maxOldSpace}m, EXPOSE ${df.port}`,
     fromCount >= 2 &&
       /FROM\s+node:24-alpine\b/.test(text) &&
       text.includes("pnpm") &&
@@ -487,11 +568,13 @@ for (const df of [
       lastUser !== "root" &&
       lastUser !== "0" &&
       !copiesEnvOrAll &&
+      hasHeapLimit &&
       new RegExp(`^EXPOSE\\s+${df.port}\\b`, "m").test(text),
     [
       fromCount < 2 ? "không phải multi-stage build" : "",
       !lastUser || lastUser === "root" || lastUser === "0" ? `USER không phải non-root (${lastUser || "trống"})` : "",
       copiesEnvOrAll ? "phát hiện COPY .env hoặc COPY toàn bộ thư mục gốc" : "",
+      !hasHeapLimit ? `thiếu NODE_OPTIONS --max-old-space-size=${df.maxOldSpace}` : "",
     ]
       .filter(Boolean)
       .join("; "),

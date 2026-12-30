@@ -12,8 +12,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { requireAuth } from "../auth/requireAuth";
 
@@ -279,6 +281,7 @@ export function ReportSheet({
               backgroundColor: colors.background,
               borderColor: colors.border,
             },
+            ELEVATION.sheet,
           ]}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
@@ -293,7 +296,7 @@ export function ReportSheet({
                   ? "Câu chuyện đã được tự tạm ẩn khỏi bản đồ và bảng tin. Ban quản trị sẽ xem xét trong vòng 24 giờ."
                   : "Cảm ơn bạn. Chúng tôi sẽ xem xét trong vòng 24 giờ."}
               </Text>
-              <Pressable
+              <TactilePressable
                 accessibilityLabel="Đóng thông báo báo cáo"
                 accessibilityRole="button"
                 onPress={onClose}
@@ -307,7 +310,7 @@ export function ReportSheet({
                 >
                   Đóng
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           ) : (
             <ScrollView
@@ -334,7 +337,7 @@ export function ReportSheet({
                     : colors.border;
 
                   return (
-                    <Pressable
+                    <TactilePressable
                       accessibilityLabel={`${item.label}. ${item.description}`}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: isSelected, disabled: submitting }}
@@ -369,7 +372,7 @@ export function ReportSheet({
                             },
                           ]}
                         >
-                          {item.isUrgent ? "⚠ " : ""}
+                          {item.isUrgent ? "KHẨN · " : ""}
                           {item.label}
                         </Text>
                         <View
@@ -403,7 +406,7 @@ export function ReportSheet({
                       >
                         {item.description}
                       </Text>
-                    </Pressable>
+                    </TactilePressable>
                   );
                 })}
               </View>
@@ -435,7 +438,7 @@ export function ReportSheet({
                 />
               </View>
 
-              <Pressable
+              <TactilePressable
                 accessibilityLabel="Mở trang liên hệ khẩn khi chưa có tài khoản xác thực"
                 accessibilityRole="link"
                 onPress={handleOpenUrgentWeb}
@@ -450,7 +453,7 @@ export function ReportSheet({
                 >
                   Chưa xác thực số điện thoại nhưng cần gỡ khẩn chuyện về nhà bạn? Mở trang Liên hệ khẩn
                 </Text>
-              </Pressable>
+              </TactilePressable>
 
               {errorMessage !== null ? (
                 <Text
@@ -462,7 +465,7 @@ export function ReportSheet({
               ) : null}
 
               <View style={styles.actions}>
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Hủy báo cáo"
                   accessibilityRole="button"
                   disabled={submitting}
@@ -480,9 +483,9 @@ export function ReportSheet({
                   >
                     Hủy
                   </Text>
-                </Pressable>
+                </TactilePressable>
 
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Gửi báo cáo"
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !canSubmit, busy: submitting }}
@@ -514,7 +517,7 @@ export function ReportSheet({
                       Gửi báo cáo
                     </Text>
                   )}
-                </Pressable>
+                </TactilePressable>
               </View>
             </ScrollView>
           )}
@@ -535,15 +538,16 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.55)",
+    backgroundColor: SURFACE_LAYERS.day.scrim,
   },
   sheet: {
     maxHeight: "88%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: RADII.xl,
+    borderTopRightRadius: RADII.xl,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,

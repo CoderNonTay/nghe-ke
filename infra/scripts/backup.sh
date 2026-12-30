@@ -42,7 +42,13 @@ read_env_value() {
   printf '%s' "$val"
 }
 
-ENV_FILE="${ENV_FILE:-$INFRA_DIR/.env.${DEPLOY_ENV}}"
+if [[ -z "${ENV_FILE:-}" ]]; then
+  if [[ -r "$INFRA_DIR/.env.postgres" ]]; then
+    ENV_FILE="$INFRA_DIR/.env.postgres"
+  else
+    ENV_FILE="$INFRA_DIR/.env.${DEPLOY_ENV}"
+  fi
+fi
 if [[ -z "${POSTGRES_USER:-}" && -r "$ENV_FILE" ]]; then
   POSTGRES_USER="$(read_env_value "$ENV_FILE" "POSTGRES_USER")"
 fi
@@ -58,7 +64,7 @@ RCLONE_BASE_REMOTE="${RCLONE_BASE_REMOTE%/}"
 RCLONE_DAILY_REMOTE="${RCLONE_DAILY_REMOTE:-${RCLONE_BASE_REMOTE}/daily/}"
 RCLONE_MANUAL_REMOTE="${RCLONE_MANUAL_REMOTE:-${RCLONE_BASE_REMOTE}/manual/}"
 STATUS_FILE="${STATUS_FILE:-/var/lib/ngheke/backup-status/last_success}"
-MIN_BACKUP_BYTES="${MIN_BACKUP_BYTES:-1000000}"
+MIN_BACKUP_BYTES="${MIN_BACKUP_BYTES:-50000}"
 PG_USER="${POSTGRES_USER:-postgres}"
 PG_DB="${POSTGRES_DB:-ngheke}"
 

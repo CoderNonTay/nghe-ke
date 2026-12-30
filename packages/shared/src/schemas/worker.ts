@@ -95,12 +95,20 @@ export const SimilarityResponseSchema = z.object({
 });
 export type SimilarityResponse = z.infer<typeof SimilarityResponseSchema>;
 
+/** Cờ hiệu chỉnh Pha 2B System-1 Jev và đường dự phòng cloud thiếu logprobs (docs/06 mục 5.7, docs/11 mục 3.2 bản 1.3). */
+export const ModerationCalibrationFlagSchema = z.enum([
+  "calibration_uncertain",
+  "fallback_uncalibrated",
+]);
+export type ModerationCalibrationFlag = z.infer<typeof ModerationCalibrationFlagSchema>;
+
 export const SubmitWorkerResultBodySchema = z.object({
   job_id: z.string().uuid(),
   worker_id: z.string().trim().min(1).max(60),
   ai_model: z.string().trim().min(1).max(80),
   scores: ModerationAiOutputSchema,
   prompt_tokens: z.number().int().min(0).optional(),
+  tier_flags: z.array(ModerationCalibrationFlagSchema).max(4).optional(),
 });
 export type SubmitWorkerResultBody = z.infer<typeof SubmitWorkerResultBodySchema>;
 

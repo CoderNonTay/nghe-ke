@@ -80,7 +80,7 @@ export class QuestsService {
                 SELECT 1
                   FROM analytics_events
                  WHERE user_id = $1::uuid
-                   AND event_name = 'story_share_opened'
+                   AND event_name IN ('share_card_created', 'story_share_opened')
                    AND created_at >= $2::timestamptz
               ) AS share_card`,
       [userId, dayStartIso],
@@ -130,7 +130,7 @@ export class QuestsService {
         `SELECT 1 AS ok
            FROM analytics_events
           WHERE user_id = $1::uuid
-            AND event_name = 'story_share_opened'
+            AND event_name IN ('share_card_created', 'story_share_opened')
             AND created_at >= $2::timestamptz
           LIMIT 1`,
         [userId, dayStartIso],

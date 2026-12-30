@@ -43,7 +43,8 @@ import { POST as postRevalidate } from "../src/app/api/revalidate/route";
 import AboutPage from "../src/app/gioi-thieu/page";
 import UrgentContactPage from "../src/app/lien-he-khan/page";
 import robots, { dynamic as robotsDynamic } from "../src/app/robots";
-import sitemap, { dynamic as sitemapDynamic } from "../src/app/sitemap";
+import * as sitemapModule from "../src/app/sitemap";
+import sitemap, { revalidate as sitemapRevalidate } from "../src/app/sitemap";
 import WardStoriesPage, {
   generateMetadata as wardMetadata,
 } from "../src/app/tinh/[provinceSlug]/[wardSlug]/page";
@@ -391,13 +392,30 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
       "/tinh/ha-noi/phuong-hoan-kiem-00001",
     ]);
     expect(revalidatePathMock).toHaveBeenCalledTimes(4);
+
+    // 5. Gửi riêng slug hoặc /truyen/<slug> tự động gọi kèm /truyen/<slug>/opengraph-image (TECH-P0-14)
+    revalidatePathMock.mockReset();
+    const resSlugOnly = await makeAuthedRequest({ slug: "chuyen-pho-co" });
+    expect(resSlugOnly.status).toBe(200);
+    const slugOnlyBody = (await resSlugOnly.json()) as { ok: boolean; revalidated: string[] };
+    expect(slugOnlyBody.revalidated).toEqual([
+      "/truyen/chuyen-pho-co",
+      "/truyen/chuyen-pho-co/opengraph-image",
+    ]);
+    expect(revalidatePathMock).toHaveBeenCalledWith("/truyen/chuyen-pho-co");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/truyen/chuyen-pho-co/opengraph-image");
+    expect(revalidatePathMock).toHaveBeenCalledTimes(2);
   });
 
-  it("sitemap() và robots() là force-dynamic, đủ 34 tỉnh/thành + pháp lý và chặn /admin, /api/", () => {
-    expect(sitemapDynamic).toBe("force-dynamic");
+  it("sitemap() dùng ISR revalidate = 3600 (KHÔNG force-dynamic), đủ 34 tỉnh/thành + pháp lý và chặn /admin, /api/", async () => {
+    delete process.env.API_INTERNAL_BASE_URL;
+    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+
+    expect(sitemapRevalidate).toBe(3600);
+    expect("dynamic" in sitemapModule).toBe(false);
     expect(robotsDynamic).toBe("force-dynamic");
 
-    const entries = sitemap();
+    const entries = await sitemap();
     const urls = entries.map((e) => e.url);
 
     expect(urls).toContain("https://ngheke.vn/");
@@ -477,12 +495,12 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
     }
   });
 
-  it("middleware bảo vệ /admin/* bằng cookie ngheke_admin_token, gắn X-Robots-Tag noindex & Cache-Control private, no-store", () => {
+  it("middleware bảo vệ /admin/* bằng cookie ngheke_admin_token, gắn X-Robots-Tag noindex & Cache-Control private, no-store", async () => {
     process.env.ADMIN_WEB_AUTH_REQUIRED = "true";
 
     // Chưa có cookie -> redirect 307 về /admin/login?next=...
     const unauthReq = new NextRequest("https://ngheke.vn/admin/reports?status=OPEN");
-    const unauthRes = middleware(unauthReq);
+    const unauthRes = await middleware(unauthReq);
     expect(unauthRes.status).toBe(307);
     expect(unauthRes.headers.get("location")).toBe(
       "https://ngheke.vn/admin/login?next=%2Fadmin%2Freports%3Fstatus%3DOPEN",
@@ -492,7 +510,7 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
 
     // Trang /admin/login không bị lặp redirect, vẫn gắn header noindex/no-store
     const loginReq = new NextRequest("https://ngheke.vn/admin/login");
-    const loginRes = middleware(loginReq);
+    const loginRes = await middleware(loginReq);
     expect(loginRes.status).toBe(200);
     expect(loginRes.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(loginRes.headers.get("cache-control")).toBe("private, no-store");
@@ -501,7 +519,7 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
     const authedReq = new NextRequest("https://ngheke.vn/admin/reports", {
       headers: { cookie: "ngheke_admin_token=valid-admin-jwt" },
     });
-    const authedRes = middleware(authedReq);
+    const authedRes = await middleware(authedReq);
     expect(authedRes.status).toBe(200);
     expect(authedRes.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(authedRes.headers.get("cache-control")).toBe("private, no-store");
@@ -511,22 +529,28 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
     expect(adminMetricsMetadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("POST/DELETE /api/admin/session đổi TOTP 6 số qua POST /admin/totp/session sang admin_session 8h (không lưu ngheke_admin_totp) và hỗ trợ adminSession trực tiếp", async () => {
+  it("POST/DELETE /api/admin/session đổi TOTP 6 số qua POST /admin/totp/session sang admin_session 8h (không lưu ngheke_admin_totp) và hỗ trợ adminSession + refreshToken trực tiếp", async () => {
     process.env.API_INTERNAL_BASE_URL = "https://api.internal.ngheke.vn";
+    const sameOriginHeaders = {
+      "Content-Type": "application/json",
+      Host: "ngheke.vn",
+      Origin: "https://ngheke.vn",
+      "Sec-Fetch-Site": "same-origin",
+    };
 
     // 1. Đổi TOTP bị API từ chối 403 -> từ chối, không set cookie
     globalThis.fetch = vi.fn(async () => new Response("Forbidden", { status: 403 })) as unknown as typeof fetch;
     const rejectedRes = await postAdminSession(
       new Request("https://ngheke.vn/api/admin/session", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sameOriginHeaders,
         body: JSON.stringify({ accessToken: "admin-token-1", totpCode: "123456" }),
       }),
     );
     expect(rejectedRes.status).toBe(403);
     expect(rejectedRes.headers.getSetCookie()).toHaveLength(0);
 
-    // 2. Đổi TOTP 6 số thành công qua POST /admin/totp/session -> set ngheke_admin_token & ngheke_admin_session, KHÔNG lưu totpCode vào ngheke_admin_totp
+    // 2. Đổi TOTP 6 số thành công qua POST /admin/totp/session -> set ngheke_admin_token (Max-Age=900), ngheke_admin_refresh & ngheke_admin_session, KHÔNG lưu totpCode vào ngheke_admin_totp
     const totpExchangeSpy = vi.fn(async () =>
       new Response(
         JSON.stringify({
@@ -541,8 +565,12 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
     const okTotpRes = await postAdminSession(
       new Request("https://ngheke.vn/api/admin/session", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken: "admin-token-1", totpCode: "654321" }),
+        headers: sameOriginHeaders,
+        body: JSON.stringify({
+          accessToken: "admin-token-1",
+          refreshToken: "admin-refresh-1",
+          totpCode: "654321",
+        }),
       }),
     );
     expect(okTotpRes.status).toBe(200);
@@ -564,7 +592,24 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
           c.startsWith("ngheke_admin_token=admin-token-1") &&
           c.includes("HttpOnly") &&
           c.includes("SameSite=Lax") &&
+          c.includes("Max-Age=900") &&
           c.includes("Path=/admin"),
+      ),
+    ).toBe(true);
+    expect(
+      totpCookies.some(
+        (c) =>
+          c.startsWith("ngheke_admin_refresh=admin-refresh-1") &&
+          c.includes("HttpOnly") &&
+          c.includes("SameSite=Lax") &&
+          c.includes("Path=/admin"),
+      ),
+    ).toBe(true);
+    expect(
+      totpCookies.some(
+        (c) =>
+          c.startsWith("ngheke_admin_refresh=admin-refresh-1") &&
+          c.includes("Path=/api/admin"),
       ),
     ).toBe(true);
     expect(
@@ -612,7 +657,7 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
     const okSessionRes = await postAdminSession(
       new Request("https://ngheke.vn/api/admin/session", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: sameOriginHeaders,
         body: JSON.stringify({
           accessToken: "admin-token-2",
           adminSession: "existing-session-token",
@@ -650,13 +695,25 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
       ),
     ).toBe(true);
 
-    // 4. DELETE xóa cookie đăng xuất
-    const logoutRes = await deleteAdminSession();
+    // 4. DELETE xóa cookie đăng xuất (yêu cầu cùng origin)
+    const logoutRes = await deleteAdminSession(
+      new Request("https://ngheke.vn/api/admin/session", {
+        method: "DELETE",
+        headers: {
+          Host: "ngheke.vn",
+          Origin: "https://ngheke.vn",
+          "Sec-Fetch-Site": "same-origin",
+        },
+      }),
+    );
     expect(logoutRes.status).toBe(200);
     const clearedCookies = logoutRes.headers.getSetCookie();
     expect(clearedCookies.some((c) => c.startsWith("ngheke_admin_token=;") && c.includes("Max-Age=0"))).toBe(
       true,
     );
+    expect(
+      clearedCookies.some((c) => c.startsWith("ngheke_admin_refresh=;") && c.includes("Max-Age=0")),
+    ).toBe(true);
     expect(
       clearedCookies.some((c) => c.startsWith("ngheke_admin_session=;") && c.includes("Max-Age=0")),
     ).toBe(true);
@@ -746,7 +803,12 @@ describe("@nghe-ke/web — Sprint 5 & Sprint 6 (SEO, .well-known, Pháp lý, Adm
         "https://ngheke.vn/api/admin/moderation/jobs/11111111-1111-4111-8111-111111111111/decision",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Host: "ngheke.vn",
+            Origin: "https://ngheke.vn",
+            "Sec-Fetch-Site": "same-origin",
+          },
           body: JSON.stringify({ verdict: "APPROVE", note: "Đã kiểm tra." }),
         },
       ),

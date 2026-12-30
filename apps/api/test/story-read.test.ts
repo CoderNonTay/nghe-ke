@@ -541,36 +541,32 @@ describe("@nghe-ke/api — S2-04 đọc thử / toàn văn qua StoryBodyReader &
       "NOT_FOUND",
     );
 
-    // 6. Admin đọc truyện HIDDEN_PENDING_REVIEW → 200 + ghi đúng 1 dòng admin_audit_logs
+    // 6. TECH-P0-04: Admin KHÔNG còn nhánh bypass trên GET /stories/:id/full (phải dùng /admin/moderation/jobs/:id có 2FA TOTP)
     const adminHidden = await httpGet(
       `/stories/${hiddenStory.id}/full`,
       admin.id,
     );
-    expect(adminHidden.status).toBe(200);
-    expect(StoryFullSchema.parse(adminHidden.json).body).toContain(
-      AFTER_CUT_SENTINEL,
+    expect(adminHidden.status).toBe(404);
+    expect(ErrorBodySchema.parse(adminHidden.json).error.code).toBe("NOT_FOUND");
+
+    const adminUnlockedPublished = await httpGet(
+      `/stories/${publishedStory.id}/full`,
+      admin.id,
+    );
+    expect(adminUnlockedPublished.status).toBe(403);
+    expect(ErrorBodySchema.parse(adminUnlockedPublished.json).error.code).toBe(
+      "STORY_LOCKED",
     );
 
-    const auditRows = await db.query<{
-      actor_id: string;
-      action: string;
-      target_type: string;
-      target_id: string;
-    }>(
-      `SELECT actor_id, action, target_type, target_id
+    const auditRows = await db.query<{ cnt: number }>(
+      `SELECT count(*)::int AS cnt
          FROM admin_audit_logs
         WHERE target_id = $1::uuid`,
       [hiddenStory.id],
     );
-    expect(auditRows.rows).toHaveLength(1);
-    expect(auditRows.rows[0]).toEqual({
-      actor_id: admin.id,
-      action: "STORY_BODY_READ",
-      target_type: "STORY",
-      target_id: hiddenStory.id,
-    });
+    expect(auditRows.rows[0]?.cnt).toBe(0);
 
-    // 6b. Admin tự đọc truyện CỦA CHÍNH MÌNH → 200 nhưng KHÔNG tạo dòng admin_audit_logs thừa!
+    // 6b. Admin tự đọc truyện CỦA CHÍNH MÌNH → 200 (theo quyền tác giả) và KHÔNG tạo dòng admin_audit_logs thừa!
     const adminOwnStory = await seedStory(db, {
       authorId: admin.id,
       status: "PUBLISHED",
@@ -661,7 +657,7 @@ describe("@nghe-ke/api — S2-04 đọc thử / toàn văn qua StoryBodyReader &
     expect(found?.author.avatar_url).toBeNull();
   });
 
-  it("chặn 2 chiều (user_blocks): cả hai chiều đều nhận 404 trên /preview và /full (dù đã mở khóa); Admin vẫn đọc được", async () => {
+  it("chặn 2 chiều (user_blocks): cả hai chiều đều nhận 404 trên /preview và /full (dù đã mở khóa); Admin cũng KHÔNG bypass được /full (TECH-P0-04)", async () => {
     const author = await seedUser(db);
     const blockedByAuthor = await seedUser(db);
     const viewerBlocksAuthor = await seedUser(db);
@@ -690,7 +686,7 @@ describe("@nghe-ke/api — S2-04 đọc thử / toàn văn qua StoryBodyReader &
       `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1::uuid, $2::uuid)`,
       [viewerBlocksAuthor.id, author.id],
     );
-    // Admin cũng bị tác giả chặn nhưng vẫn phải đọc được toàn văn
+    // TECH-P0-04: Admin cũng không được bypass /stories/:id/full (phải xem qua /admin/moderation/jobs/:id có 2FA TOTP)
     await db.query(
       `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1::uuid, $2::uuid)`,
       [author.id, admin.id],
@@ -714,10 +710,7 @@ describe("@nghe-ke/api — S2-04 đọc thử / toàn văn qua StoryBodyReader &
     ).toBe(404);
 
     const adminRead = await httpGet(`/stories/${story.id}/full`, admin.id);
-    expect(adminRead.status).toBe(200);
-    expect(StoryFullSchema.parse(adminRead.json).body).toContain(
-      AFTER_CUT_SENTINEL,
-    );
+    expect(adminRead.status).toBe(404);
   });
 
   it("GET /places/:provinceCode/stories (S6-01): lọc tỉnh/phường, phân trang con trỏ, không rò rỉ sau điểm cắt/tọa độ gốc, chặn tỉnh ngoài 34 tỉnh VN", async () => {

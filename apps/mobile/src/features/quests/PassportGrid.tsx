@@ -1,5 +1,17 @@
-import { VIETNAM_PROVINCES } from "@nghe-ke/shared";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  computeFogLightingState,
+  getRegionalSealEntry,
+  type RetentionStoryInput,
+  SOVEREIGNTY_LABELS,
+  VIETNAM_PROVINCES,
+} from "@nghe-ke/shared";
+import { useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Medallion3D, type MedallionStatus } from "../../components/Medallion3D";
+import { RegionalSealSvg } from "../../components/RegionalSealSvg";
+import { TactilePressable } from "../../components/TactilePressable";
+import { ProvinceGazetteerSheet } from "../gazetteer/ProvinceGazetteerSheet";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { THEME_TOKENS } from "../../theme/tokens";
 
@@ -8,7 +20,31 @@ export const PASSPORT_TOTAL_PROVINCES = VIETNAM_PROVINCES.length;
 
 /** Thông báo quyền riêng tư bắt buộc hiển thị trên Hộ chiếu Vùng Đất (docs/15 S3-06). */
 export const PASSPORT_PRIVACY_NOTE =
-  "Chỉ hiển thị riêng với bạn — danh sách tỉnh/thành đã đặt chân không công khai với bất kỳ ai khác.";
+  "Chỉ hiển thị riêng với bạn · danh sách tỉnh/thành đã đặt chân không công khai với bất kỳ ai khác.";
+
+export type PassportRegionFilter = "all" | "north" | "central" | "south" | "islands";
+
+export interface PassportRegionOption {
+  readonly id: PassportRegionFilter;
+  readonly label: string;
+}
+
+export const PASSPORT_REGION_FILTERS: readonly PassportRegionOption[] = [
+  { id: "all", label: "Tất cả (34)" },
+  { id: "north", label: "Bắc Bộ (15)" },
+  { id: "central", label: "Trung Bộ (11)" },
+  { id: "south", label: "Nam Bộ (8)" },
+  { id: "islands", label: "Biển Đảo" },
+] as const;
+
+const ISLAND_PROVINCE_CODES = new Set(["22", "48", "56", "91"]);
+
+export function getProvinceRegion(provinceCode: string): "north" | "central" | "south" {
+  const num = Number.parseInt(provinceCode, 10);
+  if (Number.isFinite(num) && num <= 37) return "north";
+  if (Number.isFinite(num) && num <= 68) return "central";
+  return "south";
+}
 
 /** Bản ghi tỉnh/thành khớp phản hồi `GET /me/passport` (docs/15 S3-06). */
 export interface PassportProvinceEntry {
@@ -35,9 +71,29 @@ export interface PassportGridData {
   readonly cells: readonly PassportCellItem[];
 }
 
+export function resolvePassportCellStatus(
+  provinceCode: string,
+  stamped: boolean,
+  remoteIlluminatedProvinces: ReadonlySet<string>,
+): MedallionStatus {
+  if (stamped) return "field_stamped";
+  if (remoteIlluminatedProvinces.has(provinceCode)) return "remote_unlocked";
+  return "unexplored";
+}
+
+export function filterPassportCellsByRegion(
+  cells: readonly PassportCellItem[],
+  region: PassportRegionFilter,
+): readonly PassportCellItem[] {
+  if (region === "all") return cells;
+  if (region === "islands") {
+    return cells.filter((cell) => ISLAND_PROVINCE_CODES.has(cell.provinceCode));
+  }
+  return cells.filter((cell) => getProvinceRegion(cell.provinceCode) === region);
+}
+
 /**
  * Dựng dữ liệu lưới đúng 34 tỉnh/thành từ `VIETNAM_PROVINCES` kết hợp dấu mộc thực địa từ `GET /me/passport`.
- * Chỉ những tỉnh có `stamped === true` và `count > 0` (từ mở khóa GPS / Đi ngang bỏ túi) mới sáng dấu mộc.
  */
 export function buildPassportGridData(
   entries: readonly PassportProvinceEntry[] = [],
@@ -72,121 +128,595 @@ export function buildPassportGridData(
 
 export interface PassportGridProps {
   readonly entries?: readonly PassportProvinceEntry[];
+  readonly stories?: readonly RetentionStoryInput[];
+  readonly unlockedStoryIds?: ReadonlySet<string> | readonly string[];
   readonly onSelectProvince?: (cell: PassportCellItem) => void;
+  readonly onOpenProvinceOnMap?: (cell: PassportCellItem) => void;
+  readonly onOpenProvinceGazetteer?: (cell: PassportCellItem) => void;
 }
 
+const REGION_GROUPS: ReadonlyArray<{
+  readonly key: "north" | "central" | "south";
+  readonly title: string;
+}> = [
+  { key: "north", title: "Miền Bắc" },
+  { key: "central", title: "Miền Trung" },
+  { key: "south", title: "Miền Nam" },
+];
+
 /**
- * Lưới Hộ chiếu Vùng Đất gồm đúng 34 tỉnh/thành Việt Nam (docs/07 mục 4, docs/15 S3-06).
- * - Chỉ chủ tài khoản mới xem được (không có chế độ xem công khai hộ chiếu người khác).
- * - Tỉnh nào đã mở khóa thực địa (GPS / Đi ngang bỏ túi) sẽ sáng con dấu mộc đỏ kiểu triện xưa.
+ * Lưới Hộ chiếu Vùng Đất gồm đúng 34 tỉnh/thành Việt Nam (0 ảnh AI `.webp`, phân nhóm 15 Bắc · 11 Trung · 8 Nam + Hoàng Sa, Trường Sa):
+ * - Mỗi ô tỉnh hiển thị mộc bản `RegionalSealSvg` với 3 trạng thái: Thực địa (Son Ta), Đọc từ xa (Vàng Quỳ qua `computeFogLightingState`) & Chưa khai ấn.
+ * - Chạm vào bất kỳ tỉnh nào mở Modal tương tác xoay `Medallion3D` 360° kèm nút `"Mở bản đồ tỉnh"`.
  */
-export function PassportGrid({ entries = [], onSelectProvince }: PassportGridProps) {
-  const { colors, typography, isDark } = useTheme();
-  const grid = buildPassportGridData(entries);
-  const sealColor = isDark ? colors.alertMystery : THEME_TOKENS.day.alertMystery;
-  const stampedBg = isDark ? "rgba(239, 68, 68, 0.1)" : "rgba(153, 27, 27, 0.05)";
+export function PassportGrid({
+  entries = [],
+  stories = [],
+  unlockedStoryIds,
+  onSelectProvince,
+  onOpenProvinceOnMap,
+  onOpenProvinceGazetteer,
+}: PassportGridProps) {
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
+  const [regionFilter, setRegionFilter] = useState<PassportRegionFilter>("all");
+  const [inspectedCell, setInspectedCell] = useState<PassportCellItem | null>(null);
+  const [internalGazetteerCell, setInternalGazetteerCell] = useState<PassportCellItem | null>(null);
+
+  const grid = useMemo(() => buildPassportGridData(entries), [entries]);
+  const fogState = useMemo(
+    () => computeFogLightingState(stories, unlockedStoryIds, entries),
+    [entries, stories, unlockedStoryIds],
+  );
+  const remoteProvinceSet = useMemo(
+    () => new Set(fogState.remoteIlluminatedProvinces),
+    [fogState.remoteIlluminatedProvinces],
+  );
+  const visibleCells = useMemo(
+    () => filterPassportCellsByRegion(grid.cells, regionFilter),
+    [grid.cells, regionFilter],
+  );
+
+  const sealColor = isDark ? "#E69486" : "#9A2D22";
+  const sealBorderColor = isDark ? "#A83429" : "#9A2D22";
+  const stampedBg = layers.crimsonTint;
+  const remoteBg = layers.amberTint;
+  const remoteBorderColor = layers.amberBorder;
+  const progressPct = `${Math.round(
+    (fogState.illuminatedCount / Math.max(1, grid.total)) * 100,
+  )}%` as `${number}%`;
+  const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
+
+  const sovereigntyNote =
+    inspectedCell !== null
+      ? SOVEREIGNTY_LABELS.find((s) => s.provinceCode === inspectedCell.provinceCode)?.nameVi ?? null
+      : null;
+
+  const inspectedStatus: MedallionStatus =
+    inspectedCell !== null
+      ? resolvePassportCellStatus(
+          inspectedCell.provinceCode,
+          inspectedCell.stamped,
+          remoteProvinceSet,
+        )
+      : "unexplored";
+
+  const inspectedCatalog =
+    inspectedCell !== null ? getRegionalSealEntry(inspectedCell.provinceCode) : undefined;
+
+  const renderCell = (cell: PassportCellItem) => {
+    const unitPrefix = cell.unitType === "THANH_PHO" ? "TP." : "Tỉnh";
+    const status = resolvePassportCellStatus(cell.provinceCode, cell.stamped, remoteProvinceSet);
+    const isField = status === "field_stamped";
+    const isRemote = status === "remote_unlocked";
+
+    const cellBg = isField ? stampedBg : isRemote ? remoteBg : colors.surface;
+    const cellBorder = isField
+      ? sealBorderColor
+      : isRemote
+        ? remoteBorderColor
+        : layers.hairline;
+    const crestColor = isField
+      ? sealColor
+      : isRemote
+        ? colors.primaryAccessible
+        : colors.textMuted;
+
+    return (
+      <TactilePressable
+        accessibilityLabel={`${unitPrefix} ${cell.name}: ${
+          isField
+            ? `đã đóng triện thực địa với ${cell.count} truyện`
+            : isRemote
+              ? "đã sáng đèn từ xa"
+              : "chưa khai ấn"
+        }`}
+        accessibilityRole="button"
+        key={cell.provinceCode}
+        onPress={() => setInspectedCell(cell)}
+        style={[
+          styles.cell,
+          {
+            backgroundColor: cellBg,
+            borderColor: cellBorder,
+            borderRadius: RADII.md,
+            borderCurve: "continuous",
+          },
+        ]}
+      >
+        <View style={styles.cellTopRow}>
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            {unitPrefix} · {cell.provinceCode}
+          </Text>
+          {isField ? (
+            <View style={[styles.miniSeal, { borderColor: sealBorderColor }]}>
+              <Text
+                style={[
+                  styles.miniSealText,
+                  {
+                    color: sealColor,
+                    fontFamily: THEME_TOKENS.fonts.serifBold,
+                  },
+                ]}
+              >
+                THỰC ĐỊA
+              </Text>
+            </View>
+          ) : isRemote ? (
+            <View style={[styles.miniSeal, { borderColor: remoteBorderColor }]}>
+              <Text
+                style={[
+                  styles.miniSealText,
+                  {
+                    color: colors.primaryAccessible,
+                    fontFamily: THEME_TOKENS.fonts.sansSemiBold,
+                  },
+                ]}
+              >
+                TỪ XA
+              </Text>
+            </View>
+          ) : (
+            <Text style={[typography.caption, { color: colors.textMuted }]}>Sương mờ</Text>
+          )}
+        </View>
+
+        <View style={styles.cellBodyRow}>
+          <RegionalSealSvg color={crestColor} provinceCode={cell.provinceCode} size={26} />
+          <Text
+            numberOfLines={2}
+            style={[
+              typography.bodySemiBold,
+              styles.cellTitle,
+              {
+                color: isField
+                  ? sealColor
+                  : isRemote
+                    ? colors.primaryAccessible
+                    : colors.textPrimary,
+              },
+            ]}
+          >
+            {cell.name}
+          </Text>
+        </View>
+
+        <Text
+          style={[
+            typography.caption,
+            styles.tabularText,
+            { color: isField || isRemote ? colors.textPrimary : colors.textMuted },
+          ]}
+        >
+          {isField
+            ? `${cell.count} truyện thực địa`
+            : isRemote
+              ? "Đã đọc từ xa · Chạm xoay 3D"
+              : "Chưa khai ấn · Chạm xem"}
+        </Text>
+      </TactilePressable>
+    );
+  };
 
   return (
     <View style={styles.container}>
       <View
         style={[
           styles.summaryCard,
+          ELEVATION.card,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
+            borderColor: layers.hairline,
+            borderRadius: RADII.lg,
+            borderCurve: "continuous",
           },
         ]}
       >
-        <Text style={[typography.heading, { color: colors.textPrimary }]}>
-          Hộ Chiếu Vùng Đất
-        </Text>
-        <Text style={[typography.subheading, { color: colors.primaryAccessible }]}>
-          {grid.visited}/{grid.total} tỉnh/thành đã đặt chân
-        </Text>
+        <View style={styles.summaryTopRow}>
+          <View style={styles.summaryCopy}>
+            <Text style={[typography.heading, { color: colors.textPrimary }]}>
+              Hộ Chiếu Vùng Đất
+            </Text>
+            <Text
+              style={[
+                typography.subheading,
+                styles.tabularText,
+                { color: colors.primaryAccessible },
+              ]}
+            >
+              {fogState.illuminatedCount}/{grid.total} tỉnh sáng đèn · {grid.visited}/{grid.total} thực địa
+            </Text>
+            <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+              15 Bắc · 11 Trung · 8 Nam
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.engravedBadge,
+              { borderColor: sealBorderColor, backgroundColor: stampedBg },
+            ]}
+          >
+            <Text
+              style={[
+                styles.engravedBadgeText,
+                styles.tabularText,
+                { color: sealColor, fontFamily: THEME_TOKENS.fonts.serifBold },
+              ]}
+            >
+              34 TỈNH
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.progressTrack, { backgroundColor: layers.hairline }]}>
+          <View
+            style={[
+              styles.progressFill,
+              { backgroundColor: colors.primaryAccessible, width: progressPct },
+            ]}
+          />
+        </View>
         <Text style={[typography.caption, { color: colors.textMuted }]}>
           {PASSPORT_PRIVACY_NOTE}
         </Text>
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Chỉ những câu chuyện mở khóa thực địa tại chỗ mới đóng dấu mộc tỉnh/thành. Mở từ xa bằng
-          Đốm Lửa không đóng dấu.
+          Thực địa 0đ đóng Triện Son Ta · Đọc từ xa bằng Đốm Lửa sáng Ánh Vàng Quỳ.
         </Text>
       </View>
 
-      <View style={styles.grid}>
-        {grid.cells.map((cell) => {
-          const unitPrefix = cell.unitType === "THANH_PHO" ? "TP." : "Tỉnh";
+      {/* Ghi chú chủ quyền Hoàng Sa & Trường Sa */}
+      <View
+        style={[
+          styles.sovereigntyNoteCard,
+          { backgroundColor: colors.surface, borderColor: layers.hairline },
+        ]}
+      >
+        <Text style={[typography.label, { color: colors.primaryAccessible }]}>
+          Biển đảo thiêng liêng của Tổ quốc
+        </Text>
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          Quần đảo Hoàng Sa (TP. Đà Nẵng · mã 48) và Quần đảo Trường Sa (Tỉnh Khánh Hòa · mã 56) luôn là một phần máu thịt trong bản đồ 34 tỉnh/thành.
+        </Text>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.regionRow}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        {PASSPORT_REGION_FILTERS.map((opt) => {
+          const active = regionFilter === opt.id;
           return (
-            <Pressable
-              accessibilityLabel={`${unitPrefix} ${cell.name}: ${
-                cell.stamped ? `đã đóng dấu với ${cell.count} truyện` : "chưa đặt chân"
-              }`}
+            <TactilePressable
+              accessibilityLabel={`Lọc hộ chiếu ${opt.label}`}
               accessibilityRole="button"
-              key={cell.provinceCode}
-              onPress={() => onSelectProvince?.(cell)}
+              accessibilityState={{ selected: active }}
+              key={opt.id}
+              onPress={() => setRegionFilter(opt.id)}
               style={[
-                styles.cell,
+                styles.regionChip,
                 {
-                  backgroundColor: cell.stamped ? stampedBg : colors.surface,
-                  borderColor: cell.stamped ? sealColor : colors.border,
+                  backgroundColor: active ? colors.primaryAccessible : colors.surface,
+                  borderColor: active ? colors.primaryAccessible : layers.hairline,
                 },
               ]}
             >
-              <View style={styles.cellTopRow}>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  {unitPrefix}
-                </Text>
-                {cell.stamped ? (
-                  <View style={[styles.miniSeal, { borderColor: sealColor }]}>
-                    <Text
-                      style={[
-                        styles.miniSealText,
-                        {
-                          color: sealColor,
-                          fontFamily: THEME_TOKENS.fonts.serifBold,
-                        },
-                      ]}
-                    >
-                      DẤU
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-
-              <Text
-                numberOfLines={2}
-                style={[
-                  typography.bodySemiBold,
-                  { color: cell.stamped ? sealColor : colors.textPrimary },
-                ]}
-              >
-                {cell.name}
-              </Text>
-
               <Text
                 style={[
-                  typography.caption,
-                  { color: cell.stamped ? colors.textPrimary : colors.textMuted },
+                  typography.label,
+                  { color: active ? primaryButtonTextColor : colors.textPrimary },
                 ]}
               >
-                {cell.stamped ? `${cell.count} truyện thực địa` : "Chưa có dấu mộc"}
+                {opt.label}
               </Text>
-            </Pressable>
+            </TactilePressable>
           );
         })}
-      </View>
+      </ScrollView>
+
+      {regionFilter === "all" ? (
+        <View style={styles.groupedSections}>
+          {REGION_GROUPS.map((group) => {
+            const groupCells = visibleCells.filter(
+              (cell) => getProvinceRegion(cell.provinceCode) === group.key,
+            );
+            const groupIlluminated = groupCells.filter(
+              (c) =>
+                resolvePassportCellStatus(c.provinceCode, c.stamped, remoteProvinceSet) !==
+                "unexplored",
+            ).length;
+            return (
+              <View key={group.key} style={styles.regionGroupBlock}>
+                <View style={styles.regionGroupHeader}>
+                  <Text style={[typography.subheading, { color: colors.textPrimary }]}>
+                    {group.title}
+                  </Text>
+                  <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+                    {groupIlluminated}/{groupCells.length} tỉnh/thành
+                  </Text>
+                </View>
+                <View style={styles.grid}>{groupCells.map(renderCell)}</View>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.grid}>{visibleCells.map(renderCell)}</View>
+      )}
+
+      {/* Modal Ấn Triện 3D xoay 360° cho từng tỉnh/thành (0 ảnh AI .webp) */}
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setInspectedCell(null)}
+        transparent
+        visible={inspectedCell !== null}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Đóng chi tiết ấn triện"
+            accessibilityRole="button"
+            onPress={() => setInspectedCell(null)}
+            style={[styles.scrim, { backgroundColor: layers.scrim }]}
+          />
+          {inspectedCell !== null ? (
+            <View
+              style={[
+                styles.detailSheet,
+                ELEVATION.sheet,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: layers.hairline,
+                },
+              ]}
+            >
+              <View style={styles.detailHeader}>
+                <View style={styles.summaryCopy}>
+                  <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+                    {inspectedCell.unitType === "THANH_PHO" ? "Thành phố" : "Tỉnh"} · Mã{" "}
+                    {inspectedCell.provinceCode}
+                  </Text>
+                  <Text style={[typography.heading, { color: colors.textPrimary }]}>
+                    {inspectedCell.name}
+                  </Text>
+                </View>
+                <TactilePressable
+                  accessibilityLabel="Đóng hộp chi tiết tỉnh thành"
+                  accessibilityRole="button"
+                  onPress={() => setInspectedCell(null)}
+                  style={[
+                    styles.closeCircleBtn,
+                    { backgroundColor: colors.surface, borderColor: layers.hairline },
+                  ]}
+                >
+                  <Text style={[typography.label, { color: colors.textPrimary }]}>✕</Text>
+                </TactilePressable>
+              </View>
+
+              <Medallion3D
+                firstStampedAt={inspectedCell.firstStampedAt}
+                loreSummary={inspectedCatalog?.loreSummary}
+                provinceCode={inspectedCell.provinceCode}
+                provinceName={inspectedCell.name}
+                sealTitle={inspectedCatalog?.sealTitle}
+                size={164}
+                status={inspectedStatus}
+                storyCount={inspectedCell.count}
+                styleMode={mode}
+              />
+
+              {inspectedCell.mergedFrom !== null ? (
+                <Text style={[typography.caption, styles.centerText, { color: colors.textMuted }]}>
+                  Địa giới hiện hành (gồm {inspectedCell.mergedFrom})
+                </Text>
+              ) : null}
+
+              {sovereigntyNote !== null ? (
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.centerText,
+                    { color: colors.primaryAccessible },
+                  ]}
+                >
+                  Gắn liền chủ quyền {sovereigntyNote}
+                </Text>
+              ) : null}
+
+              <View style={styles.detailActions}>
+                <TactilePressable
+                  accessibilityLabel={`Mở Dư Địa Chí ${inspectedCell.name}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const target = inspectedCell;
+                    setInspectedCell(null);
+                    if (onOpenProvinceGazetteer) {
+                      onOpenProvinceGazetteer(target);
+                    } else {
+                      setInternalGazetteerCell(target);
+                    }
+                  }}
+                  style={[
+                    styles.detailSecondaryBtn,
+                    { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
+                  ]}
+                >
+                  <Text style={[typography.label, { color: colors.secondaryField }]}>
+                    Mở Dư Địa Chí
+                  </Text>
+                </TactilePressable>
+
+                <TactilePressable
+                  accessibilityLabel={`Mở bản đồ tỉnh ${inspectedCell.name}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const target = inspectedCell;
+                    setInspectedCell(null);
+                    onOpenProvinceOnMap?.(target);
+                  }}
+                  style={[styles.detailPrimaryBtn, { backgroundColor: colors.primaryAccessible }]}
+                >
+                  <Text style={[typography.button, { color: primaryButtonTextColor }]}>
+                    Mở bản đồ tỉnh
+                  </Text>
+                </TactilePressable>
+              </View>
+
+              {inspectedStatus !== "unexplored" && onSelectProvince !== undefined ? (
+                <TactilePressable
+                  accessibilityLabel={`Xem truyện đã lưu ở ${inspectedCell.name}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const target = inspectedCell;
+                    setInspectedCell(null);
+                    onSelectProvince(target);
+                  }}
+                  style={[
+                    styles.detailFullSecondaryBtn,
+                    { backgroundColor: colors.surface, borderColor: layers.hairline },
+                  ]}
+                >
+                  <Text style={[typography.label, { color: colors.primaryAccessible }]}>
+                    Truyện đã lưu
+                  </Text>
+                </TactilePressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Modal>
+
+      <ProvinceGazetteerSheet
+        firstStampedAt={internalGazetteerCell?.firstStampedAt ?? null}
+        onClose={() => setInternalGazetteerCell(null)}
+        onOpenOnMap={
+          onOpenProvinceOnMap && internalGazetteerCell
+            ? () => {
+                const target = internalGazetteerCell;
+                setInternalGazetteerCell(null);
+                onOpenProvinceOnMap(target);
+              }
+            : undefined
+        }
+        provinceCode={internalGazetteerCell?.provinceCode ?? null}
+        status={
+          internalGazetteerCell
+            ? resolvePassportCellStatus(
+                internalGazetteerCell.provinceCode,
+                internalGazetteerCell.stamped,
+                remoteProvinceSet,
+              )
+            : "unexplored"
+        }
+        storyCount={internalGazetteerCell?.count ?? 0}
+        styleMode={mode}
+        visible={internalGazetteerCell !== null}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 16,
+    gap: 14,
+  },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
+  },
+  centerText: {
+    textAlign: "center",
   },
   summaryCard: {
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: RADII.lg,
+    borderWidth: HAIRLINE_WIDTH,
     padding: 16,
-    gap: 6,
+    gap: 8,
+  },
+  summaryTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  summaryCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  engravedBadge: {
+    minWidth: 56,
+    height: 40,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  engravedBadgeText: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  progressTrack: {
+    height: 6,
+    width: "100%",
+    borderRadius: RADII.full,
+    overflow: "hidden",
+    marginVertical: 2,
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: RADII.full,
+  },
+  sovereigntyNoteCard: {
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 14,
+    gap: 4,
+  },
+  regionRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingVertical: 2,
+  },
+  regionChip: {
+    minHeight: 40,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  groupedSections: {
+    gap: 18,
+  },
+  regionGroupBlock: {
+    gap: 10,
+  },
+  regionGroupHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: 8,
   },
   grid: {
     flexDirection: "row",
@@ -196,9 +726,9 @@ const styles = StyleSheet.create({
   },
   cell: {
     width: "48%",
-    minHeight: 96,
-    borderRadius: 14,
-    borderWidth: 1,
+    minHeight: 108,
+    borderRadius: RADII.md,
+    borderWidth: HAIRLINE_WIDTH,
     padding: 12,
     justifyContent: "space-between",
     gap: 6,
@@ -209,16 +739,89 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  cellBodyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  cellTitle: {
+    flex: 1,
+  },
   miniSeal: {
     borderWidth: 1,
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 1,
-    transform: [{ rotate: "-8deg" }],
   },
   miniSealText: {
     fontSize: 9,
     lineHeight: 12,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  scrim: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  detailSheet: {
+    borderRadius: RADII.xl,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 20,
+    gap: 12,
+  },
+  detailHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  closeCircleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADII.full,
+    borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  detailPrimaryBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+  },
+  detailSecondaryBtn: {
+    minHeight: 46,
+    minWidth: 118,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+  },
+  detailFullSecondaryBtn: {
+    minHeight: 44,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
   },
 });

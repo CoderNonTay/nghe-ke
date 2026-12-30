@@ -653,11 +653,11 @@ describe("@nghe-ke/api — S6-04 Analytics & Admin Metrics, S6-05 Sentry & OpsAl
         generated_at: currentNow.toISOString(),
       });
 
-      // MODERATOR cũng được phép xem
+      // TECH-P0-07: Phase 1A Solo Founder khóa cứng toàn bộ /admin/* về role === 'ADMIN' (MODERATOR bị chặn 403)
       const modRes = await fetch(`${baseUrl}/admin/metrics`, {
         headers: { "x-test-user-id": moderator.id },
       });
-      expect(modRes.status).toBe(200);
+      expect(modRes.status).toBe(403);
 
       // Khi bật ADMIN_TOTP_SECRET, ADMIN thiếu TOTP → 403; có TOTP → 200; replay cùng mã trong 90s → 403; dùng mã step kế tiếp cấp session 8h → 200
       process.env.ADMIN_TOTP_SECRET = RFC6238_TEST_SECRET_BASE32;
@@ -1024,7 +1024,11 @@ describe("@nghe-ke/api — S6-04 Analytics & Admin Metrics, S6-05 Sentry & OpsAl
     }).compile();
     const retryJob = retryMod.get(OpsAlertJob);
 
-    await expect(retryJob.runCheck()).rejects.toThrow("Telegram HTTP 502");
+    // TECH-P1-04: Khi kênh gửi lỗi (throw), runCheck() bắt lỗi riêng từng cảnh báo (không ném làm rơi cảnh báo sau)
+    // và KHÔNG bật cooldown 60 phút → lần thử lại 5p sau vẫn gửi được
+    const failedRun = await retryJob.runCheck();
+    expect(failedRun.triggered).toEqual(["DISK_USAGE_HIGH"]);
+    expect(failedRun.sent).toHaveLength(0);
     expect(retriedAlerts).toHaveLength(0);
 
     // 5 phút sau kênh hồi phục → không bị cooldown chặn, gửi thành công ngay

@@ -1,6 +1,6 @@
 # THIẾT KẾ CƠ SỞ DỮ LIỆU (POSTGIS + SỔ CÁI) & ĐẶC TẢ API — DỰ ÁN "NGHE KỂ"
 
-- **Phiên bản**: 1.1 (16/11/2026) — thay thế bản 1.0
+- **Phiên bản**: 1.2 (28/12/2026) — bổ sung hợp đồng API âm thanh truyền phát từ máy chủ (`§5.9`) trên nền bản 1.1 (16/11/2026)
 - **Hệ quản trị CSDL**: PostgreSQL 16 trở lên
 - **Extensions bắt buộc**:
   - `postgis`: khoảng cách trên mặt cầu, vùng bán kính mở khóa.
@@ -250,6 +250,11 @@ LIMIT 3;
 
 Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. Phân trang dùng con trỏ (`cursor`).
 
+> [!NOTE]
+> **Ghi chú cập nhật (28/12/2026 — Server-Streamed Audio)**: Để đưa lại tính năng nghe kể chuyện & 5 giọng kể vùng miền vào bản Phase 1A mà **không làm phình gói APK**, §5 bổ sung cụm endpoint truyền phát âm thanh từ máy chủ ở mục `5.9` (`/api/v1/audio/catalog`, `/api/v1/audio/stream/:id`, `/api/v1/stories/:idOrSlug/audio-meta`). Không thêm bảng hay cột phá vỡ `06a-schema-postgresql.sql` (`stories.media_assets` JSONB đã có sẵn), và vẫn tuân thủ tuyệt đối nguyên tắc không lộ 80% nội dung chưa mở khóa hay tọa độ gốc.
+>
+> **Ghi chú tương thích `TD-58` (26/12/2026)**: Đợt nâng cấp không gian 3D và 5 vòng lặp giữ chân người dùng không thêm migration DB phá vỡ schema (`0001_phase_1a.sql` giữ nguyên 32 bảng) và **không thêm endpoint mới**. Cả Mobile và Web đều tính toán tất định 5 vòng lặp trên tầng client/shared (`@nghe-ke/shared/retention`) dựa trực tiếp vào các endpoint Phase 1A hiện có: `GET /feed?tab=trending&limit=50`, `GET /map/clusters`, `GET /me/pocket/ids`, `GET /me/passport`, `GET /quests/daily`, `POST /quests/:questCode/claim`, `POST /stories/:id/share-event`, và `POST /analytics/events`. Giao diện kiểu `RetentionStoryInput` chỉ đọc tọa độ làm mờ công khai `display_geog` từ `FeedStory` / `MapPin` (giữ nguyên `PocketStorySummarySchema` không chứa `lat`/`lng`).
+
 ### 5.1. Xác thực & tài khoản
 - `POST /auth/google`, `POST /auth/apple` — đổi ID token lấy `access_token` (15 phút) và `refresh_token` (30 ngày, xoay vòng). Lần đầu tạo người dùng, tạo ví và cộng quà chào mừng `+40 Đốm Lửa` qua `wallet_apply`.
 - `POST /auth/refresh`, `POST /auth/logout` — `refresh` ghi thêm nhật ký `TOKEN_REFRESH_IP_CHANGE` vào `compliance_security_logs` nếu phát hiện đổi địa chỉ IP.
@@ -306,13 +311,19 @@ Mọi thao tác ghi có thể bị bấm lặp nhận header `Idempotency-Key`. 
 *Bảo vệ bằng header `X-Worker-Secret-Key` dài 64 ký tự, so sánh hằng thời gian, giới hạn tần suất.*
 - `POST /lease-batch` — nhận khoán tối đa 10 bài (`lease_until = now() + 5 phút`; máy tắt giữa chừng thì bài tự trở lại hàng đợi). Phản hồi **không chứa** định danh tác giả hay tọa độ gốc.
 - `POST /similarity` — gửi embedding của bài, server lưu và trả 3 truyện tương đồng nhất.
-- `POST /submit-result` — gửi JSON điểm số; server tính quyết định theo bảng ở tài liệu `11` mục 3.2.
+- `POST /submit-result` — gửi JSON điểm số kèm mảng cờ tùy chọn `tier_flags` (gồm `calibration_uncertain` khi Pha 2B hiệu chỉnh System-1 Jev vượt ngưỡng bất định hoặc tổng khối lượng xác suất hợp lệ $M_{\mathcal{O}} < 0,50$, và `fallback_uncalibrated` khi đường dự phòng cloud không trả `logprobs`); server tính quyết định theo bảng ở tài liệu `11` mục 3.2 (chỉ leo thang 1 chiều `APPROVE → REVIEW`), lưu DB và hiển thị lý do leo thang trên Web Admin (`TD-22`). Không thay đổi hay bổ sung endpoint công khai.
 
 ### 5.8. Phase 1B
 - `POST /webhooks/revenuecat` — sự kiện mua Xu, đăng ký, gia hạn, hoàn tiền; xác minh chữ ký; chống lặp theo mã giao dịch của Store.
 - `POST /wallet/tip-author` — Mời trà.
 - `GET /creator/earnings`, `POST /creator/payouts`.
 - `GET /admin/payouts`, `POST /admin/payouts/:id/decision`.
+
+### 5.9. Âm thanh truyền phát từ máy chủ (`/api/v1/audio/*` & metadata truyện)
+*Phục vụ phát audio trực tiếp trên `apps/mobile` (gọi qua `API_URL` / LAN Demo API) và `apps/web` (`/demo`), tuyệt đối không nhúng kho tệp `.m4a` vào gói APK. Không trả tọa độ gốc (`story_locations_private`) và không lộ toàn văn 80% khi truyện đang `LOCKED`.*
+- `GET /audio/catalog` — trả danh mục tập Radio Đêm Khuya, danh sách 5 giọng kể vùng miền (`bac-nam`, `bac-nu`, `trung`, `nam-tram`, `mientay-nu`) và ánh xạ `streamUrl` tương đối (`/api/v1/audio/stream/:id`), thời lượng ước tính, nhãn địa danh công khai.
+- `GET /audio/stream/:id` — truyền phát tệp âm thanh (`.m4a` / `.wav`) theo danh sách mã cho phép (`allowlist` chặt chẽ, chặn path traversal), hỗ trợ header `Range: bytes=<start>-<end>` trả mã `206 Partial Content` với `Accept-Ranges: bytes`, `Content-Range`, `Content-Type` chuẩn (`audio/mp4` / `audio/wav`); trả `400 INVALID_AUDIO_ID` nếu mã không hợp lệ, `404 AUDIO_NOT_FOUND` nếu tệp chưa sẵn sàng, `416` nếu `Range` vượt biên.
+- `GET /stories/:idOrSlug/audio-meta` — trả thông tin âm thanh gắn với truyện (`storyId`, `episode`, `defaultVoiceId`, `accessMode: "companion_preview" | "full"`, `isExactMatch`, danh sách `voices[]` kèm `audioId` và `streamPath`). Nếu người xem chưa mở khóa truyện (`LOCKED`), `accessMode` là `"companion_preview"` và **chỉ cung cấp luồng/đoạn giới thiệu đồng hành an toàn** (không bao giờ phát toàn bài hoặc làm lộ 80% nội dung khi chưa mở khóa).
 
 ---
 

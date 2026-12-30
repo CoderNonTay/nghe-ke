@@ -84,21 +84,21 @@ export const MAP_CATEGORY_OPTIONS: readonly MapCategoryOption[] = [
   { value: "ALL", label: "Tất cả", shortLabel: "Tất cả", icon: "" },
   {
     value: "CULTURE_HISTORY",
-    label: "🏮 Văn hóa – Lịch sử",
-    shortLabel: "Văn hóa – Lịch sử",
-    icon: "🏮",
+    label: "Văn hóa - Lịch sử",
+    shortLabel: "Văn hóa",
+    icon: "",
   },
   {
     value: "STREET_LIFE",
-    label: "🗣️ Chuyện phố phường",
-    shortLabel: "Chuyện phố phường",
-    icon: "🗣️",
+    label: "Chuyện phố phường",
+    shortLabel: "Phố phường",
+    icon: "",
   },
   {
     value: "LEGEND_MYSTERY",
-    label: "🕯️ Truyền thuyết – Bí ẩn",
-    shortLabel: "Truyền thuyết – Bí ẩn",
-    icon: "🕯️",
+    label: "Truyền thuyết - Bí ẩn",
+    shortLabel: "Bí ẩn",
+    icon: "",
   },
 ] as const;
 

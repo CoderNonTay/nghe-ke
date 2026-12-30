@@ -1,5 +1,6 @@
 import type { UnlockMethod } from "@nghe-ke/shared";
 import { StyleSheet, Text, View } from "react-native";
+import { RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { THEME_TOKENS } from "../../theme/tokens";
 
@@ -18,17 +19,20 @@ export function isFieldUnlockMethod(method: UnlockMethod | null | undefined): bo
 }
 
 /**
- * Con dấu mộc đỏ kiểu triện xưa nghiêng -8deg cho truyện mở khóa thực địa (docs/07 mục 4, docs/15 S3-05).
+ * Con dấu mộc typographic kết hợp Son Ta (ấn triện) & Chàm (tín hiệu thực địa 0đ GPS)
+ * cho truyện mở khóa thực địa (`docs/07` mục 1.1 & 4).
  */
 export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSealProps) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
 
   if (!isFieldUnlockMethod(unlockMethod)) {
     return null;
   }
 
-  const sealColor = isDark ? colors.alertMystery : THEME_TOKENS.day.alertMystery;
-  const sealBg = isDark ? "rgba(239, 68, 68, 0.1)" : "rgba(153, 27, 27, 0.06)";
+  const sonTaColor = isDark ? "#E69486" : "#9A2D22";
+  const sonTaBorder = isDark ? "#A83429" : "#9A2D22";
+  const chamColor = colors.secondaryField;
   const captionText =
     stampLabel && stampLabel.trim().length > 0 ? stampLabel.trim() : "Thực địa chứng kiến";
 
@@ -37,96 +41,103 @@ export function StampSeal({ unlockMethod, stampLabel, compact = false }: StampSe
       accessibilityLabel={`Con dấu thực địa: ${captionText}`}
       accessibilityRole="image"
       style={[
-        styles.outerSeal,
-        compact ? styles.outerCompact : styles.outerRegular,
+        styles.seal,
+        compact ? styles.sealCompact : styles.sealRegular,
         {
-          borderColor: sealColor,
-          backgroundColor: sealBg,
+          borderColor: sonTaBorder,
+          backgroundColor: layers.crimsonTint,
         },
       ]}
     >
-      <View
-        style={[
-          styles.innerSeal,
-          compact ? styles.innerCompact : styles.innerRegular,
-          { borderColor: sealColor },
-        ]}
-      >
+      <View style={styles.sealHeaderRow}>
+        <View style={[styles.chamDot, { backgroundColor: chamColor }]} />
         <Text
           numberOfLines={1}
           style={[
             compact ? styles.titleCompact : styles.titleRegular,
             {
-              color: sealColor,
+              color: chamColor,
+              fontFamily: THEME_TOKENS.fonts.sansSemiBold,
+            },
+          ]}
+        >
+          0đ GPS
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            compact ? styles.titleCompact : styles.titleRegular,
+            {
+              color: sonTaColor,
               fontFamily: THEME_TOKENS.fonts.serifBold,
             },
           ]}
         >
-          THỰC ĐỊA
+          · THỰC ĐỊA
         </Text>
-        {!compact ? (
-          <Text
-            numberOfLines={2}
-            style={[
-              styles.subtitle,
-              {
-                color: sealColor,
-                fontFamily: THEME_TOKENS.fonts.sansSemiBold,
-              },
-            ]}
-          >
-            {captionText}
-          </Text>
-        ) : null}
       </View>
+      {!compact ? (
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.subtitle,
+            {
+              color: sonTaColor,
+              fontFamily: THEME_TOKENS.fonts.sansSemiBold,
+            },
+          ]}
+        >
+          {captionText}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outerSeal: {
-    borderWidth: 1.5,
-    borderRadius: 6,
-    alignSelf: "flex-start",
-    transform: [{ rotate: "-8deg" }],
-  },
-  outerRegular: {
-    padding: 3,
-    maxWidth: 210,
-  },
-  outerCompact: {
-    padding: 2,
-  },
-  innerSeal: {
+  seal: {
     borderWidth: 1,
-    borderRadius: 4,
+    borderRadius: RADII.xs,
+    borderCurve: "continuous",
+    alignSelf: "flex-start",
     alignItems: "center",
     justifyContent: "center",
   },
-  innerRegular: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    gap: 2,
+  sealHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
-  innerCompact: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  chamDot: {
+    width: 6,
+    height: 6,
+    borderRadius: RADII.full,
+  },
+  sealRegular: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 2,
+    maxWidth: 240,
+  },
+  sealCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   titleRegular: {
     fontSize: 11,
     lineHeight: 14,
-    letterSpacing: 1.2,
+    letterSpacing: 0.6,
     textAlign: "center",
   },
   titleCompact: {
     fontSize: 10,
     lineHeight: 13,
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     textAlign: "center",
   },
   subtitle: {
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 11,
+    lineHeight: 15,
     textAlign: "center",
   },
 });

@@ -1,17 +1,25 @@
-import type {
-  ReadingProgressResponse,
-  RemoteUnlockResponse,
-  UnlockMethod,
-  UnlockResult,
+import {
+  buildLanternTrails,
+  computeFogLightingState,
+  type PassportResponse,
+  type PocketIdsResponse,
+  type ReadingProgressResponse,
+  type RemoteUnlockResponse,
+  type RetentionPassportEntry,
+  type RetentionStoryInput,
+  type UnlockMethod,
+  type UnlockResult,
 } from "@nghe-ke/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TactilePressable } from "../../src/components/TactilePressable";
 import type { ReviewerSignInCredentials } from "../../src/features/auth/ReviewerSignInModal";
 import { requireAuth } from "../../src/features/auth/requireAuth";
 import { SignInSheet } from "../../src/features/auth/SignInSheet";
 import { TwoTierComments } from "../../src/features/comments/TwoTierComments";
+import { ProvinceGazetteerSheet } from "../../src/features/gazetteer/ProvinceGazetteerSheet";
 import { LocationBlockedSheet } from "../../src/features/location/LocationBlockedSheet";
 import { LocationRationaleSheet } from "../../src/features/location/LocationRationaleSheet";
 import {
@@ -20,9 +28,15 @@ import {
   isFixFresh,
   useLocationPermission,
 } from "../../src/features/location/useLocationPermission";
+import {
+  buildStagingMockFixFromState,
+  getActiveStagingMockFix,
+  useStagingMockGps,
+} from "../../src/features/map/StagingMockGpsSheet";
 import { ReportSheet, shouldAutoHideReportedStory } from "../../src/features/safety/ReportSheet";
 import { ShareCardModal } from "../../src/features/share/ShareCardModal";
 import { BookmarkButton } from "../../src/features/social/BookmarkButton";
+import { FollowButton } from "../../src/features/social/FollowButton";
 import { ReactionBar } from "../../src/features/social/ReactionBar";
 import { ReaderScreen } from "../../src/features/story/ReaderScreen";
 import {
@@ -36,10 +50,17 @@ import {
 import { analyticsQueue } from "../../src/lib/analytics-queue";
 import { ApiClientError, getSharedApiClient } from "../../src/lib/api-client";
 import { authStore, POLICY_VERSIONS, useAuthState } from "../../src/lib/auth-store";
+import { isNonProdRuntime } from "../../src/lib/runtime-api-config";
+import { handleSandboxRequest } from "../../src/lib/staging-sandbox";
 import { storage as appStorage } from "../../src/lib/storage";
 import { generateUuidV4 } from "../../src/lib/uuid";
 import { appPocketRepo } from "../../src/offline/app-pocket-repo";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../src/theme/design-system";
 import { useTheme } from "../../src/theme/ThemeProvider";
+
+interface FeedTrendingPayload {
+  readonly items: readonly RetentionStoryInput[];
+}
 
 const PROGRESS_SYNC_MIN_DELTA_PCT = 20;
 const PROGRESS_SYNC_MIN_INTERVAL_MS = 5_000;
@@ -82,19 +103,18 @@ function saveUnlockedStoryToPocket(params: {
 }
 
 /**
- * Màn hình chi tiết câu chuyện (`/story/[id]`, docs/15 S2-04, S3-02, S3-03, S5-02, S5-03, S5-04, S5-06):
- * - Luôn tải `/stories/:id/preview` trước; CHỈ tải `/stories/:id/full` khi `UNLOCKED` hoặc `OWN`.
- * - Mở khóa từ xa thật qua `POST /unlocks/remote` và mở khóa thực địa qua `POST /unlocks/gps`
- *   kèm UUID v4 `Idempotency-Key` cố định khi retry, lưu toàn văn vào `appPocketRepo`.
- * - Gửi tiến độ đọc `POST /stories/:id/progress` và gắn đủ tương tác xã hội (`ReactionBar`,
- *   `BookmarkButton`, `TwoTierComments`, `ReportSheet`, `ShareCardModal`).
+ * Màn hình chi tiết câu chuyện (`/story/[id]`):
+ * - Hoạt động mượt qua `getSharedApiClient()` cả online (API LAN) lẫn offline (sandbox / guest fallback).
+ * - Chỉ tải `/full` khi `UNLOCKED` hoặc `OWN`; mở khóa qua `/unlocks/remote` & `/unlocks/gps`.
+ * - Gửi tiến độ `/progress` và gắn `ReactionBar`, `BookmarkButton`, `FollowButton`, `TwoTierComments`, `ReportSheet`, `ShareCardModal`.
  */
 export default function StoryReaderRoute() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const storyIdOrSlug = resolveStoryIdParam(params.id);
   const authState = useAuthState(authStore);
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const ownerUserId = authState.user?.id ?? null;
   const isAuthenticated = authState.status === "authenticated" && ownerUserId !== null;
   const apiClient = getSharedApiClient();
@@ -109,15 +129,17 @@ export default function StoryReaderRoute() {
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [shareVisible, setShareVisible] = useState<boolean>(false);
   const [reportVisible, setReportVisible] = useState<boolean>(false);
+  const [gazetteerVisible, setGazetteerVisible] = useState<boolean>(false);
+  const [nextStoryCandidates, setNextStoryCandidates] = useState<readonly RetentionStoryInput[]>([]);
+  const [unlockedStoryIds, setUnlockedStoryIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [passportEntries, setPassportEntries] = useState<readonly RetentionPassportEntry[]>([]);
 
   const previewAbortRef = useRef<AbortController | null>(null);
-  // Giữ cố định UUID v4 Idempotency-Key theo storyId khi retry cho đến khi mở khóa thành công
   const remoteUnlockKeyRef = useRef<{ readonly storyId: string; readonly key: string } | null>(
     null,
   );
   const gpsUnlockKeyRef = useRef<{ readonly storyId: string; readonly key: string } | null>(null);
 
-  // Theo dõi tiến độ đọc để gửi `POST /stories/:id/progress`
   const fullOpenedAtRef = useRef<number | null>(null);
   const maxScrollPctRef = useRef<number>(0);
   const lastSyncedPctRef = useRef<number>(0);
@@ -126,6 +148,11 @@ export default function StoryReaderRoute() {
   const previewTrackedStoryIdRef = useRef<string | null>(null);
 
   const locationAdapter = useMemo(() => createRuntimeLocationAdapter(), []);
+  const stagingMockState = useStagingMockGps();
+  const stagingMockFix = useMemo(
+    () => (isNonProdRuntime() ? buildStagingMockFixFromState(stagingMockState) : null),
+    [stagingMockState],
+  );
   const locationPermission = useLocationPermission({
     adapter: locationAdapter,
     isAuthenticated: () => authStore.getState().status === "authenticated",
@@ -142,7 +169,6 @@ export default function StoryReaderRoute() {
     },
   });
 
-  // Tải đoạn đọc thử `/preview`
   const loadPreview = useCallback(() => {
     previewAbortRef.current?.abort();
 
@@ -204,7 +230,60 @@ export default function StoryReaderRoute() {
     };
   }, [loadPreview]);
 
-  // CHỈ tải `/full` khi câu chuyện đã mở khóa (`UNLOCKED` hoặc `OWN`) và chưa có toàn văn sẵn trong state
+  useEffect(() => {
+    let active = true;
+
+    const loadCrossProvinceContext = async () => {
+      try {
+        const feedRes = await apiClient.request<FeedTrendingPayload>("/feed?tab=trending&limit=50", {
+          method: "GET",
+          auth: isAuthenticated,
+        });
+        if (active && Array.isArray(feedRes?.items) && feedRes.items.length > 0) {
+          setNextStoryCandidates(feedRes.items);
+        }
+      } catch {
+        try {
+          const sandboxFeed = (await handleSandboxRequest({
+            method: "GET",
+            path: "/feed?tab=trending&limit=50",
+          })) as FeedTrendingPayload;
+          if (active && Array.isArray(sandboxFeed?.items) && sandboxFeed.items.length > 0) {
+            setNextStoryCandidates(sandboxFeed.items);
+          }
+        } catch {
+          // Bỏ qua nếu chưa nạp được ứng viên nối mạch đọc
+        }
+      }
+
+      if (!isAuthenticated) {
+        if (active) {
+          setUnlockedStoryIds(new Set());
+          setPassportEntries([]);
+        }
+        return;
+      }
+
+      const [pocketIdsRes, passportRes] = await Promise.allSettled([
+        apiClient.request<PocketIdsResponse>("/me/pocket/ids", { method: "GET", auth: true }),
+        apiClient.request<PassportResponse>("/me/passport", { method: "GET", auth: true }),
+      ]);
+
+      if (!active) return;
+      if (pocketIdsRes.status === "fulfilled" && Array.isArray(pocketIdsRes.value?.ids)) {
+        setUnlockedStoryIds(new Set(pocketIdsRes.value.ids));
+      }
+      if (passportRes.status === "fulfilled" && Array.isArray(passportRes.value?.provinces)) {
+        setPassportEntries(passportRes.value.provinces);
+      }
+    };
+
+    void loadCrossProvinceContext();
+    return () => {
+      active = false;
+    };
+  }, [apiClient, isAuthenticated]);
+
   const loadFullIfAllowed = useCallback(
     (loadedPreview: StoryPreview, signal: AbortSignal) => {
       if (!shouldFetchFullStory(loadedPreview.viewer.unlock_state)) {
@@ -262,7 +341,6 @@ export default function StoryReaderRoute() {
     if (!shouldFetchFullStory(preview.viewer.unlock_state)) {
       return;
     }
-    // Nếu vừa mở khóa trực tiếp (POST /unlocks/remote hoặc /gps) đã trả toàn văn, không gọi lại /full
     if (fullStory !== null && fullStory.id === preview.id) {
       if (fullOpenedAtRef.current === null) {
         fullOpenedAtRef.current = Date.now();
@@ -349,7 +427,6 @@ export default function StoryReaderRoute() {
     [fullStory, ownerUserId, preview, sendReadingProgress],
   );
 
-  // Gửi nốt tiến độ đọc khi rời màn hình
   useEffect(() => {
     const activePreview = preview;
     const hasFull =
@@ -395,6 +472,12 @@ export default function StoryReaderRoute() {
       );
       setUnlockError(null);
       setFullError(null);
+      setUnlockedStoryIds((prev) => {
+        if (prev.has(targetPreview.id)) return prev;
+        const next = new Set(prev);
+        next.add(targetPreview.id);
+        return next;
+      });
       fullOpenedAtRef.current = Date.now();
 
       const currentUser = authStore.getState().user;
@@ -485,6 +568,7 @@ export default function StoryReaderRoute() {
             lng: fix.lng,
             accuracy_m: fix.accuracy_m,
             is_mock: fix.is_mock,
+            timestampMs: fix.timestampMs,
           },
         });
         gpsUnlockKeyRef.current = null;
@@ -506,7 +590,8 @@ export default function StoryReaderRoute() {
     if (preview === null || isUnlocking) return;
     setUnlockError(null);
 
-    const existingFix = locationPermission.state.fix;
+    const existingFix =
+      (isNonProdRuntime() ? getActiveStagingMockFix() : null) ?? locationPermission.state.fix;
     if (existingFix !== null && isFixFresh(existingFix)) {
       await submitGpsUnlock(existingFix);
       return;
@@ -569,6 +654,34 @@ export default function StoryReaderRoute() {
     [apiClient, loadPreview],
   );
 
+  const effectiveUnlockedIds = useMemo(() => {
+    if (preview !== null && shouldFetchFullStory(preview.viewer.unlock_state)) {
+      if (unlockedStoryIds.has(preview.id)) return unlockedStoryIds;
+      const next = new Set(unlockedStoryIds);
+      next.add(preview.id);
+      return next;
+    }
+    return unlockedStoryIds;
+  }, [preview, unlockedStoryIds]);
+
+  const fogState = useMemo(
+    () => computeFogLightingState(nextStoryCandidates, effectiveUnlockedIds, passportEntries),
+    [effectiveUnlockedIds, nextStoryCandidates, passportEntries],
+  );
+
+  const activeTrail = useMemo(() => {
+    if (preview === null || nextStoryCandidates.length === 0) return null;
+    const trails = buildLanternTrails(nextStoryCandidates, effectiveUnlockedIds);
+    return trails.find((t) => t.stops.some((s) => s.story.id === preview.id)) ?? null;
+  }, [effectiveUnlockedIds, nextStoryCandidates, preview]);
+
+  const handleSelectNextStory = useCallback(
+    (nextStory: RetentionStoryInput) => {
+      router.push({ pathname: "/story/[id]", params: { id: nextStory.id } });
+    },
+    [router],
+  );
+
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
   if (isLoadingPreview) {
@@ -579,6 +692,17 @@ export default function StoryReaderRoute() {
           <Text style={[typography.body, { color: colors.textMuted }]}>
             Đang mở trang câu chuyện...
           </Text>
+          <TactilePressable
+            accessibilityLabel="Quay lại"
+            accessibilityRole="button"
+            onPress={handleBack}
+            style={[
+              styles.secondaryButton,
+              { borderColor: layers.hairline, backgroundColor: colors.surface },
+            ]}
+          >
+            <Text style={[typography.label, { color: colors.textPrimary }]}>← Quay lại</Text>
+          </TactilePressable>
         </View>
       </SafeAreaView>
     );
@@ -595,25 +719,25 @@ export default function StoryReaderRoute() {
             {previewError ?? "Không tìm thấy câu chuyện này."}
           </Text>
           <View style={styles.errorActions}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Quay lại bản đồ"
               accessibilityRole="button"
               onPress={handleBack}
               style={[
                 styles.secondaryButton,
-                { borderColor: colors.border, backgroundColor: colors.surface },
+                { borderColor: layers.hairline, backgroundColor: colors.surface },
               ]}
             >
               <Text style={[typography.label, { color: colors.textPrimary }]}>← Quay lại</Text>
-            </Pressable>
-            <Pressable
+            </TactilePressable>
+            <TactilePressable
               accessibilityLabel="Thử tải lại câu chuyện"
               accessibilityRole="button"
               onPress={loadPreview}
               style={[styles.primaryButton, { backgroundColor: colors.primaryAccessible }]}
             >
               <Text style={[typography.button, { color: primaryButtonTextColor }]}>Thử lại</Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       </SafeAreaView>
@@ -621,11 +745,13 @@ export default function StoryReaderRoute() {
   }
 
   const isUnlocked = shouldFetchFullStory(preview.viewer.unlock_state);
+  const isOwnStory = ownerUserId !== null && preview.author.id === ownerUserId;
+  const effectiveFix = stagingMockFix ?? locationPermission.state.fix;
   const userLocation =
-    locationPermission.state.fix !== null
+    effectiveFix !== null
       ? {
-          lat: locationPermission.state.fix.lat,
-          lng: locationPermission.state.fix.lng,
+          lat: effectiveFix.lat,
+          lng: effectiveFix.lng,
         }
       : null;
 
@@ -673,29 +799,52 @@ export default function StoryReaderRoute() {
           storyTitle={preview.title}
         />
 
-        <Pressable
+        <FollowButton
+          apiClient={apiClient}
+          authorName={getAuthorDisplayName(preview.author)}
+          compact
+          initialFollowing={Boolean(preview.viewer.following_author)}
+          isDeletedAuthor={preview.author.is_deleted}
+          isOwnProfile={isOwnStory}
+          onFollowingChange={(nextFollowing) => {
+            setPreview((prev) =>
+              prev !== null
+                ? {
+                    ...prev,
+                    viewer: {
+                      ...prev.viewer,
+                      following_author: nextFollowing,
+                    },
+                  }
+                : prev,
+            );
+          }}
+          userId={preview.author.id}
+        />
+
+        <TactilePressable
           accessibilityLabel={`Chia sẻ câu chuyện ${preview.title}`}
           accessibilityRole="button"
           onPress={() => setShareVisible(true)}
           style={[
             styles.utilityPill,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: layers.hairline },
           ]}
         >
           <Text style={[typography.label, { color: colors.textPrimary }]}>Chia sẻ</Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           accessibilityLabel={`Báo cáo câu chuyện ${preview.title}`}
           accessibilityRole="button"
           onPress={() => setReportVisible(true)}
           style={[
             styles.utilityPill,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: layers.hairline },
           ]}
         >
           <Text style={[typography.label, { color: colors.textMuted }]}>Báo cáo</Text>
-        </Pressable>
+        </TactilePressable>
       </View>
 
       <TwoTierComments
@@ -712,14 +861,19 @@ export default function StoryReaderRoute() {
   return (
     <>
       <ReaderScreen
+        activeTrail={activeTrail}
         footerSlot={socialFooter}
         fullErrorMessage={fullError}
         fullStory={fullStory}
+        illuminatedProvinces={fogState.illuminatedProvinces}
         isLoadingFull={isLoadingFull}
         isUnlocking={isUnlocking || locationPermission.state.phase === "requesting"}
+        nextStoryCandidates={nextStoryCandidates}
         onBack={handleBack}
+        onOpenProvinceGazetteer={() => setGazetteerVisible(true)}
         onRetryFull={loadPreview}
         onScrollProgressChange={handleScrollProgressChange}
+        onSelectNextStory={handleSelectNextStory}
         onUnlockDomLua={handleUnlockDomLua}
         onUnlockGps={handleUnlockGps}
         preview={preview}
@@ -746,17 +900,34 @@ export default function StoryReaderRoute() {
       <ShareCardModal
         apiClient={apiClient}
         onClose={() => setShareVisible(false)}
+        storage={appStorage}
         story={{
           id: preview.id,
           slug: preview.slug,
           title: preview.title,
           place_label: preview.place_label,
           ward_display_name: preview.ward_display_name,
+          province_code: preview.province_code,
           province_name: preview.province_name,
           hook_preview: preview.hook_preview,
           author_name: getAuthorDisplayName(preview.author),
         }}
         visible={shareVisible}
+      />
+
+      <ProvinceGazetteerSheet
+        onClose={() => setGazetteerVisible(false)}
+        onFocusLandmark={(_landmark, code) => {
+          setGazetteerVisible(false);
+          router.push({ pathname: "/(tabs)", params: { province: code } } as never);
+        }}
+        onOpenOnMap={(code) => {
+          setGazetteerVisible(false);
+          router.push({ pathname: "/(tabs)", params: { province: code } } as never);
+        }}
+        provinceCode={preview.province_code}
+        status={isUnlocked ? "remote_unlocked" : "unexplored"}
+        visible={gazetteerVisible}
       />
 
       <ReportSheet
@@ -804,15 +975,17 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     minHeight: 46,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 20,
   },
   secondaryButton: {
     minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -828,8 +1001,9 @@ const styles = StyleSheet.create({
   },
   utilityPill: {
     minHeight: 44,
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",

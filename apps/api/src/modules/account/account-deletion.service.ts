@@ -5,6 +5,10 @@ import { AppError, BUSINESS_RULES, DeleteMeBodySchema } from "@nghe-ke/shared";
 import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
 import { encryptPii } from "../../common/crypto/phone-crypto.js";
 import { CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
+import {
+  type RevalidateStoryTarget,
+  WebRevalidateClient,
+} from "../../common/web-revalidate.client.js";
 import { MapRefreshScheduler } from "../geo/map-refresh.scheduler.js";
 
 export interface DeleteAccountInput {
@@ -58,6 +62,7 @@ export class AccountDeletionService {
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
     @Optional() @Inject(MapRefreshScheduler) private readonly mapRefresh?: MapRefreshScheduler,
+    @Optional() @Inject(WebRevalidateClient) private readonly webRevalidate?: WebRevalidateClient,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
   }
@@ -71,6 +76,7 @@ export class AccountDeletionService {
     const outcome = await this.db.transaction<{
       result: DeleteAccountResult;
       removedStoriesCount: number;
+      removedPublicTargets: RevalidateStoryTarget[];
     }>(async (tx) => {
       // 0. Khóa dòng ví trước để tránh deadlock với wallet_apply
       const walletRes = await tx.query<{ dom_lua_balance: number }>(
@@ -99,7 +105,11 @@ export class AccountDeletionService {
         throw new AppError("NOT_FOUND", "Không tìm thấy tài khoản.");
       }
       if (user.status === "DELETED") {
-        return { result: { ok: true, alreadyDeleted: true }, removedStoriesCount: 0 };
+        return {
+          result: { ok: true, alreadyDeleted: true },
+          removedStoriesCount: 0,
+          removedPublicTargets: [],
+        };
       }
 
       if (user.username.toLowerCase() !== input.confirm_username.trim().toLowerCase()) {
@@ -254,8 +264,13 @@ export class AccountDeletionService {
       await tx.query(`UPDATE analytics_events SET user_id = NULL WHERE user_id = $1::uuid`, [params.userId]);
 
       // 4. Xác định tập truyện cần gỡ (giữ ẩn danh truyện đã xuất bản có người khác mở khóa trả phí)
-      const toRemoveRes = await tx.query<{ id: string }>(
-        `SELECT s.id
+      const toRemoveRes = await tx.query<{
+        id: string;
+        slug: string;
+        province_code: string;
+        status: string;
+      }>(
+        `SELECT s.id, s.slug, s.province_code, s.status
            FROM stories s
           WHERE s.author_id = $1::uuid
             AND s.status <> 'REMOVED'
@@ -275,6 +290,9 @@ export class AccountDeletionService {
         [params.userId, input.stories],
       );
       const removeIds = toRemoveRes.rows.map((r) => r.id);
+      const removedPublicTargets: RevalidateStoryTarget[] = toRemoveRes.rows
+        .filter((r) => r.status === "PUBLISHED")
+        .map((r) => ({ slug: r.slug, provinceCode: r.province_code }));
 
       if (removeIds.length > 0) {
         await tx.query(`DELETE FROM story_bodies WHERE story_id = ANY($1::uuid[])`, [removeIds]);
@@ -363,11 +381,18 @@ export class AccountDeletionService {
         [params.userId, nowIso],
       );
 
-      return { result: { ok: true }, removedStoriesCount: removeIds.length };
+      return {
+        result: { ok: true },
+        removedStoriesCount: removeIds.length,
+        removedPublicTargets,
+      };
     });
 
     if (outcome.removedStoriesCount > 0) {
       this.mapRefresh?.markDirty();
+    }
+    if (outcome.removedPublicTargets.length > 0) {
+      void this.webRevalidate?.revalidateStories(outcome.removedPublicTargets).catch(() => {});
     }
 
     return outcome.result;

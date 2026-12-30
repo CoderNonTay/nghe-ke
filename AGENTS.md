@@ -33,6 +33,14 @@ Mục lục đầy đủ và bảng "tài liệu nào quyết định khi mâu t
 11. **Endpoint đặt đúng tên ở `docs/06` mục 5.** Cần endpoint mới thì thêm vào `docs/06` trước.
 12. **Luôn cập nhật `CHECKLIST-TON-DONG.md`.** Đọc file này khi bắt đầu phiên. Xong một việc `TD-xx` (đã kiểm chứng) thì đánh dấu `[x]` kèm ngày ngay trong cùng commit. Phát sinh việc mới, việc làm dở hoặc việc chờ quyết thì thêm dòng với mã `TD-xx` kế tiếp. Chi tiết ở phần "Quy tắc dùng file này" đầu file.
 
+## Quy trình thiết kế giao diện & chặn lỗi trải nghiệm (UX vs Visual)
+
+Các trang kiểu Awwwards thường rất đẹp nhưng dễ hy sinh khả năng sử dụng nếu bê nguyên sang ứng dụng thực tế. Quy trình hiệu quả nhất là tách riêng nguồn học UX và nguồn học Visual:
+
+1. **Học luồng tương tác (UX Flow):** Dùng Mobbin MCP hoặc `/design-ref` để xem cách các app top đầu xử lý luồng nhập liệu, phân cấp thông tin và điều hướng.
+2. **Trích xuất ngôn ngữ thị giác (Visual DNA):** Lấy file mẫu từ `awesome-design-md` hoặc chạy `/taste [url]` (cùng Playwright MCP) trên 1–2 trang web bạn thấy ấn tượng nhất để rút ra nguyên tắc phối màu, khoảng trống và nhịp điệu chữ.
+3. **Chặn lỗi trải nghiệm trước khi ship:** Chạy `ux-audit` (Review Mode) hoặc `eagle-ux-review` để rà lại toàn bộ luồng, đảm bảo hiệu ứng đẹp mắt không làm mờ CTA chính, không tăng thao tác thừa và giữ tốt trên màn hình điện thoại.
+
 ## Điều phối đa luồng: Antigravity (3 luồng Gemini) & Claude (Sonnet / Opus)
 
 Antigravity có hạn mức (quota) dồi dào hơn nên đảm đương **phần lớn khối lượng công việc và chạy nhiều luồng song song**, còn Claude được phân tầng rõ để **giữ góc nhìn độc lập khác họ model mà không đốt quota Opus**:
@@ -53,7 +61,10 @@ Không giao việc code/review chính cho `auto`, Ollama, FreeLLM hay model Flas
 4. **Phản biện theo ba mức:** **Phải sửa** (sai, phá quy tắc, thiếu test bắt buộc) · **Nên sửa** · **Gợi ý**. Mỗi ý ghi file, dòng, lý do.
 5. **Phản hồi từng ý:** đã sửa, hoặc không sửa kèm lý do. Có sửa thì gửi review vòng 2.
 6. **Tối đa 2 vòng bàn luận/review, rồi tự chốt.** Hết 2 vòng mà các luồng còn bất đồng (có thể gọi Claude Opus phân xử nếu là quyết định kiến trúc/bảo mật lớn) thì chốt theo thứ tự: (a) tài liệu nói gì làm nấy (mâu thuẫn thì theo bảng ưu tiên ở `docs/00`); (b) tài liệu không nói thì chọn cách an toàn hơn, dễ hoàn tác hơn, ít code hơn; (c) vẫn ngang nhau thì phiên đang phụ trách chính việc đó quyết. Ghi ý kiến không được chọn vào commit message, không tranh luận kéo dài.
-7. **Tự quyết trong phạm vi kỹ thuật, không hỏi Founder giữa chừng.** Founder chỉ xem sản phẩm cuối. Không dùng `hub_plan_*` vì luồng đó bắt Founder duyệt trên web. Chỉ dừng lại hỏi Founder khi việc thuộc loại `Ai: Founder` trong checklist (tiền, tài khoản, pháp lý, máy thật) hoặc khi phải đổi luật nghiệp vụ trong `docs/04`.
+7. **Tự quyết trong phạm vi kỹ thuật, không hỏi Founder giữa chừng.** Founder chỉ xem sản phẩm cuối hoặc duyệt các điểm chốt quan trọng. Không dùng `hub_plan_*` nếu không muốn chờ duyệt web. Chỉ dừng lại hỏi Founder khi việc thuộc loại `Ai: Founder` trong checklist (tiền, tài khoản, pháp lý, máy thật), khi phải đổi luật nghiệp vụ trong `docs/04`, hoặc khi cần Founder duyệt một kết quả/lựa chọn cụ thể. **Mỗi khi cần Founder duyệt hoặc kiểm tra**, agent phải:
+   - Ghi và gửi ngay thẻ duyệt chuẩn hóa qua Vinno bằng `node C:\Users\phung\.openclaw\workspace\scripts\vinno-hub.mjs request-review --ref "<TD-xx|mục>" --title "..." --why "..." --check "..." --where "..." --option "..." --source "<agent>"` (để Telegram & lệnh `vinno-hub.mjs review` hiển thị rõ 4 phần: *Việc gì · Cụ thể cần kiểm tra/quyết định gì · Mở xem/làm ở đâu · Phương án chọn/cách phản hồi*);
+   - Trình bày đúng cấu trúc 4 phần đó trong câu trả lời cho Founder, không viết chung chung;
+   - Sau khi Founder phản hồi, đóng phiếu bằng `node C:\Users\phung\.openclaw\workspace\scripts\vinno-hub.mjs resolve-review <REV-xx> --status <approved|changes_requested> --note "..."`.
 8. **Gộp và bàn giao.** Cả hai phía đồng ý và test xanh thì phiên điều phối (Antigravity IDE hoặc Claude Code, có quyền chạy git/test) tự gộp worktree/nhánh vào nhánh đang làm chung. Không tự đẩy lên remote, không gộp vào `main`; phần đó Founder làm sau khi xem sản phẩm. Cuối mỗi phiên, ghi một mục `handoff` vào shared-memory (scope `project:c:\dev\nghe-ke`): đã xong gì, các luồng nào đã tham gia, nhánh nào, còn vướng gì, chỗ bất đồng đã chốt ra sao.
 
 ## Môi trường

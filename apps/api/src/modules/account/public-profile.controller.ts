@@ -98,6 +98,7 @@ export class PublicProfileController {
       throw new AppError("NOT_FOUND", "Không tìm thấy người dùng.");
     }
 
+    res.setHeader("Vary", "Authorization");
     const actor = await resolveOptionalAuthenticatedActor(this.db, this.actorResolver, req);
     if (actor) {
       res.setHeader("Cache-Control", "private, no-store");

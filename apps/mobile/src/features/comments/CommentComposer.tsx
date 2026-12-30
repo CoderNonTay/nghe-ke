@@ -6,15 +6,16 @@ import {
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import { generateUuidV4 } from "../../lib/uuid";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { requireAuth } from "../auth/requireAuth";
 
@@ -160,7 +161,8 @@ export function CommentComposer({
   onRequireAuth = requireAuth,
   onRequirePhoneVerification,
 }: CommentComposerProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -250,7 +252,7 @@ export function CommentComposer({
         styles.container,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderColor: layers.hairline,
         },
       ]}
     >
@@ -262,16 +264,17 @@ export function CommentComposer({
           >
             Đang trả lời {replyTo.authorName}
           </Text>
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Hủy trả lời bình luận"
             accessibilityRole="button"
+            feedback="tint"
             onPress={onCancelReply}
             style={styles.cancelReplyButton}
           >
             <Text style={[typography.label, { color: colors.primaryAccessible }]}>
               Hủy
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -300,7 +303,7 @@ export function CommentComposer({
             borderColor:
               validation.issues.length > 0 || validation.lengthError !== null
                 ? colors.alertMystery
-                : colors.border,
+                : layers.hairline,
           },
         ]}
         textAlignVertical="top"
@@ -322,8 +325,8 @@ export function CommentComposer({
           style={[
             styles.issueBox,
             {
-              backgroundColor: colors.background,
-              borderColor: colors.alertMystery,
+              backgroundColor: layers.crimsonTint,
+              borderColor: layers.crimsonBorder,
             },
           ]}
         >
@@ -359,12 +362,12 @@ export function CommentComposer({
       ) : null}
 
       <View style={styles.footer}>
-        <Text style={[typography.caption, { color: colors.textMuted }]}>
+        <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
           {validation.trimmedBody.length}/{BUSINESS_RULES.COMMENT_MAX_CHARS} · Tối đa{" "}
           {BUSINESS_RULES.HOURLY_COMMENT_LIMIT} bình luận/giờ
         </Text>
 
-        <Pressable
+        <TactilePressable
           accessibilityLabel="Gửi bình luận"
           accessibilityRole="button"
           accessibilityState={{ disabled: !canSend, busy: submitting }}
@@ -385,7 +388,7 @@ export function CommentComposer({
               Gửi
             </Text>
           )}
-        </Pressable>
+        </TactilePressable>
       </View>
     </View>
   );
@@ -393,9 +396,10 @@ export function CommentComposer({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 16,
     gap: 10,
   },
   replyBanner: {
@@ -410,13 +414,15 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 84,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   issueBox: {
-    borderRadius: 10,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 10,
     gap: 6,
@@ -430,10 +436,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
+  },
   sendButton: {
     minHeight: 44,
     minWidth: 76,
-    borderRadius: 22,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     paddingHorizontal: 18,
     alignItems: "center",
     justifyContent: "center",

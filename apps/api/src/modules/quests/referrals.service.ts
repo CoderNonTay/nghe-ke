@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import type { SqlExecutor } from "@nghe-ke/db";
 import { AppError, ApplyReferralBodySchema, BUSINESS_RULES } from "@nghe-ke/shared";
 import { type Clock, SYSTEM_CLOCK, vnDateOf } from "../../common/clock.js";
@@ -6,6 +6,13 @@ import { CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
 import { WalletService } from "../wallet/wallet.service.js";
 
 const MAX_REFERRAL_CYCLE_DEPTH = 20;
+const RETRYABLE_PG_LOCK_CODES = new Set(["40P01", "40001"]);
+
+function readPgErrorCode(err: unknown): string | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
+}
 
 export interface ReferralRewardResult {
   rewarded: boolean;
@@ -26,6 +33,7 @@ function vnMonthStartUtc(now: Date): Date {
 @Injectable()
 export class ReferralsService {
   private readonly clock: Clock;
+  private readonly logger = new Logger(ReferralsService.name);
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
@@ -33,6 +41,32 @@ export class ReferralsService {
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
+  }
+
+  /**
+   * Cấp thưởng mời bạn (+40 Đốm Lửa) trong giao dịch hậu-commit độc lập (TECH-P0-02):
+   * - Tách khỏi transaction mở khóa / xác thực SĐT để cắt hoàn toàn AB-BA deadlock `40P01`.
+   * - Tự thử lại 1 lần nếu gặp `40P01` (deadlock_detected) hoặc `40001` (serialization_failure).
+   * - Best-effort: bắt mọi lỗi để không bao giờ làm hỏng phản hồi của giao dịch chính đã commit.
+   */
+  async tryGrantReferralRewardAfterCommit(inviteeId: string): Promise<ReferralRewardResult> {
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.db.transaction((tx) => this.tryGrantReferralReward(tx, inviteeId));
+      } catch (err) {
+        const pgCode = readPgErrorCode(err);
+        if (pgCode && RETRYABLE_PG_LOCK_CODES.has(pgCode) && attempt < maxAttempts) {
+          continue;
+        }
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(
+          `Thưởng mời bạn hậu-commit không thành công (best-effort, attempt=${attempt}): ${msg}`,
+        );
+        return { rewarded: false, inviteeRewarded: false, inviterRewarded: false };
+      }
+    }
+    return { rewarded: false, inviteeRewarded: false, inviterRewarded: false };
   }
 
   async applyReferralCode(inviteeId: string, rawBody: unknown): Promise<{ ok: true }> {

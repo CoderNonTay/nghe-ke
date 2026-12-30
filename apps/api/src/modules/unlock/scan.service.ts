@@ -17,6 +17,11 @@ import {
 
 export type ScanNearbyOutput = ScanNearbyResponse;
 
+// Trần trên cột `stories.unlock_radius_m` (CHECK BETWEEN 50 AND 1000) + GPS_ACCURACY_BUFFER_M = 1030 m
+// làm bộ lọc thô hằng số kích hoạt chỉ mục GiST `idx_stories_display_geog` (TECH-P1-01).
+const MAX_UNLOCK_RADIUS_M = Math.max(BUSINESS_RULES.FUZZY_RADIUS_MAX_M * 2, 1000);
+const COARSE_SCAN_DWITHIN_M = MAX_UNLOCK_RADIUS_M + BUSINESS_RULES.GPS_ACCURACY_BUFFER_M;
+
 interface NearbyStoryRow {
   id: string;
   title: string;
@@ -90,6 +95,11 @@ export class ScanService {
             AND ST_DWithin(
                   s.display_geog,
                   ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
+                  $6::int
+                )
+            AND ST_DWithin(
+                  s.display_geog,
+                  ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
                   s.unlock_radius_m + $4::int
                 )
           ORDER BY distance_m ASC, s.id ASC
@@ -100,6 +110,7 @@ export class ScanService {
           normalizedUserId,
           BUSINESS_RULES.GPS_ACCURACY_BUFFER_M,
           BUSINESS_RULES.SCAN_NEARBY_LIMIT,
+          COARSE_SCAN_DWITHIN_M,
         ],
       );
 

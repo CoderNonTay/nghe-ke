@@ -3,6 +3,7 @@ import {
   type LeaseBatchResponse,
   LeaseBatchResponseSchema,
   type ModerationAiOutput,
+  type ModerationCalibrationFlag,
   type SimilarityResponse,
   SimilarityResponseSchema,
   type SubmitWorkerResultResponse,
@@ -39,6 +40,7 @@ export interface WorkerApiClient {
     aiModel: string;
     scores: ModerationAiOutput;
     promptTokens?: number;
+    tierFlags?: readonly ModerationCalibrationFlag[];
   }): Promise<SubmitWorkerResultResponse>;
 }
 
@@ -124,6 +126,7 @@ export class HttpWorkerApiClient implements WorkerApiClient {
     aiModel: string;
     scores: ModerationAiOutput;
     promptTokens?: number;
+    tierFlags?: readonly ModerationCalibrationFlag[];
   }): Promise<SubmitWorkerResultResponse> {
     return this.postJson(
       "/submit-result",
@@ -133,6 +136,7 @@ export class HttpWorkerApiClient implements WorkerApiClient {
         ai_model: params.aiModel,
         scores: params.scores,
         ...(params.promptTokens !== undefined ? { prompt_tokens: params.promptTokens } : {}),
+        ...(params.tierFlags && params.tierFlags.length > 0 ? { tier_flags: [...params.tierFlags] } : {}),
       },
       (data) => SubmitWorkerResultResponseSchema.parse(data),
     );

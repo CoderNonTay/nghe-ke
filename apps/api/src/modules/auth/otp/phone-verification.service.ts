@@ -381,6 +381,9 @@ export class PhoneVerificationService {
     let verifiedMe: Me;
     try {
       verifiedMe = await this.db.transaction(async (tx) => {
+        // TECH-P0-02: Khóa dòng `wallets` TRƯỚC `users` để tuân thủ bất biến khóa `wallets → users → stories`.
+        await tx.query(`SELECT 1 FROM wallets WHERE user_id = $1::uuid FOR UPDATE`, [userId]);
+
         // Kiểm tra lại trong cùng giao dịch (và khóa dòng users) để chống race giữa request-otp và verify.
         await this.assertPhoneEligible(tx, { userId, phoneHash, now, lockSelf: true });
 
@@ -424,9 +427,6 @@ export class PhoneVerificationService {
           ],
         );
 
-        // Kích hoạt thưởng mời bạn nếu user đã mở khóa truyện đầu tiên TRƯỚC khi xác thực SĐT.
-        await this.referrals?.tryGrantReferralReward(tx, userId);
-
         return this.loadVerifiedMe(tx, userId);
       });
     } catch (err) {
@@ -451,6 +451,19 @@ export class PhoneVerificationService {
     }
 
     this.activeChallenges.delete(challengeKey);
+
+    // Kích hoạt thưởng mời bạn hậu-commit (best-effort) nếu user đã mở khóa truyện đầu tiên TRƯỚC khi xác thực SĐT.
+    if (this.referrals) {
+      const referralReward = await this.referrals.tryGrantReferralRewardAfterCommit(userId);
+      if (referralReward.inviteeRewarded) {
+        try {
+          return await this.loadVerifiedMe(this.db, userId);
+        } catch {
+          // Giữ bản verifiedMe đã commit nếu lần đọc cập nhật số dư tạm lỗi.
+        }
+      }
+    }
+
     return verifiedMe;
   }
 

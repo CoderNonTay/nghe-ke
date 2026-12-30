@@ -1749,7 +1749,7 @@ SELECT p.code, p.name, COALESCE(x.n, 0) AS count, x.first_at
 | :--- | :--- | :--- |
 | `POST /internal/moderation-worker/lease-batch` | `{ worker_id, max: 1..10 }` | `{ jobs: LeasedJob[] }` |
 | `POST /internal/moderation-worker/similarity` | `{ job_id?, story_id, model_name: 'bge-m3', embedding: number[1024] }` | `{ max_similarity, top: { story_id, similarity }[] }` (tối đa 3) |
-| `POST /internal/moderation-worker/submit-result` | `{ job_id, ai_model, scores: RubricJson, prompt_tokens }` | `{ decision }` |
+| `POST /internal/moderation-worker/submit-result` | `{ job_id, worker_id, ai_model, scores: RubricJson, prompt_tokens?, tier_flags?: ("calibration_uncertain" \| "fallback_uncalibrated")[] }` | `{ job_id, story_id, decision, story_status }` |
 
 ```ts
 export const ModerationInput = z.object({
@@ -1767,9 +1767,10 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
 - `submit-result` kiểm JSON bằng `rubric-schema`, lưu `ai_scores_json`, `ai_verdict`, `ai_model`, rồi gọi `S4-05`. Việc không còn do worker này giữ (đã hết hạn và bị bên khác nhận) → `409`, worker bỏ kết quả.
 
 **Thiết kế**
-- **Vòng lặp worker trên máy 8 GB VRAM** (xử lý lô 2 pha để tránh nạp/xả model mỗi bài):
-  - **Pha 1 (Embedding)**: kéo lô tối đa `10` bài (`lease-batch`) → gọi Ollama `/api/embed` với `bge-m3` cho toàn bộ lô → gửi `POST /similarity` lấy `max_similarity` cho từng bài → gọi một lệnh `keep_alive: 0` để xả hẳn `bge-m3` khỏi VRAM.
-  - **Pha 2 (LLM chấm rubric)**: nạp model đã chọn ở `S0-04` (`ngheke-moderator`, hiện dựng từ `qwen3.5:4b` — xem `docs/11` mục 9.2, `format` = JSON Schema, `temperature = 0`), chạy lần lượt từng bài trong lô với `max_similarity` gắn vào prompt (`11` mục 6) → `submit-result`. Hết lô gọi `keep_alive: 0` nhả VRAM rồi ngủ 20 giây nếu hàng đợi trống. *(Nếu Sprint 4 trễ tiến độ, áp dụng phương án tinh gọn ở `08` mục 3: tạm gọi API LLM trả phí rẻ trong chế độ Bóng và dời Pull-Worker sang sau.)*
+- **Vòng lặp worker trên máy 8 GB VRAM** (xử lý lô 2 pha / 3 bước để 0 VRAM swap giữa Pha 2A và Pha 2B):
+  - **Pha 1 (Embedding)**: kéo lô tối đa `10` bài (`lease-batch`) → gọi Ollama `/api/embed` với `bge-m3` (`num_ctx=8192, num_batch=8192`) cho toàn bộ lô (gồm bài bù `backfill_embeddings`) → gửi `POST /similarity` lấy `max_similarity` cho từng bài → gọi một lệnh `keep_alive: 0` để xả hẳn `bge-m3` khỏi VRAM.
+  - **Pha 2A (LLM chấm rubric JSON)**: nạp model đã chọn ở `S0-04` (`ngheke-moderator`, dựng từ `qwen3.5:4b` — xem `docs/11` mục 9.2, `format` = JSON Schema, `temperature = 0`, `think = false`), chạy lần lượt từng bài trong lô với `max_similarity` gắn vào prompt (`11` mục 6).
+  - **Pha 2B (Cổng hiệu chỉnh bất định System-1 kiểu Jev/OpenJev — `TD-39`)**: CHỈ chạy khi quyết định sơ bộ sau Pha 2A + Bảng 3.2 (bỏ qua chế độ Bóng) là `APPROVE` — tận dụng ngay model `ngheke-moderator` đang giữ ấm trong VRAM (**0 GB VRAM thêm, 0s VRAM swap**), gọi `/api/chat` với `logprobs: true, top_logprobs: 20, think: false, options: { temperature: 0, num_ctx, num_predict: 1 }` (không gắn `format`) cùng prompt `v2_choice` (`docs/11` mục 5.1). Chuẩn hóa BPE (`"A"`/`"[A"` → `"A"`), nếu $M_{\mathcal{O}} < 0,50$ hoặc $p_{\text{risk}} = 1 - \text{softmax}(\tilde{\ell}/T^*)_A \ge \tau^*$ (`T*=2,134, τ*=0,65595`) thì đính kèm cờ `calibration_uncertain` vào `tier_flags` khi gửi `submit-result`. Hết lô gọi `keep_alive: 0` nhả VRAM rồi ngủ 20 giây nếu hàng đợi trống. *(Nếu Sprint 4 trễ tiến độ, áp dụng phương án tinh gọn ở `08` mục 3: tạm gọi API LLM trả phí rẻ trong chế độ Bóng và dời Pull-Worker sang sau.)*
 - Cửa sổ ngữ cảnh: `num_ctx = 8192` mặc định; bài có `word_count > 1800` gửi `options.num_ctx = 12288` (đường `/api/chat` gốc của Ollama nhận tham số này theo từng yêu cầu; đổi cỡ ngữ cảnh làm Ollama nạp lại model một lần). Sau mỗi lần gọi, so `prompt_eval_count` với `num_ctx`: chạm trần thì coi là bị cắt, không gửi kết quả, để việc quay lại hàng đợi.
 - **Đường dự phòng trên API (`FallbackModerationJob`)**: chạy mỗi 5 phút. Nhận khoán dưới tên `api-fallback` bằng chính cơ chế `SKIP LOCKED` (đã chạy thử), để worker local bật lên cùng lúc không chấm trùng:
   ```sql
@@ -1783,7 +1784,7 @@ export const LeasedJob = z.object({ job_id: Uuid, story_id: Uuid, attempts: z.nu
                  FOR UPDATE SKIP LOCKED)
   RETURNING id;
   ```
-  Gọi endpoint tương thích OpenAI (`MODERATION_FALLBACK_BASE_URL`) bằng cùng hàm `buildModerationMessages` của `packages/shared` — **chỉ gửi tiêu đề, nội dung, tên tỉnh/phường, nhãn; tuyệt đối không gửi `author_id`, tên người dùng, SĐT hay tọa độ gốc** (tài liệu `11` mục 3.4).
+  Gọi endpoint tương thích OpenAI (`MODERATION_FALLBACK_BASE_URL`) bằng cùng hàm `buildModerationMessages` của `packages/shared` — **chỉ gửi tiêu đề, nội dung, tên tỉnh/phường, nhãn; tuyệt đối không gửi `author_id`, tên người dùng, SĐT hay tọa độ gốc** (tài liệu `11` mục 3.4). Vì nhiều nhà cung cấp OpenRouter ZDR không trả `logprobs` để chạy Pha 2B, đường dự phòng gắn cờ **`fallback_uncalibrated`** (chỉ leo thang 1 chiều `APPROVE → REVIEW`, không làm thay đổi các lệnh `REJECT`/`REVISE` rõ).
 - **VPS không có GPU nên đường dự phòng không tính embedding**: `max_similarity` để trống và bài luôn ra `REVIEW` cho người duyệt. Khi worker local bật lại, việc đầu tiên nó làm là **bù embedding** cho mọi truyện `PUBLISHED` hoặc `PENDING_MODERATION` chưa có dòng `story_embeddings` (dùng chung endpoint `similarity`), để kiểm tra trùng lặp không bỏ sót những bài đã đi đường dự phòng.
 
 **Bẫy & ca biên**: worker đang chấm giữa chừng mà sập điện → sau 5 phút `lease_until < now()`, câu lệnh nhận khoán tự thu hồi việc để chấm lại; quá `MAX_ATTEMPTS = 3` thì chuyển `FAILED` và đưa thẳng vào hàng duyệt tay để không kẹt vĩnh viễn.

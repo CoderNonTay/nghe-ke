@@ -83,13 +83,43 @@ describe("@nghe-ke/mobile — Cấu hình môi trường env.ts (TD-13)", () => 
     ).toThrow(/invalid API_URL/);
   });
 
-  it("bắt buộc https:// ở môi trường preview và production", () => {
+  it("bắt buộc https:// cho host công khai ở preview và mọi URL ở production; cho phép LAN http:// trong preview thử nghiệm nội bộ (TD-61)", () => {
     expect(() =>
       parseEnv({ appEnv: "preview", apiUrl: "http://api.staging.ngheke.vn/api/v1" }),
     ).toThrow(/must use https:\/\//);
     expect(() =>
       parseEnv({ appEnv: "production", apiUrl: "http://api.ngheke.vn/api/v1" }),
     ).toThrow(/must use https:\/\//);
+    expect(() =>
+      parseEnv({ appEnv: "production", apiUrl: "http://192.168.1.192:4000/api/v1" }),
+    ).toThrow(/must use https:\/\//);
+
+    // Preview nội bộ qua Wi-Fi LAN & loopback được phép dùng http://
+    expect(
+      parseEnv({ appEnv: "preview", apiUrl: "http://192.168.1.192:4000/api/v1/" }),
+    ).toEqual({
+      appEnv: "preview",
+      apiUrl: "http://192.168.1.192:4000/api/v1",
+    });
+    expect(
+      parseEnv({ appEnv: "preview", apiUrl: "http://10.0.2.2:4000/api/v1" }),
+    ).toEqual({
+      appEnv: "preview",
+      apiUrl: "http://10.0.2.2:4000/api/v1",
+    });
+    expect(
+      parseEnv({ appEnv: "preview", apiUrl: "http://172.16.0.5:4000/api/v1" }),
+    ).toEqual({
+      appEnv: "preview",
+      apiUrl: "http://172.16.0.5:4000/api/v1",
+    });
+    expect(
+      parseEnv({ appEnv: "preview", apiUrl: "http://localhost:4000/api/v1" }),
+    ).toEqual({
+      appEnv: "preview",
+      apiUrl: "http://localhost:4000/api/v1",
+    });
+
     expect(
       parseEnv({ appEnv: "production", apiUrl: "HTTPS://api.ngheke.vn/api/v1/" }),
     ).toEqual({

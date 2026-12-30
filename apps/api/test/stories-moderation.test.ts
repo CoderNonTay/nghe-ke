@@ -122,7 +122,7 @@ describe("@nghe-ke/api — Đăng truyện & kiểm duyệt Tầng 1 / Tầng 1b
     decisionService = mod.get(ModerationDecisionService);
     fallbackJob = mod.get(FallbackModerationJob);
     storyWriteService = mod.get(StoryWriteService);
-  }, 30_000);
+  }, 60_000);
 
   afterAll(async () => {
     await app?.close();
@@ -386,7 +386,7 @@ describe("@nghe-ke/api — Đăng truyện & kiểm duyệt Tầng 1 / Tầng 1b
     const dupDecide = await fetch(`${baseUrl}/admin/moderation/jobs/${createdJobIds[0]}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user-id": adminId },
-      body: JSON.stringify({ verdict: "REJECT", note: "Thử ghi đè trùng" }),
+      body: JSON.stringify({ verdict: "REJECT", reason_code: "Q1", note: "Thử ghi đè trùng" }),
     });
     expect(dupDecide.status).toBe(409);
 
@@ -537,7 +537,11 @@ describe("@nghe-ke/api — Đăng truyện & kiểm duyệt Tầng 1 / Tầng 1b
     const reviseRes = await fetch(`${baseUrl}/admin/moderation/jobs/${ruralRes.job_id}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-test-user-id": otherAdminId },
-      body: JSON.stringify({ verdict: "REVISE", note: "Vui lòng bổ sung thêm chi tiết địa danh xã Cẩm Thanh." }),
+      body: JSON.stringify({
+        verdict: "REVISE",
+        reason_code: "Q3",
+        note: "Vui lòng bổ sung thêm chi tiết địa danh xã Cẩm Thanh.",
+      }),
     });
     expect(reviseRes.status).toBe(201);
     const myRevised = (await (

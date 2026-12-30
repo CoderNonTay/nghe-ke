@@ -21,6 +21,13 @@ import { StoryBodyReader, type StoryBodyViewer } from "./story-body.reader.js";
 
 const GPS_UNLOCK_ENDPOINT = "POST /unlocks/gps";
 
+interface CachedGpsUnlockMeta {
+  readonly story_id: string;
+  readonly unlock_method: UnlockResult["unlock_method"];
+  readonly stamp_label: string | null;
+  readonly already_unlocked: boolean;
+}
+
 interface GpsUnlockStoryRow {
   id: string;
   author_id: string;
@@ -29,18 +36,20 @@ interface GpsUnlockStoryRow {
   unlock_radius_m: number;
   distance_m: number | string;
   within_range: boolean;
-  existing_unlock_method: string | null;
+  existing_unlock_method: UnlockResult["unlock_method"] | null;
   existing_stamp_label: string | null;
   is_blocked: boolean;
 }
 
 /**
  * Mở khóa thực địa tại chỗ một câu chuyện (`POST /unlocks/gps`, docs/15 S3-02).
- * Toàn văn chỉ được đọc qua cửa duy nhất `StoryBodyReader` SAU KHI giao dịch mở khóa đã commit.
+ * - Bộ đệm idempotency CHỈ lưu siêu dữ liệu mở khóa (~150 B, kèm `storyId` trong khóa cache),
+ *   tuyệt đối KHÔNG lưu `full_body_content`, và LUÔN đọc lại toàn văn qua `StoryBodyReader` (TECH-P0-04).
+ * - Thưởng mời bạn chạy hậu-commit best-effort để loại trừ AB-BA deadlock `40P01` (TECH-P0-02).
  */
 @Injectable()
 export class GpsUnlockService {
-  private readonly idempotencyCache: IdempotencyResponseCache<UnlockResult>;
+  private readonly idempotencyCache: IdempotencyResponseCache<CachedGpsUnlockMeta>;
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
@@ -50,7 +59,7 @@ export class GpsUnlockService {
     @Optional() @Inject(ReferralsService) private readonly referrals?: ReferralsService,
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
   ) {
-    this.idempotencyCache = new IdempotencyResponseCache<UnlockResult>(clock ?? SYSTEM_CLOCK);
+    this.idempotencyCache = new IdempotencyResponseCache<CachedGpsUnlockMeta>(clock ?? SYSTEM_CLOCK);
   }
 
   async unlockByGps(
@@ -62,7 +71,7 @@ export class GpsUnlockService {
     const userId = viewer.id.toLowerCase();
     const storyId = input.story_id.toLowerCase();
 
-    return this.idempotencyCache.execute(
+    const meta = await this.idempotencyCache.execute(
       userId,
       GPS_UNLOCK_ENDPOINT,
       idempotencyKey,
@@ -124,6 +133,7 @@ export class GpsUnlockService {
               unlock_method: "OWN" as const,
               stamp_label: null,
               already_unlocked: true,
+              did_new_unlock: false,
             };
           }
 
@@ -134,6 +144,7 @@ export class GpsUnlockService {
               unlock_method: row.existing_unlock_method,
               stamp_label: row.existing_stamp_label,
               already_unlocked: true,
+              did_new_unlock: false,
             };
           }
 
@@ -185,17 +196,17 @@ export class GpsUnlockService {
             if (bumpRes.rows.length === 0) {
               throw new AppError("NOT_FOUND", "Không tìm thấy câu chuyện.");
             }
-            await this.referrals?.tryGrantReferralReward(tx, userId);
             return {
               kind: "UNLOCKED" as const,
               unlock_method: "GPS_DIRECT" as const,
               stamp_label: stampLabel,
               already_unlocked: false,
+              did_new_unlock: true,
             };
           }
 
           const existingRes = await tx.query<{
-            unlock_method: string;
+            unlock_method: UnlockResult["unlock_method"];
             stamp_label: string | null;
           }>(
             `SELECT unlock_method, stamp_label
@@ -206,9 +217,10 @@ export class GpsUnlockService {
           );
           return {
             kind: "UNLOCKED" as const,
-            unlock_method: existingRes.rows[0]?.unlock_method ?? "GPS_DIRECT",
+            unlock_method: existingRes.rows[0]?.unlock_method ?? ("GPS_DIRECT" as const),
             stamp_label: existingRes.rows[0]?.stamp_label ?? stampLabel,
             already_unlocked: true,
+            did_new_unlock: false,
           };
         });
 
@@ -216,14 +228,28 @@ export class GpsUnlockService {
           throw new AppError(txResult.trust.code, txResult.trust.message);
         }
 
-        const story = await this.storyBodyReader.readFor(viewer, storyId);
-        return UnlockResultSchema.parse({
-          story,
+        // Thưởng mời bạn chạy hậu-commit trong tx riêng (best-effort + retry 40P01/40001).
+        if (txResult.did_new_unlock && this.referrals) {
+          await this.referrals.tryGrantReferralRewardAfterCommit(userId);
+        }
+
+        return {
+          story_id: storyId,
           unlock_method: txResult.unlock_method,
           stamp_label: txResult.stamp_label,
           already_unlocked: txResult.already_unlocked,
-        });
+        };
       },
+      storyId,
     );
+
+    // LUÔN gọi lại StoryBodyReader.readFor(...) kể cả khi hit cache idempotency.
+    const story = await this.storyBodyReader.readFor(viewer, storyId);
+    return UnlockResultSchema.parse({
+      story,
+      unlock_method: meta.unlock_method,
+      stamp_label: meta.stamp_label,
+      already_unlocked: meta.already_unlocked,
+    });
   }
 }

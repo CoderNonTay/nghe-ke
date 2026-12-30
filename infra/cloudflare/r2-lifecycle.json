@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "id": "abort-incomplete-multipart-1d",
+      "enabled": true,
+      "conditions": {
+        "prefix": ""
+      },
+      "abortMultipartUploadsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 86400
+        }
+      }
+    },
+    {
+      "id": "expire-temp-uploads-7d",
+      "enabled": true,
+      "conditions": {
+        "prefix": "tmp/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 604800
+        }
+      }
+    }
+  ]
+}

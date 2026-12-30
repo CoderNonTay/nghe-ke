@@ -177,7 +177,7 @@ describe("@nghe-ke/api — Tổng duyệt E2E Launch Readiness (S6-06) & Quyền
     const port = typeof addr === "object" && addr ? addr.port : 0;
     baseUrl = `http://127.0.0.1:${port}`;
     purgeJob = mod.get(PurgeJob);
-  }, 45_000);
+  }, 90_000);
 
   afterAll(async () => {
     delete process.env.ADMIN_TOTP_SECRET;

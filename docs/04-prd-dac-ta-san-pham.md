@@ -1,11 +1,25 @@
 # TÀI LIỆU ĐẶC TẢ YÊU CẦU SẢN PHẨM (PRD) — DỰ ÁN "NGHE KỂ"
 
-- **Phiên bản**: 1.1 (16/11/2026) — thay thế bản 1.0
+- **Phiên bản**: 1.4 (28/12/2026) — cập nhật từ bản 1.3 (26/12/2026)
 - **Định vị sản phẩm**: Mạng xã hội Kể chuyện gắn với Địa điểm (Geo-Social Storytelling Network) & Kinh tế Sáng tạo
-- **Mục tiêu cốt lõi Phase 1**: Tăng trưởng người dùng toàn quốc, vận hành mượt trải nghiệm Đọc (Text) + Mở khóa Địa điểm/Từ xa + Tương tác MXH + Kiểm duyệt AI, rồi mới mở Chia sẻ doanh thu Tác giả.
+- **Mục tiêu cốt lõi Phase 1**: Tăng trưởng người dùng toàn quốc, vận hành mượt trải nghiệm Đọc (Text) + Nghe kể âm thanh từ máy chủ (Server-Streamed Audio) + Mở khóa Địa điểm/Từ xa + Tương tác MXH + Kiểm duyệt AI, rồi mới mở Chia sẻ doanh thu Tác giả.
 
 > [!NOTE]
-> **Thay đổi chính so với bản 1.0** (lý do từng mục ở `02-khai-thac-yeu-cau-discovery.md` Phần 4):
+> **Cập nhật bản 1.4 (28/12/2026 — Tái thiết UX, >1.000 Địa danh & Âm thanh qua Server)**:
+> 1. **Kích hoạt tính năng Âm thanh qua máy chủ (Server-Streamed Audio, `LT_AUDIO_ENABLED = true`)**: Đưa lại trình phát nghe kể chuyện & Radio Đêm Khuya kèm bộ đổi **5 giọng kể vùng miền** (`bac-nam`, `bac-nu`, `trung`, `nam-tram`, `mientay-nu`) vào bản Phase 1A hiện tại trên cả `apps/mobile` và `apps/web` (`/demo`). Toàn bộ tệp âm thanh được **lưu và phát trực tiếp (stream HTTP Range) từ API máy chủ** (`/api/v1/audio/catalog`, `/api/v1/audio/stream/:id`, `/api/v1/stories/:idOrSlug/audio-meta`), **tuyệt đối không đẩy toàn bộ kho file audio vào gói build APK** để tránh phình dung lượng cài đặt. Với truyện đang `LOCKED`, audio toàn bài cũng bị khóa cùng cổng niêm phong 20% (không làm lộ 80% nội dung qua âm thanh trước khi mở khóa). Tính năng tự sinh TTS đại trà, Podcast tác giả tự tải lên và gửi chuyện bằng giọng nói vẫn giữ nguyên lộ trình Phase 1.5 ở mục 4.
+> 2. **Mở rộng quy mô địa danh & tiểu họa 2D vector SVG lên > 1.000 địa danh**: Phủ khắp **34/34 tỉnh/thành mới** (không cấp huyện) cùng **Quần đảo Hoàng Sa (Việt Nam)** & **Quần đảo Trường Sa (Việt Nam)**, kèm phân tầng zoom và cắt khung nhìn giữ mượt mà trên thiết bị di động.
+> Giữ nguyên 100% ranh giới Phase 1A/1B ở mục 0, mục 3 và toàn bộ bảng hằng số nghiệp vụ ở mục 7.
+>
+> **Cập nhật bản 1.3 (26/12/2026 — `TD-59`)**: Nâng cấp chiều sâu trải nghiệm hoàn toàn trong ranh giới **Phase 1A (0 tiền thật)** trên `apps/mobile` (trọng tâm), đồng bộ `apps/web` (`/demo`) và bản thiết kế tại `docs/ui-v2-zero/06-true-3d-ar-multilayer-spec.md`:
+> 1. **Bản đồ & Chế độ Map 3D thực thụ**: Địa hình DEM & thềm lục địa Biển Đông 3D nội tuyến (0 gọi mạng ngoài), 34 khối tỉnh/thành nổi theo trạng thái sương mù Dư Địa Chí, địa danh/di tích 3D dựng trực tiếp trên bản đồ, ánh sáng Sơn Mài đêm sương, xoay/nghiêng/phóng camera mượt (`42°` Mobile / `40°` Web), chuyển đổi tức thì `3D / 2D` (`0°` khi bật Giảm chuyển động), luôn hiển thị rõ 34 tỉnh/thành (không cấp huyện) và **Quần đảo Hoàng Sa (Việt Nam)** – **Quần đảo Trường Sa (Việt Nam)**.
+> 2. **Hệ vật thể 3D tương tác thật (Three.js WebGL2)**: Ấn triện 2 mặt chạm khắc mộc bản (`Medallion3D`), ống xóc quẻ tre sơn mài & 3 lá quẻ 3D (`NightOracleDeck3D`), đèn lồng 3D, ấn sáp Son Ta 3D vỡ mảnh khi khai ấn (`WaxSeal3D`), và bộ 12 hiện vật/di tích văn hóa 3D xoay 360° trên bệ sơn mài.
+> 3. **Chế độ AR không gian trên Mobile & Đánh giá khả thi**: Áp dụng kiến trúc **Sensor-Tracked Spatial AR** (`expo-camera` + `expo-sensors` phủ lớp Three.js WebGL2 trong suốt) gồm *La bàn Kể Chuyện AR* và *Đặt Hiện Vật 3D*, kiểm tra năng lực phần cứng & quyền camera, kèm fallback *Touch-Look AR* và *Phòng Trưng Bày 3D (3D Studio)* an toàn. Tuyệt đối không lưu ảnh/video camera, không lưu lịch sử vị trí GPS và không dùng tọa độ gốc.
+> 4. **Hệ thống khám phá đa tầng**: *Hồ sơ Dư Địa Chí 34 tỉnh/thành*, *Cung Đường Đèn Lồng đa chặng* (tiến trình, manh mối từng chặng & ấn hoàn thành), *Tủ Hiện Vật 3D sưu tầm (12 món)*, *Sổ Tay Hành Trình Lữ Khách*, và *Lề sách Dư Địa Chí* trong màn đọc (chỉ suy diễn từ siêu dữ liệu công khai & Dư Địa Chí, không bao giờ lộ 80% toàn văn khi truyện chưa mở khóa).
+> Giữ nguyên 100% ranh giới Phase 1A/1B ở mục 0, mục 3 và toàn bộ bảng hằng số nghiệp vụ ở mục 7.
+>
+> **Cập nhật bản 1.2 (26/12/2026 — `TD-58`)**: Bổ sung đặc tả 5 vòng lặp giữ chân người dùng ngay trong **Phase 1A (0 tiền thật)** tại Phân hệ 8 (*Dấu Đêm Hôm Nay & Quẻ Đêm 3D*, *Vùng Sương Mù Dư Địa Chí không lưu lịch sử GPS*, *5 Cung Đường Đèn Lồng*, *Tủ Ấn Triện 3D & Bưu Thiếp 9:16*, *Manh mối tiếp theo sau khi đọc*). Giữ nguyên 100% ranh giới Phase 1A/1B ở mục 0, mục 3 và bảng hằng số nghiệp vụ ở mục 7.
+>
+> **Thay đổi chính từ bản 1.0 → 1.1** (lý do từng mục ở `02-khai-thac-yeu-cau-discovery.md` Phần 4):
 > 1. Phase 1 chia thành **1A (ra mắt, chưa có tiền thật)** và **1B (Xu Vàng, VIP, nhuận bút)**.
 > 2. Địa giới hành chính theo **34 tỉnh/thành, không còn cấp huyện**.
 > 3. Thêm **xác thực số điện thoại** trước khi đăng truyện và bình luận; độ tuổi tối thiểu 16.
@@ -85,7 +99,7 @@ Quy tắc bảo vệ:
   - Tối đa `30` truyện bỏ túi miễn phí mỗi ngày mỗi tài khoản.
   - **Kiểm tra vận tốc**: so với lần quét gần nhất, nếu cách xa `> 5 km` và vận tốc suy ra `> 150 km/h` thì từ chối mở khóa miễn phí. Ngoại lệ: hai lần quét cách nhau `≥ 2 giờ` thì chấp nhận tới `900 km/h` (đi máy bay).
   - Khi bị từ chối, người dùng vẫn mở được bằng Đốm Lửa; thông báo lịch sự, không buộc tội.
-- **Quyền riêng tư**: server chỉ giữ một bản ghi lần quét gần nhất của mỗi người; không lưu lịch sử di chuyển.
+- **Quyền riêng tư & thời điểm xin quyền vị trí**: chỉ xin quyền vị trí khi đang dùng ứng dụng (`When In Use`), tối đa 1 lần gợi nhắc lịch sự mỗi phiên khi mở Bản Đồ để tải sẵn vị trí lên bản đồ 2D (hoặc khi người dùng bấm quét / đo khoảng cách). Tuyệt đối không theo dõi nền (`ACCESS_BACKGROUND_LOCATION`); server chỉ giữ một bản ghi lần quét gần nhất của mỗi người, không lưu lịch sử di chuyển. Nếu người dùng từ chối quyền vị trí, bản đồ vẫn hiển thị mượt và mọi truyện vẫn mở khóa bình thường bằng Đốm Lửa.
 
 #### 1.4. Tiêu chí nghiệm thu
 - [ ] Kéo, thu phóng bản đồ với 10.000 truyện giả lập không giật trên điện thoại tầm trung.
@@ -233,7 +247,7 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
 
 1. **Đăng nhập**: Google hoặc Apple. Không có email/mật khẩu.
 2. **Xác thực số điện thoại**: mã OTP gửi tới số di động Việt Nam; một số chỉ gắn với một tài khoản; kèm ô xác nhận đủ 16 tuổi. Giới hạn `3` lần gửi mã/số/ngày. Để chống xóa tài khoản rồi lập nick mới bằng cùng SIM nhằm lách giới hạn ngày hoặc phá hoại: số điện thoại vừa gắn với tài khoản bị xóa phải chờ **`30` ngày** mới được xác thực cho tài khoản mới; nếu tài khoản cũ đang bị khóa quyền đăng/khóa tài khoản hoặc từng có báo cáo khẩn bị bác thì các trạng thái/án phạt đó được kế thừa sang tài khoản mới trong vòng `24` tháng.
-3. **Đồng ý**: Điều khoản và Chính sách quyền riêng tư khi đăng ký; vị trí khi lần đầu quét; thông báo đẩy sau khi mở khóa truyện đầu tiên. Mỗi lần đồng ý hoặc rút lại được ghi kèm phiên bản chính sách.
+3. **Đồng ý**: Điều khoản và Chính sách quyền riêng tư khi đăng ký; vị trí *khi đang dùng ứng dụng* (gợi nhắc lịch sự khi vào Bản Đồ để tải sẵn vị trí lên bản đồ 2D hoặc khi lần đầu quét, có quyền từ chối mà không chặn dùng app và vẫn mở khóa bằng Đốm Lửa); thông báo đẩy sau khi mở khóa truyện đầu tiên. Mỗi lần đồng ý hoặc rút lại được ghi kèm phiên bản chính sách.
 4. **Cài đặt quyền riêng tư**: xem và sửa hồ sơ, tắt vị trí, tắt thông báo, danh sách đã chặn.
 5. **Xóa tài khoản** ngay trong app: xóa hồ sơ, SĐT, lịch sử mở khóa, số dư; phần thông tin định danh pháp lý tối thiểu được chuyển sang phân vùng đóng băng 24 tháng theo quy định về mạng xã hội. Với truyện đã xuất bản: nếu **chưa có người dùng khác mở khóa trả phí** (bằng Đốm Lửa hoặc Xu Vàng), người dùng chọn gỡ hẳn hoặc giữ lại dưới tên "Người kể ẩn danh"; nếu **đã có người đọc mở khóa trả phí** (và truyện không vi phạm pháp luật/đời tư), hệ thống bắt buộc chuyển tác giả sang **"Người kể ẩn danh"** để không làm mất nội dung người đọc đã bỏ điểm/tiền mua.
 6. **Quản trị** (web): hàng duyệt truyện, hàng báo cáo, khóa/mở tài khoản, chỉnh vùng mờ, bảng chỉ số, nhật ký thao tác. Đăng nhập quản trị cần xác thực hai lớp.
@@ -252,6 +266,32 @@ Thu nhập tối đa mỗi ngày ở Phase 1A là 25 Đốm Lửa (hơn một tr
 - **Trang pháp lý**: Chính sách quyền riêng tư, Điều khoản sử dụng, Quy tắc cộng đồng.
 - **Trang Admin** (mục 6 của Phân hệ 6).
 - Web không cho đăng truyện hay mở khóa ở Phase 1A.
+
+---
+
+### Phân hệ 8: Hệ Thống 5 Vòng Lặp Giữ Chân Người Dùng (Phase 1A — Không Tiền Thật)
+
+Để khắc phục tình trạng người dùng cạn `40 Đốm Lửa` chào mừng rồi rời app sau 1–2 truyện, toàn bộ sản phẩm (Mobile trọng tâm và Web `/demo`) vận hành đồng bộ **5 vòng lặp giữ chân** hoàn toàn trong ranh giới Phase 1A (không Xu Vàng, không VIP, không Ngọc Kể, không quảng cáo, không thay đổi bảng hằng số mục 7):
+
+1. **Dấu Đêm Hôm Nay & Quẻ Đêm 3D**:
+   - Đưa lối tắt 1 chạm **"Thắp Đèn Đêm Nay"** (chuỗi điểm danh 7 đêm nhận Đốm Lửa miễn phí theo Phân hệ 4: `+5 Đốm Lửa/ngày`, `+25` ở ngày 7) và **"Gieo Quẻ Đêm 3D"** (rút 3 lá quẻ lật 3D từ 3 tỉnh/thành khác nhau, ưu tiên truyện chưa mở khóa) lên ngay màn hình Bản Đồ và Dòng Chảy.
+   - **Phân quyền khách vãng lai & chống thưởng ảo**: khách chưa đăng nhập (`user === null`) vẫn xem được bản đồ, gieo quẻ xem 20% mở đầu; nhưng khi bấm *"Thắp Đèn Đêm Nay"* để nhận thưởng phải đi qua luồng đăng nhập (`requireAuth`). Tuyệt đối không cộng Đốm Lửa ảo trên thiết bị; mọi biến động số dư chính thức đi qua hàm `wallet_apply` phía server (ngoại trừ chế độ thử nghiệm cục bộ `sessionMode === "sandbox"` chỉ dành cho staging). Tuyệt đối không để lộ 80% nội dung khi chưa mở khóa.
+2. **Vùng Sương Mù Dư Địa Chí (Không Lưu Lịch Sử GPS)**:
+   - Tỉnh chưa đặt chân phủ lớp sương đêm trầm; truyện đã mở khóa rọi một quầng đèn ấm (`300–500 m`) quanh tâm hiển thị `display_geog`, còn tỉnh đã có dấu mộc thực địa sáng trọn khối địa hình kèm bộ đếm `"X/34 tỉnh sáng đèn"`.
+   - Trạng thái sáng đèn được tính suy diễn thuần túy từ giao giữa danh sách truyện đã mở khóa (`/me/pocket/ids`) + Hộ chiếu thực địa (`/me/passport`) với tọa độ công khai `display_geog`. **Tuyệt đối không lưu lịch sử di chuyển GPS của người dùng và không đọc tọa độ gốc `story_locations_private`.** Khách vãng lai hiển thị 0 vùng sáng đèn.
+3. **5 Cung Đường Đèn Lồng**:
+   - Tổ chức các câu chuyện nổi bật thành 5 hành trình văn hóa liên hoàn (*Đêm Thăng Long Quanh Hồ Gươm*, *Dấu Xưa Sông Hương*, *Đà Lạt Trong Màn Sương*, *Sài Gòn Đêm Mưa*, *Hải Trình Biển Đảo* gồm Hoàng Sa & Trường Sa), mỗi tuyến gồm 3–5 chặng kèm vệt chỉ vàng dẫn lối trên bản đồ và tiến độ `X/N chặng`, tạo động lực đọc tiếp theo chuỗi thay vì bỏ dở giữa chừng. Tuyến đường được tính tất định trong `@nghe-ke/shared` từ `display_geog` công khai.
+4. **Tủ Ấn Triện 3D & Bưu Thiếp Ký Ức `9:16`**:
+   - Mỗi ô trong **Hộ chiếu 34 tỉnh/thành** (`15 Bắc · 11 Trung · 8 Nam`) mở ra một **Ấn Triện 3D** có thể xoay kéo 360°, phân biệt rõ trạng thái **"Thực địa 0đ (Triện Son Ta)"** và **"Đã đọc từ xa (Ánh Vàng Quỳ)"** để người đọc từ xa vẫn thấy tiến trình sưu tầm mà không làm mất giá trị của dấu mộc thực địa.
+   - Người dùng có thể kết xuất **Bưu Thiếp Ký Ức `9:16`** (chỉ dùng tiêu đề, địa danh vùng mờ và trích đoạn trong phạm vi 20% mở đầu) để chia sẻ; thao tác chia sẻ gắn với `POST /stories/:id/share-event` cho nhiệm vụ `SHARE_CARD` (`+5 Đốm Lửa`/ngày).
+5. **Manh Mối Tiếp Theo Sau Khi Đọc**:
+   - Cuối mỗi truyện đã mở khóa hiển thị 2–3 thẻ gợi ý **Manh mối tiếp theo** kèm hướng la bàn và khoảng cách ước tính từ `display_geog`, ưu tiên chặng kế tiếp trong Cung Đường Đèn Lồng đang đi hoặc tỉnh chưa sáng đèn gần nhất.
+
+**Tiêu chí nghiệm thu Phân hệ 8**
+- [ ] Tài khoản khách (`user === null`) bấm điểm danh hằng ngày được dẫn qua đăng nhập, không cộng Đốm Lửa giả trên client.
+- [ ] Toàn bộ vùng sáng đèn, 5 Cung Đường Đèn Lồng và Manh mối tiếp theo chỉ dùng `display_geog`, không lưu mảng lịch sử GPS và không chứa tọa độ gốc.
+- [ ] Trước khi mở khóa, Quẻ Đêm 3D và Bưu Thiếp `9:16` chỉ sử dụng dữ liệu trong phạm vi 20% đoạn đọc thử.
+- [ ] Không xuất hiện bất kỳ đơn vị hay giao diện Phase 1B nào (`Xu Vàng`, `VIP`, `Ngọc Kể`, quảng cáo thưởng).
 
 ---
 

@@ -29,8 +29,8 @@ describe("@nghe-ke/mobile — Token thiết kế (S0-05)", () => {
     expect(ratio).toBeGreaterThanOrEqual(3); // vẫn đạt mức cho chữ lớn và thành phần giao diện
   });
 
-  it("5 tab đúng docs/07 mục 2 và không có chữ cấm ở Phase 1A", () => {
-    expect(Object.values(VI_STRINGS.tabs)).toEqual(["Bản Đồ", "Dòng Chảy", "Kể Chuyện", "Túi Ký Ức", "Hồ Sơ"]);
+  it("5 tab đúng docs/07 mục 2 (Tab 2 đổi sang Bảng Tin cho dễ hiểu — TD-63) và không có chữ cấm ở Phase 1A", () => {
+    expect(Object.values(VI_STRINGS.tabs)).toEqual(["Bản Đồ", "Bảng Tin", "Kể Chuyện", "Túi Ký Ức", "Hồ Sơ"]);
     const all = JSON.stringify(VI_STRINGS);
     for (const banned of ["63 tỉnh", "quận/huyện", "Quận/Huyện", "Xu Vàng", "VIP", "Ngọc Kể"]) {
       expect(all).not.toContain(banned);

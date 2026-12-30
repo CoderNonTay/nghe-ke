@@ -1,5 +1,12 @@
 import { readFile, statfs } from "node:fs/promises";
-import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from "@nestjs/common";
 import type { SqlExecutor } from "@nghe-ke/db";
 import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
 import { CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
@@ -8,6 +15,18 @@ export const OPS_ALERT_CHANNEL_TOKEN = Symbol("OPS_ALERT_CHANNEL_TOKEN");
 export const HTTP_ERROR_METRICS_PROVIDER_TOKEN = Symbol("HTTP_ERROR_METRICS_PROVIDER_TOKEN");
 export const BACKUP_TIMESTAMP_READER_TOKEN = Symbol("BACKUP_TIMESTAMP_READER_TOKEN");
 export const DISK_USAGE_PROVIDER_TOKEN = Symbol("DISK_USAGE_PROVIDER_TOKEN");
+
+export const OPS_ALERT_INTERVAL_MS = 15 * 60 * 1000;
+
+function isTestRuntime(): boolean {
+  return process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+}
+
+function isHealthCheckPath(rawPath?: string): boolean {
+  if (!rawPath) return false;
+  const cleanPath = (rawPath.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
+  return cleanPath === "/health" || cleanPath === "/api/v1/health";
+}
 
 export const OPS_ALERT_THRESHOLDS = {
   MODERATION_WAIT_HOURS: 12,
@@ -69,36 +88,48 @@ export interface OpsAlertCheckResult {
   suppressed: OpsAlertCode[];
 }
 
+const HTTP_METRICS_RING_SLOTS = OPS_ALERT_THRESHOLDS.HTTP_5XX_WINDOW_MINUTES * 60;
+
 /**
- * Bộ đếm HTTP 5xx trong cửa sổ trượt 5 phút (lưu trong bộ nhớ, chỉ lưu mốc thời gian & cờ 5xx, không PII).
+ * Bộ đếm HTTP 5xx trong cửa sổ trượt 5 phút bằng ring buffer 300 ô 1-giây O(1) (TECH-P1-04).
+ * Bộ nhớ cố định (~4,8 KB), bỏ qua `/health`, chỉ lưu đếm tổng và đếm 5xx, tuyệt đối không PII.
  */
 export class InMemoryHttpErrorMetricsTracker implements HttpErrorMetricsProvider {
-  private readonly samples: Array<{ timestampMs: number; is5xx: boolean }> = [];
+  private readonly slotEpochSec = new Float64Array(HTTP_METRICS_RING_SLOTS).fill(-1);
+  private readonly slotTotal = new Uint32Array(HTTP_METRICS_RING_SLOTS);
+  private readonly slot5xx = new Uint32Array(HTTP_METRICS_RING_SLOTS);
 
-  recordResponse(statusCode: number, now: Date = new Date()): void {
-    const nowMs = now.getTime();
-    this.samples.push({ timestampMs: nowMs, is5xx: statusCode >= 500 });
-    this.prune(nowMs);
+  recordResponse(statusCode: number, now: Date = new Date(), path?: string): void {
+    if (isHealthCheckPath(path)) return;
+    const epochSec = Math.floor(now.getTime() / 1000);
+    const idx = ((epochSec % HTTP_METRICS_RING_SLOTS) + HTTP_METRICS_RING_SLOTS) % HTTP_METRICS_RING_SLOTS;
+    if (this.slotEpochSec[idx] !== epochSec) {
+      this.slotEpochSec[idx] = epochSec;
+      this.slotTotal[idx] = 0;
+      this.slot5xx[idx] = 0;
+    }
+    this.slotTotal[idx] = (this.slotTotal[idx] ?? 0) + 1;
+    if (statusCode >= 500) {
+      this.slot5xx[idx] = (this.slot5xx[idx] ?? 0) + 1;
+    }
   }
 
   getLast5MinutesStats(now: Date): HttpErrorWindowStats {
-    const nowMs = now.getTime();
-    this.prune(nowMs);
+    const nowSec = Math.floor(now.getTime() / 1000);
+    const minSec = nowSec - HTTP_METRICS_RING_SLOTS + 1;
+    let totalRequests = 0;
     let error5xxCount = 0;
-    for (const sample of this.samples) {
-      if (sample.is5xx) error5xxCount += 1;
+    for (let i = 0; i < HTTP_METRICS_RING_SLOTS; i += 1) {
+      const slotSec = this.slotEpochSec[i] ?? -1;
+      if (slotSec >= minSec && slotSec <= nowSec) {
+        totalRequests += this.slotTotal[i] ?? 0;
+        error5xxCount += this.slot5xx[i] ?? 0;
+      }
     }
     return {
-      totalRequests: this.samples.length,
+      totalRequests,
       error5xxCount,
     };
-  }
-
-  private prune(nowMs: number): void {
-    const cutoff = nowMs - OPS_ALERT_THRESHOLDS.HTTP_5XX_WINDOW_MINUTES * 60 * 1000;
-    while (this.samples.length > 0 && (this.samples[0]?.timestampMs ?? 0) < cutoff) {
-      this.samples.shift();
-    }
   }
 }
 
@@ -194,13 +225,16 @@ export class DefaultOpsAlertChannel implements OpsAlertChannel {
  * - Nội dung cảnh báo CHỈ chứa mã sự kiện và số đếm/ngưỡng — tuyệt đối không chứa PII.
  */
 @Injectable()
-export class OpsAlertJob {
+export class OpsAlertJob implements OnModuleInit, OnModuleDestroy {
   private readonly clock: Clock;
   private readonly alertChannel: OpsAlertChannel;
   private readonly httpMetrics: HttpErrorMetricsProvider;
   private readonly backupReader: BackupTimestampReader;
   private readonly diskProvider: DiskUsageProvider;
   private readonly lastSentAtMs = new Map<OpsAlertCode, number>();
+  private readonly logger = new Logger(OpsAlertJob.name);
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private inFlight = false;
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
@@ -215,6 +249,47 @@ export class OpsAlertJob {
     this.httpMetrics = httpMetrics ?? new InMemoryHttpErrorMetricsTracker();
     this.backupReader = backupReader ?? new FileBackupTimestampReader();
     this.diskProvider = diskProvider ?? new StatfsDiskUsageProvider();
+  }
+
+  onModuleInit(): void {
+    if (isTestRuntime()) return;
+    this.startScheduler();
+  }
+
+  onModuleDestroy(): void {
+    this.stopScheduler();
+  }
+
+  startScheduler(intervalMs: number = OPS_ALERT_INTERVAL_MS): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => {
+      void this.runScheduledCheck().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`Tác vụ OpsAlertJob định kỳ gặp lỗi: ${msg}`);
+      });
+    }, intervalMs);
+    this.timer.unref?.();
+  }
+
+  stopScheduler(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  isSchedulerRunning(): boolean {
+    return this.timer !== null;
+  }
+
+  async runScheduledCheck(overrideNow?: Date): Promise<OpsAlertCheckResult | null> {
+    if (this.inFlight) return null;
+    this.inFlight = true;
+    try {
+      return await this.runCheck(overrideNow);
+    } finally {
+      this.inFlight = false;
+    }
   }
 
   async runCheck(overrideNow?: Date): Promise<OpsAlertCheckResult> {
@@ -336,9 +411,14 @@ export class OpsAlertJob {
         suppressed.push(alert.code);
         continue;
       }
-      await this.alertChannel.send(alert);
-      this.lastSentAtMs.set(alert.code, nowMs);
-      sent.push(alert);
+      try {
+        await this.alertChannel.send(alert);
+        this.lastSentAtMs.set(alert.code, nowMs);
+        sent.push(alert);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`Gửi cảnh báo ${alert.code} thất bại (không kích hoạt cooldown): ${msg}`);
+      }
     }
 
     return {

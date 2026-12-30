@@ -1,0 +1,447 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-25T00:59:04.264Z",
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+  "packs": [
+    {
+      "id": "hanoi",
+      "name": "Hà Nội",
+      "provinceCode": "01",
+      "url": "/maps/urban/hanoi.geojson",
+      "bbox": [
+        105.775,
+        20.975,
+        105.915,
+        21.085
+      ],
+      "minZoom": 9.2,
+      "featureCount": 9149,
+      "landmarks": [
+        {
+          "name": "Hồ Hoàn Kiếm",
+          "lng": 105.8516,
+          "lat": 21.0264,
+          "kind": "water",
+          "minZoom": 11.4
+        },
+        {
+          "name": "36 Phố Phường",
+          "lng": 105.851,
+          "lat": 21.0342,
+          "kind": "district",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Ô Quan Chưởng",
+          "lng": 105.8548,
+          "lat": 21.0365,
+          "kind": "heritage",
+          "minZoom": 12.2
+        },
+        {
+          "name": "Cầu Long Biên",
+          "lng": 105.8588,
+          "lat": 21.0432,
+          "kind": "bridge",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Hồ Tây",
+          "lng": 105.8195,
+          "lat": 21.0545,
+          "kind": "water",
+          "minZoom": 11
+        },
+        {
+          "name": "Sông Hồng",
+          "lng": 105.8705,
+          "lat": 21.0368,
+          "kind": "water",
+          "minZoom": 11
+        },
+        {
+          "name": "Văn Miếu",
+          "lng": 105.8355,
+          "lat": 21.0276,
+          "kind": "heritage",
+          "minZoom": 12
+        },
+        {
+          "name": "Hồ Trúc Bạch",
+          "lng": 105.8398,
+          "lat": 21.0468,
+          "kind": "water",
+          "minZoom": 12
+        },
+        {
+          "name": "Công viên Thống Nhất",
+          "lng": 105.8458,
+          "lat": 21.0155,
+          "kind": "park",
+          "minZoom": 12
+        }
+      ]
+    },
+    {
+      "id": "hue",
+      "name": "TP. Huế",
+      "provinceCode": "46",
+      "url": "/maps/urban/hue.geojson",
+      "bbox": [
+        107.535,
+        16.415,
+        107.635,
+        16.505
+      ],
+      "minZoom": 9.2,
+      "featureCount": 1317,
+      "landmarks": [
+        {
+          "name": "Sông Hương",
+          "lng": 107.5815,
+          "lat": 16.4648,
+          "kind": "water",
+          "minZoom": 11
+        },
+        {
+          "name": "Đại Nội Huế",
+          "lng": 107.5784,
+          "lat": 16.4698,
+          "kind": "heritage",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Cầu Trường Tiền",
+          "lng": 107.5887,
+          "lat": 16.469,
+          "kind": "bridge",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Chợ Đông Ba",
+          "lng": 107.588,
+          "lat": 16.473,
+          "kind": "heritage",
+          "minZoom": 12.2
+        },
+        {
+          "name": "Cồn Hến",
+          "lng": 107.5968,
+          "lat": 16.481,
+          "kind": "water",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Chùa Thiên Mụ",
+          "lng": 107.545,
+          "lat": 16.4533,
+          "kind": "heritage",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Cầu Phú Xuân",
+          "lng": 107.5844,
+          "lat": 16.4658,
+          "kind": "bridge",
+          "minZoom": 12.2
+        },
+        {
+          "name": "Núi Ngự Bình",
+          "lng": 107.5833,
+          "lat": 16.4368,
+          "kind": "park",
+          "minZoom": 11.8
+        }
+      ]
+    },
+    {
+      "id": "danang-hoian",
+      "name": "Đà Nẵng – Hội An",
+      "provinceCode": "48",
+      "url": "/maps/urban/danang-hoian.geojson",
+      "bbox": [
+        108.16,
+        15.86,
+        108.37,
+        16.105
+      ],
+      "minZoom": 9.2,
+      "featureCount": 4064,
+      "landmarks": [
+        {
+          "name": "Sông Hàn",
+          "lng": 108.226,
+          "lat": 16.0715,
+          "kind": "water",
+          "minZoom": 11.2
+        },
+        {
+          "name": "Cầu Rồng",
+          "lng": 108.2275,
+          "lat": 16.0611,
+          "kind": "bridge",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Cầu Sông Hàn",
+          "lng": 108.2269,
+          "lat": 16.0722,
+          "kind": "bridge",
+          "minZoom": 12
+        },
+        {
+          "name": "Cầu Trần Thị Lý",
+          "lng": 108.2292,
+          "lat": 16.05,
+          "kind": "bridge",
+          "minZoom": 12
+        },
+        {
+          "name": "Ngũ Hành Sơn",
+          "lng": 108.263,
+          "lat": 16.0025,
+          "kind": "heritage",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Phố Cổ Hội An",
+          "lng": 108.3282,
+          "lat": 15.8774,
+          "kind": "district",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Chùa Cầu",
+          "lng": 108.3261,
+          "lat": 15.8771,
+          "kind": "heritage",
+          "minZoom": 12.2
+        },
+        {
+          "name": "Sông Thu Bồn",
+          "lng": 108.338,
+          "lat": 15.8705,
+          "kind": "water",
+          "minZoom": 11.4
+        }
+      ]
+    },
+    {
+      "id": "dalat",
+      "name": "Đà Lạt",
+      "provinceCode": "68",
+      "url": "/maps/urban/dalat.geojson",
+      "bbox": [
+        108.4,
+        11.885,
+        108.495,
+        11.985
+      ],
+      "minZoom": 9.2,
+      "featureCount": 712,
+      "landmarks": [
+        {
+          "name": "Hồ Xuân Hương",
+          "lng": 108.4455,
+          "lat": 11.9412,
+          "kind": "water",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Đồi Cù",
+          "lng": 108.4452,
+          "lat": 11.9482,
+          "kind": "park",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Ga Đà Lạt",
+          "lng": 108.4552,
+          "lat": 11.9418,
+          "kind": "heritage",
+          "minZoom": 12
+        },
+        {
+          "name": "Chợ Đà Lạt",
+          "lng": 108.4368,
+          "lat": 11.9425,
+          "kind": "district",
+          "minZoom": 12
+        },
+        {
+          "name": "Hồ Tuyền Lâm",
+          "lng": 108.4355,
+          "lat": 11.901,
+          "kind": "water",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Vườn Hoa Thành Phố",
+          "lng": 108.4488,
+          "lat": 11.9485,
+          "kind": "park",
+          "minZoom": 12.2
+        },
+        {
+          "name": "Dinh Bảo Đại",
+          "lng": 108.4297,
+          "lat": 11.9303,
+          "kind": "heritage",
+          "minZoom": 12
+        }
+      ]
+    },
+    {
+      "id": "hcm",
+      "name": "TP. Hồ Chí Minh",
+      "provinceCode": "79",
+      "url": "/maps/urban/hcm.geojson",
+      "bbox": [
+        106.64,
+        10.735,
+        106.745,
+        10.825
+      ],
+      "minZoom": 9.2,
+      "featureCount": 6472,
+      "landmarks": [
+        {
+          "name": "Sông Sài Gòn",
+          "lng": 106.7092,
+          "lat": 10.7785,
+          "kind": "water",
+          "minZoom": 11
+        },
+        {
+          "name": "Cầu Móng",
+          "lng": 106.7037,
+          "lat": 10.7681,
+          "kind": "bridge",
+          "minZoom": 12
+        },
+        {
+          "name": "Chợ Bến Thành",
+          "lng": 106.698,
+          "lat": 10.7725,
+          "kind": "heritage",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Bến Nhà Rồng",
+          "lng": 106.7068,
+          "lat": 10.7683,
+          "kind": "heritage",
+          "minZoom": 12
+        },
+        {
+          "name": "Kênh Nhiêu Lộc",
+          "lng": 106.687,
+          "lat": 10.7905,
+          "kind": "water",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Thảo Cầm Viên",
+          "lng": 106.7052,
+          "lat": 10.7875,
+          "kind": "park",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Công viên Tao Đàn",
+          "lng": 106.6924,
+          "lat": 10.7745,
+          "kind": "park",
+          "minZoom": 12
+        },
+        {
+          "name": "Chợ Lớn",
+          "lng": 106.654,
+          "lat": 10.7512,
+          "kind": "district",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Cầu Ba Son",
+          "lng": 106.7082,
+          "lat": 10.7808,
+          "kind": "bridge",
+          "minZoom": 11.8
+        }
+      ]
+    },
+    {
+      "id": "cantho",
+      "name": "Cần Thơ",
+      "provinceCode": "92",
+      "url": "/maps/urban/cantho.geojson",
+      "bbox": [
+        105.71,
+        9.995,
+        105.795,
+        10.085
+      ],
+      "minZoom": 9.2,
+      "featureCount": 1628,
+      "landmarks": [
+        {
+          "name": "Sông Hậu",
+          "lng": 105.792,
+          "lat": 10.043,
+          "kind": "water",
+          "minZoom": 11
+        },
+        {
+          "name": "Bến Ninh Kiều",
+          "lng": 105.7885,
+          "lat": 10.032,
+          "kind": "heritage",
+          "minZoom": 11.4
+        },
+        {
+          "name": "Sông Cần Thơ",
+          "lng": 105.7745,
+          "lat": 10.0255,
+          "kind": "water",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Chợ Nổi Cái Răng",
+          "lng": 105.7445,
+          "lat": 10.0022,
+          "kind": "heritage",
+          "minZoom": 11.6
+        },
+        {
+          "name": "Nhà cổ Bình Thủy",
+          "lng": 105.7438,
+          "lat": 10.0722,
+          "kind": "heritage",
+          "minZoom": 11.8
+        },
+        {
+          "name": "Cầu Quang Trung",
+          "lng": 105.7842,
+          "lat": 10.0218,
+          "kind": "bridge",
+          "minZoom": 12
+        }
+      ]
+    },
+    {
+      "id": "provincial-cores",
+      "name": "28 Tỉnh Lỵ Việt Nam",
+      "provinceCode": null,
+      "url": "/maps/urban/provincial-cores.geojson",
+      "bbox": [
+        102.1,
+        8.3,
+        109.6,
+        23.4
+      ],
+      "minZoom": 9.5,
+      "featureCount": 10435,
+      "landmarks": []
+    }
+  ]
+}

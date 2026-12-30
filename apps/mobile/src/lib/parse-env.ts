@@ -34,8 +34,29 @@ function parseHttpUrl(value: string): URL | null {
   }
 }
 
+function isPrivateLanOrLocalHostname(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]") {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!ipv4) return false;
+  const a = Number(ipv4[1]);
+  const b = Number(ipv4[2]);
+  const c = Number(ipv4[3]);
+  const d = Number(ipv4[4]);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+  if (a === 10) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
 /**
  * Đọc và xác thực cấu hình bắt buộc (appEnv, apiUrl) từ `extra` của app.config.ts.
+ * - `production`: LUÔN bắt buộc `https://`.
+ * - `preview`: bắt buộc `https://` với tên miền công cộng; cho phép `http://` với dải mạng LAN/localhost
+ *   khi đóng gói bản thử nghiệm chạy cùng máy chủ demo cục bộ (`usesCleartextTraffic=true`).
  * Thiếu hoặc sai định dạng thì ném Error rõ ràng.
  */
 export function parseEnv(extra?: ExtraConfig | null): MobileEnv {
@@ -72,7 +93,16 @@ export function parseEnv(extra?: ExtraConfig | null): MobileEnv {
       const parsedUrl = parseHttpUrl(trimmedUrl);
       if (parsedUrl === null) {
         errors.push(`invalid API_URL "${trimmedUrl}" (must be a valid http(s) URL)`);
-      } else if (appEnv !== null && appEnv !== "development" && parsedUrl.protocol !== "https:") {
+      } else if (
+        appEnv === "production" &&
+        parsedUrl.protocol !== "https:"
+      ) {
+        errors.push(`API_URL "${trimmedUrl}" must use https:// in ${appEnv} environment`);
+      } else if (
+        appEnv === "preview" &&
+        parsedUrl.protocol !== "https:" &&
+        !isPrivateLanOrLocalHostname(parsedUrl.hostname)
+      ) {
         errors.push(`API_URL "${trimmedUrl}" must use https:// in ${appEnv} environment`);
       } else {
         apiUrl = parsedUrl.href.replace(TRAILING_SLASHES_PATTERN, "");

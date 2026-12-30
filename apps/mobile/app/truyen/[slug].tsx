@@ -2,27 +2,19 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TactilePressable } from "../../src/components/TactilePressable";
+import { parseStoryPreview, type StoryPreview } from "../../src/features/story/useReaderPrefs";
 import { analyticsQueue } from "../../src/lib/analytics-queue";
 import { ApiClientError, getSharedApiClient } from "../../src/lib/api-client";
 import { authStore } from "../../src/lib/auth-store";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../src/theme/design-system";
 import { useTheme } from "../../src/theme/ThemeProvider";
-
-interface ResolvedStoryPreview {
-  readonly id: string;
-  readonly slug: string;
-  readonly title: string;
-  readonly place_label: string;
-  readonly ward_display_name: string;
-  readonly province_name: string;
-  readonly hook_preview: string;
-}
 
 /** Chuẩn hóa tham số `slug` nhận từ Universal Link / App Link `ngheke://truyen/[slug]`. */
 export function normalizeStorySlugParam(
@@ -42,18 +34,18 @@ export function buildPreviewBySlugPath(slug: string): string {
 
 /**
  * Định tuyến Deep Link `/truyen/[slug]` (docs/15 S6-02):
- * - Gọi `GET /stories/:slug/preview` (không bắt buộc đăng nhập, không bao giờ gọi `/full` sớm).
+ * - Gọi `GET /stories/:slug/preview` qua `getSharedApiClient()` (chạy thông suốt cả API LAN lẫn sandbox/guest offline).
  * - Đổi `slug` sang `id` rồi điều hướng sang màn hình đọc `/story/[id]`.
- * - Nếu truyện đã ẩn/gỡ (`404`) hoặc lỗi mạng, hiện thông báo ấm áp và nút quay về Bản Đồ.
  */
 export default function StorySlugDeepLinkScreen() {
   const params = useLocalSearchParams<{ slug?: string | string[] }>();
   const router = useRouter();
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const slug = normalizeStorySlugParam(params.slug);
 
   const [loading, setLoading] = useState(true);
-  const [preview, setPreview] = useState<ResolvedStoryPreview | null>(null);
+  const [preview, setPreview] = useState<StoryPreview | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
@@ -70,11 +62,12 @@ export default function StorySlugDeepLinkScreen() {
     setErrorMessage(null);
 
     try {
-      const data = await apiClient.request<ResolvedStoryPreview>(
+      const data = await apiClient.request<StoryPreview>(
         buildPreviewBySlugPath(slug),
         {
           method: "GET",
           auth: authStore.getAccessToken() !== null,
+          parse: parseStoryPreview,
         },
       );
 
@@ -84,7 +77,6 @@ export default function StorySlugDeepLinkScreen() {
         source: "share",
       });
 
-      // Chuyển thẳng tới màn hình đọc theo UUID chuẩn (docs/15 S6-02)
       router.replace(`/story/${encodeURIComponent(data.id)}` as never);
     } catch (error) {
       setErrorMessage(
@@ -117,11 +109,11 @@ export default function StorySlugDeepLinkScreen() {
           <View
             style={[
               styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              { backgroundColor: colors.surface, borderColor: layers.hairline },
             ]}
           >
             <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-              📍 {preview.place_label}, {preview.ward_display_name},{" "}
+              {preview.place_label} · {preview.ward_display_name},{" "}
               {preview.province_name}
             </Text>
             <Text style={[typography.storyTitle, { color: colors.textPrimary }]}>
@@ -131,7 +123,7 @@ export default function StorySlugDeepLinkScreen() {
               {preview.hook_preview}
             </Text>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Mở truyện trong trình đọc"
               accessibilityRole="button"
               onPress={() =>
@@ -149,13 +141,13 @@ export default function StorySlugDeepLinkScreen() {
               >
                 Tiếp tục đọc truyện
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : (
           <View
             style={[
               styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              { backgroundColor: colors.surface, borderColor: layers.hairline },
             ]}
           >
             <Text style={[typography.heading, { color: colors.textPrimary }]}>
@@ -166,12 +158,12 @@ export default function StorySlugDeepLinkScreen() {
               style={[typography.body, { color: colors.textMuted }]}
             >
               {errorMessage ??
-                "Không tìm thấy câu chuyện này — có thể truyện đã được gỡ hoặc tạm ẩn."}
+                "Không tìm thấy câu chuyện này, có thể truyện đã được gỡ hoặc tạm ẩn."}
             </Text>
 
             <View style={styles.actions}>
               {slug !== null ? (
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Thử mở lại câu chuyện"
                   accessibilityRole="button"
                   onPress={() => {
@@ -181,7 +173,7 @@ export default function StorySlugDeepLinkScreen() {
                     styles.secondaryButton,
                     {
                       backgroundColor: colors.background,
-                      borderColor: colors.border,
+                      borderColor: layers.hairline,
                     },
                   ]}
                 >
@@ -193,10 +185,10 @@ export default function StorySlugDeepLinkScreen() {
                   >
                     Thử lại
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
 
-              <Pressable
+              <TactilePressable
                 accessibilityLabel="Quay lại Bản Đồ Nghe Kể"
                 accessibilityRole="button"
                 onPress={() => router.replace("/(tabs)" as never)}
@@ -210,7 +202,7 @@ export default function StorySlugDeepLinkScreen() {
                 >
                   Về Bản Đồ
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           </View>
         )}
@@ -233,8 +225,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 20,
     gap: 14,
   },
@@ -246,15 +239,17 @@ const styles = StyleSheet.create({
   secondaryButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
   primaryButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

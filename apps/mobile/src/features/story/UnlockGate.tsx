@@ -1,6 +1,11 @@
 import { BUSINESS_RULES } from "@nghe-ke/shared";
 import { useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { BreathingPulseDot } from "../../components/BreathingPulseDot";
+import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
+import { TactilePressable } from "../../components/TactilePressable";
+import { WaxSealHoldButton } from "../../components/WaxSealHoldButton";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { TYPOGRAPHY } from "../../theme/typography";
 import {
   buildExternalMapsUrl,
@@ -34,10 +39,10 @@ export interface UnlockGateProps {
 }
 
 /**
- * Cổng mở khóa chuẩn Phase 1A (docs/07 mục 3.2, docs/15 S2-04):
- * Chỉ cung cấp đúng hai lựa chọn công bằng:
- * 1) Đến tận nơi mở khóa miễn phí (kèm nút Chỉ đường dùng tọa độ hiển thị).
- * 2) Mở khóa từ xa bằng Đốm Lửa tích lũy từ nhiệm vụ hằng ngày.
+ * Cổng Khai Ấn chuẩn Phase 1A (docs/07 mục 3.2, SPEC §5.3):
+ * - Bề mặt lì 2 lớp gọn gàng, kết hợp `WaxSealHoldButton` cho cả 2 lựa chọn:
+ *   1) Đến tận nơi mở khóa miễn phí (0đ GPS, kèm nút "Mở chỉ đường" theo tọa độ công khai).
+ *   2) Mở khóa từ xa bằng Đốm Lửa tích lũy.
  */
 export function UnlockGate({
   displayLat,
@@ -67,7 +72,8 @@ export function UnlockGate({
     isWithinUnlockRadius: distanceSummary?.isWithinUnlockRadius,
   });
 
-  const primaryButtonTextColor = themeSpec.isDark ? themeSpec.background : "#FFFFFF";
+  const isWithinRadius = distanceSummary?.isWithinUnlockRadius === true;
+  const layers = themeSpec.isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const hasEnoughDomLua =
     userDomLuaBalance === null || userDomLuaBalance >= effectiveDomLuaPrice;
 
@@ -87,146 +93,168 @@ export function UnlockGate({
   const handleGpsUnlock = () => {
     setNoticeMessage(null);
     if (onUnlockGps !== undefined) {
-      void onUnlockGps();
-      return;
+      return onUnlockGps();
     }
     setNoticeMessage(
       "Tính năng xác nhận vị trí thực địa sẽ kích hoạt ngay ở bước mở khóa GPS tiếp theo.",
     );
+    return undefined;
   };
 
   const handleDomLuaUnlock = () => {
     setNoticeMessage(null);
     if (onUnlockDomLua !== undefined) {
-      void onUnlockDomLua();
-      return;
+      return onUnlockDomLua();
     }
     setNoticeMessage(
       `Mở khóa từ xa bằng ${effectiveDomLuaPrice} Đốm Lửa sẽ kích hoạt khi nối Ví Đốm Lửa.`,
     );
+    return undefined;
   };
 
   return (
     <View
       style={[
         styles.wrapper,
+        ELEVATION.card,
         {
           backgroundColor: themeSpec.surface,
-          borderColor: themeSpec.border,
+          borderColor: layers.hairline,
         },
       ]}
     >
-      <Text style={[TYPOGRAPHY.subheading, { color: themeSpec.textPrimary }]}>
-        Mở khóa phần tiếp theo của câu chuyện
-      </Text>
-
-      <Text style={[TYPOGRAPHY.body, { color: themeSpec.textMuted }]}>
-        Bạn đang xem 20% đoạn mở đầu. Chọn một trong hai cách sau để đọc trọn vẹn câu chuyện:
-      </Text>
+      <View style={styles.headerBlock}>
+        <Text style={[TYPOGRAPHY.caption, styles.eyebrow, { color: themeSpec.alertMystery }]}>
+          NGHI LỄ KHAI ẤN · MỞ PHẦN TIẾP THEO
+        </Text>
+        <Text style={[TYPOGRAPHY.body, { color: themeSpec.textMuted }]}>
+          Bạn đang đọc 20% đoạn mở đầu. Giữ ấn triện để mở trọn vẹn câu chuyện bằng một trong hai cách:
+        </Text>
+      </View>
 
       {distanceSummary !== null ? (
         <View
           style={[
             styles.distanceBanner,
             {
-              borderColor: distanceSummary.isWithinUnlockRadius
-                ? themeSpec.secondaryField
-                : themeSpec.border,
-              backgroundColor: themeSpec.background,
+              borderColor: isWithinRadius ? layers.jadeBorder : layers.hairline,
+              backgroundColor: isWithinRadius ? layers.jadeTint : themeSpec.background,
             },
           ]}
         >
+          <BreathingPulseDot
+            active={isWithinRadius}
+            color={isWithinRadius ? themeSpec.secondaryField : themeSpec.accent}
+            size={7}
+          />
           <Text
             style={[
               TYPOGRAPHY.label,
+              styles.flexText,
               {
-                color: distanceSummary.isWithinUnlockRadius
-                  ? themeSpec.secondaryField
-                  : themeSpec.textPrimary,
+                color: isWithinRadius ? themeSpec.secondaryField : themeSpec.textPrimary,
               },
             ]}
           >
-            📍 {distanceSummary.label}
+            {distanceSummary.label}
           </Text>
         </View>
       ) : null}
 
-      {/* Lựa chọn 1: Đến tận nơi miễn phí + Chỉ đường */}
-      <View
+      {/* Lựa chọn 1: Đến tận nơi miễn phí (0đ GPS) + Mở chỉ đường */}
+      <PerspectiveCard3D
+        contentStyle={styles.optionCardInner}
+        maxTiltDeg={3}
         style={[
           styles.optionCard,
           {
-            backgroundColor: themeSpec.background,
-            borderColor: distanceSummary?.isWithinUnlockRadius
-              ? themeSpec.secondaryField
-              : themeSpec.border,
+            backgroundColor: isWithinRadius ? layers.jadeTint : themeSpec.background,
+            borderColor: isWithinRadius ? themeSpec.secondaryField : layers.jadeBorder,
           },
         ]}
+        styleMode={themeSpec.isDark ? "night" : "day"}
       >
-        <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.secondaryField }]}>
-          🧭 {gpsOption.title}
-        </Text>
-        <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-          {gpsOption.description}
-        </Text>
-
-        <View style={styles.optionActions}>
-          <Pressable
-            accessibilityLabel={gpsOption.ctaLabel}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isBusy }}
-            disabled={isBusy}
-            onPress={handleGpsUnlock}
+        <View style={styles.optionHeaderRow}>
+          <View style={[styles.indicatorDot, { backgroundColor: themeSpec.secondaryField }]} />
+          <Text style={[TYPOGRAPHY.bodySemiBold, styles.flexText, { color: themeSpec.secondaryField }]}>
+            {gpsOption.title}
+          </Text>
+          <View
             style={[
-              styles.primaryButton,
-              styles.flexButton,
-              {
-                backgroundColor: themeSpec.secondaryField,
-                opacity: isBusy ? 0.6 : 1,
-              },
+              styles.optionBadge,
+              { backgroundColor: layers.jadeTint, borderColor: layers.jadeBorder },
             ]}
           >
-            <Text style={[TYPOGRAPHY.button, { color: "#FFFFFF" }]}>{gpsOption.ctaLabel}</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityLabel={`Chỉ đường tới ${placeLabel}`}
-            accessibilityRole="button"
-            onPress={handleOpenDirections}
-            style={[
-              styles.secondaryButton,
-              {
-                borderColor: themeSpec.border,
-                backgroundColor: themeSpec.surface,
-              },
-            ]}
-          >
-            <Text style={[TYPOGRAPHY.label, { color: themeSpec.textPrimary }]}>Chỉ đường</Text>
-          </Pressable>
+            <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: themeSpec.secondaryField }]}>
+              Mở miễn phí 0đ
+            </Text>
+          </View>
         </View>
-      </View>
+
+        <WaxSealHoldButton
+          doneLabel="Đã xác nhận thực địa"
+          holdingLabel="Đang đối chiếu bước chân..."
+          isBusy={isBusy}
+          label={isWithinRadius ? "Giữ triện mở miễn phí 0đ" : gpsOption.ctaLabel}
+          onCommit={handleGpsUnlock}
+          sublabel={gpsOption.description}
+          themeSpec={themeSpec}
+          tone={isWithinRadius ? "jade" : "crimson"}
+        />
+
+        <TactilePressable
+          accessibilityLabel={`Mở chỉ đường tới ${placeLabel}`}
+          accessibilityRole="button"
+          onPress={handleOpenDirections}
+          style={[
+            styles.directionsButton,
+            {
+              borderColor: layers.jadeBorder,
+              backgroundColor: themeSpec.surface,
+            },
+          ]}
+        >
+          <Text style={[TYPOGRAPHY.label, { color: themeSpec.secondaryField }]}>
+            Mở chỉ đường tới vùng truyện
+          </Text>
+        </TactilePressable>
+      </PerspectiveCard3D>
 
       {/* Lựa chọn 2: Mở khóa từ xa bằng Đốm Lửa */}
-      <View
+      <PerspectiveCard3D
+        contentStyle={styles.optionCardInner}
+        maxTiltDeg={3}
         style={[
           styles.optionCard,
           {
             backgroundColor: themeSpec.background,
-            borderColor: themeSpec.border,
+            borderColor: layers.amberBorder,
           },
         ]}
+        styleMode={themeSpec.isDark ? "night" : "day"}
       >
-        <Text style={[TYPOGRAPHY.bodySemiBold, { color: themeSpec.accent }]}>
-          🔥 {domLuaOption.title}
-        </Text>
-        <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
-          {domLuaOption.description}
-        </Text>
+        <View style={styles.optionHeaderRow}>
+          <View style={[styles.indicatorDot, { backgroundColor: themeSpec.accent }]} />
+          <Text style={[TYPOGRAPHY.bodySemiBold, styles.flexText, { color: themeSpec.accent }]}>
+            {domLuaOption.title}
+          </Text>
+          <View
+            style={[
+              styles.optionBadge,
+              { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
+            ]}
+          >
+            <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: themeSpec.accent }]}>
+              Dùng {effectiveDomLuaPrice} Đốm Lửa
+            </Text>
+          </View>
+        </View>
 
         {userDomLuaBalance !== null ? (
           <Text
             style={[
               TYPOGRAPHY.caption,
+              styles.tabularText,
               {
                 color: hasEnoughDomLua ? themeSpec.textMuted : themeSpec.alertMystery,
               },
@@ -237,25 +265,17 @@ export function UnlockGate({
           </Text>
         ) : null}
 
-        <Pressable
-          accessibilityLabel={domLuaOption.ctaLabel}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isBusy }}
-          disabled={isBusy}
-          onPress={handleDomLuaUnlock}
-          style={[
-            styles.primaryButton,
-            {
-              backgroundColor: themeSpec.accent,
-              opacity: isBusy ? 0.6 : 1,
-            },
-          ]}
-        >
-          <Text style={[TYPOGRAPHY.button, { color: primaryButtonTextColor }]}>
-            {domLuaOption.ctaLabel}
-          </Text>
-        </Pressable>
-      </View>
+        <WaxSealHoldButton
+          doneLabel="Đã khai ấn ký ức"
+          holdingLabel="Đang thắp Đốm Lửa..."
+          isBusy={isBusy}
+          label={`Giữ triện mở bằng ${effectiveDomLuaPrice} Đốm Lửa`}
+          onCommit={handleDomLuaUnlock}
+          sublabel={domLuaOption.description}
+          themeSpec={themeSpec}
+          tone="amber"
+        />
+      </PerspectiveCard3D>
 
       {noticeMessage !== null ? (
         <Text
@@ -271,49 +291,67 @@ export function UnlockGate({
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 18,
     gap: 12,
   },
+  headerBlock: {
+    gap: 4,
+  },
+  eyebrow: {
+    letterSpacing: 0.4,
+  },
   distanceBanner: {
-    borderRadius: 10,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   optionCard: {
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
+  },
+  optionCardInner: {
     padding: 14,
-    gap: 8,
+    gap: 10,
   },
-  optionActions: {
+  optionHeaderRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
-  },
-  flexButton: {
-    flex: 1,
-    minWidth: 160,
-  },
-  primaryButton: {
-    minHeight: 46,
-    borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    gap: 8,
   },
-  secondaryButton: {
-    minHeight: 46,
-    minWidth: 96,
-    borderRadius: 12,
+  optionBadge: {
+    borderRadius: RADII.full,
+    borderWidth: HAIRLINE_WIDTH,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  indicatorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: RADII.full,
+  },
+  flexText: {
+    flex: 1,
+  },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
+  },
+  directionsButton: {
+    minHeight: 44,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
 });

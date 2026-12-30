@@ -14,8 +14,24 @@ export interface SealAvatarProps {
  * Tách chữ cái đầu tiếng Việt cho con dấu đại diện (VD: "Minh Anh" → "MA", "Nguyễn Văn Đạt" → "NĐ").
  * Chuẩn hóa Unicode NFC và chuyển hoa theo bảng chữ cái tiếng Việt (`vi-VN`).
  */
+function safeNormalizeNfc(value: string): string {
+  try {
+    return typeof value.normalize === "function" ? value.normalize("NFC") : value;
+  } catch {
+    return value;
+  }
+}
+
+function safeUpperVi(value: string): string {
+  try {
+    return value.toLocaleUpperCase("vi-VN");
+  } catch {
+    return value.toUpperCase();
+  }
+}
+
 export function extractVietnameseInitials(displayName: string): string {
-  const normalized = displayName.normalize("NFC").trim();
+  const normalized = safeNormalizeNfc(displayName ?? "").trim();
   if (normalized.length === 0) return "NK";
 
   const words = normalized.split(/\s+/).filter((word) => word.length > 0);
@@ -23,19 +39,19 @@ export function extractVietnameseInitials(displayName: string): string {
 
   if (words.length === 1) {
     const chars = Array.from(words[0] ?? "");
-    return (chars[0] ?? "N").toLocaleUpperCase("vi-VN");
+    return safeUpperVi(chars[0] ?? "N");
   }
 
   const firstChars = Array.from(words[0] ?? "");
   const lastChars = Array.from(words[words.length - 1] ?? "");
   const firstInitial = firstChars[0] ?? "";
   const lastInitial = lastChars[0] ?? "";
-  const combined = `${firstInitial}${lastInitial}`.toLocaleUpperCase("vi-VN");
+  const combined = safeUpperVi(`${firstInitial}${lastInitial}`);
   return combined.length > 0 ? combined : "NK";
 }
 
 /**
- * Ảnh đại diện kiểu con dấu triện đỏ son / giấy dó sinh tại chỗ từ chữ cái đầu (docs/15 S1-06).
+ * Ảnh đại diện kiểu con dấu triện đỏ son / giấy dó đơn sắc gọn gàng.
  * Cặp màu Đỏ Sơn Mài (#991B1B) & Giấy Dó (#F7F3E8) đạt tương phản 7,5:1 ở cả hai chế độ sáng và tối.
  */
 export function SealAvatar({
@@ -45,14 +61,14 @@ export function SealAvatar({
   accessibilityLabel,
 }: SealAvatarProps) {
   const initials = extractVietnameseInitials(displayName);
-  const crimson = THEME_TOKENS.day.alertMystery; // #991B1B — Đỏ Sơn Mài
-  const paper = THEME_TOKENS.day.background; // #F7F3E8 — Giấy Dó
+  const crimson = THEME_TOKENS.day.alertMystery;
+  const paper = THEME_TOKENS.day.background;
+  const brass = THEME_TOKENS.day.primaryAccent;
 
   const backgroundColor = variant === "crimson" ? crimson : paper;
   const inkColor = variant === "crimson" ? paper : crimson;
+  const borderColor = variant === "crimson" ? brass : crimson;
   const outerRadius = Math.round(size * 0.22);
-  const innerInset = Math.max(3, Math.round(size * 0.08));
-  const innerRadius = Math.max(4, outerRadius - innerInset);
   const fontSize = Math.max(14, Math.round(size * 0.36));
 
   return (
@@ -65,49 +81,32 @@ export function SealAvatar({
           width: size,
           height: size,
           borderRadius: outerRadius,
+          borderCurve: "continuous",
           backgroundColor,
-          borderColor: crimson,
-          padding: innerInset,
+          borderColor,
         },
       ]}
     >
-      <View
+      <Text
+        numberOfLines={1}
         style={[
-          styles.innerFrame,
+          styles.initials,
           {
-            borderRadius: innerRadius,
-            borderColor: inkColor,
+            fontFamily: THEME_TOKENS.fonts.serifBold,
+            fontSize,
+            lineHeight: Math.round(fontSize * 1.25),
+            color: inkColor,
           },
         ]}
       >
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.initials,
-            {
-              fontFamily: THEME_TOKENS.fonts.serifBold,
-              fontSize,
-              lineHeight: Math.round(fontSize * 1.25),
-              color: inkColor,
-            },
-          ]}
-        >
-          {initials}
-        </Text>
-      </View>
+        {initials}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   outer: {
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  innerFrame: {
-    flex: 1,
-    width: "100%",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

@@ -1,5 +1,5 @@
 /**
- * Bảng màu & token thiết kế "Hoài Cổ Đương Đại" (docs/07-thiet-ke-ui-ux-va-luong-man-hinh.md mục 1).
+ * Bảng màu & token thiết kế Cartographic Editorial Monograph ("Giấy Dó" / "Đêm Phố Cổ", docs/07 mục 1).
  *
  * Quy tắc tương phản (test/tokens.test.ts kiểm tự động):
  * - Mọi màu dùng cho CHỮ THƯỜNG phải đạt ≥ 4,5:1 trên nền của chế độ đó.
@@ -12,7 +12,7 @@ export const THEME_TOKENS = {
     surface: "#FFFDF9",
     primaryAccent: "#C86D1F", // Vàng Hổ Phách — biểu tượng, chữ lớn
     primaryAccessible: "#9A4F12", // chữ nhấn, nút chính trên nền sáng
-    secondaryField: "#166534", // Xanh Ngọc Tre — đang ở trong vùng mở khóa
+    secondaryField: "#2A5C55", // Chàm Cổ — đang ở trong vùng mở khóa
     textPrimary: "#1F2328",
     textMuted: "#5B5F66",
     border: "#E2DCCB",
@@ -23,7 +23,7 @@ export const THEME_TOKENS = {
     surface: "#1C2026",
     primaryAccent: "#F59E0B", // Ánh Đèn Lồng Ấm
     primaryAccessible: "#F59E0B",
-    secondaryField: "#22C55E",
+    secondaryField: "#8CBAB2", // Chàm Sương Sáng — đạt ≥ 4,5:1 trên Đêm Phố Cổ & Sơn Mài
     textPrimary: "#EAE6DF",
     textMuted: "#9CA3AF",
     border: "#2C313A",

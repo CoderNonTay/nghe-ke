@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -11,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import { POLICY_VERSIONS } from "../../lib/auth-store";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -207,7 +207,7 @@ export function PrivacySettingsScreen({
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           {onBack !== undefined ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Quay lại"
               accessibilityRole="button"
               onPress={onBack}
@@ -216,7 +216,7 @@ export function PrivacySettingsScreen({
               <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                 ← Quay lại
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
           <Text style={[typography.heading, { color: colors.textPrimary }]}>
             Cài đặt & Quyền riêng tư
@@ -264,7 +264,7 @@ export function PrivacySettingsScreen({
             />
           </View>
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Mở Cài đặt quyền vị trí của hệ điều hành"
             accessibilityRole="button"
             onPress={openDeviceSettings}
@@ -276,7 +276,7 @@ export function PrivacySettingsScreen({
             <Text style={[typography.label, { color: colors.primaryAccessible }]}>
               Mở Cài đặt quyền của thiết bị
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
 
         {/* Thông báo đẩy */}
@@ -353,7 +353,7 @@ export function PrivacySettingsScreen({
                     </Text>
                   </View>
 
-                  <Pressable
+                  <TactilePressable
                     accessibilityLabel={`Bỏ chặn ${user.display_name}`}
                     accessibilityRole="button"
                     disabled={unblockingId === user.user_id}
@@ -376,7 +376,7 @@ export function PrivacySettingsScreen({
                     >
                       {unblockingId === user.user_id ? "Đang gỡ..." : "Bỏ chặn"}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </View>
               ))}
             </View>
@@ -394,7 +394,7 @@ export function PrivacySettingsScreen({
             Pháp lý & Minh bạch
           </Text>
           {legalRows.map((row) => (
-            <Pressable
+            <TactilePressable
               accessibilityLabel={row.label}
               accessibilityRole="link"
               key={row.url}
@@ -409,7 +409,7 @@ export function PrivacySettingsScreen({
               >
                 →
               </Text>
-            </Pressable>
+            </TactilePressable>
           ))}
         </View>
 
@@ -429,7 +429,7 @@ export function PrivacySettingsScreen({
           <Text style={[typography.body, { color: colors.textMuted }]}>
             Bạn có thể xóa tài khoản vĩnh viễn ngay trong ứng dụng, kèm tùy chọn gỡ hoặc ẩn danh các câu chuyện đã đăng.
           </Text>
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Mở màn hình xóa tài khoản"
             accessibilityRole="button"
             onPress={onOpenDeleteAccount}
@@ -444,7 +444,7 @@ export function PrivacySettingsScreen({
             <Text style={[typography.button, { color: colors.alertMystery }]}>
               Tiếp tục xóa tài khoản
             </Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       </ScrollView>
     </SafeAreaView>

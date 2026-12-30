@@ -56,6 +56,7 @@ export class FeedController {
     @Query("cursor") cursor?: string,
     @Query("limit") limitRaw?: string,
   ): Promise<FeedPage> {
+    res.setHeader("Vary", "Authorization");
     const tab = FeedTabSchema.parse(tabRaw?.trim() || "trending");
     const limit = parseBoundedLimit(limitRaw);
 

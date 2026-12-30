@@ -27,15 +27,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             Chế độ Bóng · 34 tỉnh/thành
           </span>
         </div>
-        <nav style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 14 }}>
-          <a href="/admin/queue">Hàng duyệt truyện</a>
-          <a href="/admin/reports">Báo cáo khẩn</a>
-          <a href="/admin/metrics">Bảng chỉ số</a>
-          <a href="/admin/login">Phiên quản trị</a>
-          <a href="/">Trang công khai</a>
+        <nav aria-label="Điều hướng quản trị" style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 14 }}>
+          <a href="/admin/queue" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+            Hàng duyệt truyện
+          </a>
+          <a href="/admin/reports" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+            Báo cáo khẩn
+          </a>
+          <a href="/admin/metrics" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+            Bảng chỉ số
+          </a>
+          <a href="/admin/login" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+            Phiên quản trị
+          </a>
+          <a href="/" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+            Trang công khai
+          </a>
         </nav>
       </header>
-      <main style={{ maxWidth: 1280, margin: "0 auto", padding: "24px 20px 64px" }}>{children}</main>
+      <main id="main-content" style={{ maxWidth: 1280, margin: "0 auto", padding: "24px 20px 64px" }}>
+        {children}
+      </main>
     </div>
   );
 }

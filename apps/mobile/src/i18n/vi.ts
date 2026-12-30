@@ -6,7 +6,7 @@ export const VI_STRINGS = {
   appName: "Nghe Kể",
   tabs: {
     map: "Bản Đồ",
-    feed: "Dòng Chảy",
+    feed: "Bảng Tin",
     compose: "Kể Chuyện",
     pocket: "Túi Ký Ức",
     profile: "Hồ Sơ", // docs/07 mục 2: Tab 5 — Hồ Sơ, Ví & Studio Tác Giả (Hộ chiếu Vùng Đất nằm bên trong)

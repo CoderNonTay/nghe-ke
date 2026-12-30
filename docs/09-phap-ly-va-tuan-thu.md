@@ -69,7 +69,7 @@ Nghị định 147/2024/NĐ-CP phân loại mạng xã hội trong nước theo 
 1. **Dữ liệu vị trí GPS là dữ liệu cá nhân nhạy cảm**: Server tuyệt đối **không lưu lịch sử di chuyển**. Chỉ giữ đúng 1 dòng "lần quét gần nhất" (`user_last_checkins`) để chống nhảy tọa độ giả, ghi đè mỗi lần quét và tự xóa sau 30 ngày không hoạt động.
 2. **Bản ghi mở khóa thực địa chỉ ghi tới cấp phường/xã và ngày**, không ghi tọa độ người dùng.
 3. **Số điện thoại** lưu mã hóa `AES-256-GCM` kèm bản băm `HMAC-SHA256` có pepper để chống trùng 1 SĐT nhiều nick; màn hình Admin chỉ hiện 3 số cuối.
-4. **Xin đồng ý tách bạch theo từng mục đích** (đăng ký tài khoản, quyền vị trí khi bấm quét, thông báo đẩy sau lần mở khóa đầu tiên), cho phép rút lại đồng ý bất cứ lúc nào.
+4. **Xin đồng ý tách bạch theo từng mục đích** (đăng ký tài khoản; quyền vị trí *khi đang dùng ứng dụng* — khi vào Bản Đồ để nạp vị trí ban đầu lên bản đồ 2D hoặc khi bấm quét, chỉ giữ 1 dòng hiện tại, không lưu lịch sử di chuyển, cho phép từ chối và vẫn mở khóa bình thường bằng Đốm Lửa; thông báo đẩy sau lần mở khóa đầu tiên), cho phép rút lại đồng ý bất cứ lúc nào.
 5. **Tự lập & nộp Hồ sơ DPIA + CTIA miễn phí trong 60 ngày**: Do xử lý dữ liệu vị trí (nhạy cảm) và có chuyển dữ liệu xác thực/log lỗi qua Google, Apple, Sentry, Cloudflare, doanh nghiệp bắt buộc nộp 01 bản chính *Hồ sơ ĐGTĐ xử lý DLCN* và *Hồ sơ ĐGTĐ chuyển DLCN xuyên biên giới* về **Cục A05 — Bộ Công an** trong vòng **60 ngày** kể từ ngày bắt đầu xử lý dữ liệu thật (xem hướng dẫn điền mẫu tại `09a` mục 5).
 
 ### 4.2. Bản đồ dữ liệu & Thời hạn lưu trữ chuẩn pháp luật (Data Inventory)

@@ -38,6 +38,16 @@ vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: "SafeAreaView",
 }));
 
+vi.mock("react-native-svg", () => ({
+  default: "Svg",
+  Svg: "Svg",
+  Circle: "Circle",
+  Line: "Line",
+  Path: "Path",
+  Polygon: "Polygon",
+  Rect: "Rect",
+}));
+
 vi.mock("react-native-mmkv", () => ({
   createMMKV: () => {
     const entries = new Map<string, string | number | boolean>();

@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nghe Kể — So Sánh 3 Phong Cách Bản Đồ 2D Cổ / Bích Họa / Âm U</title>
+  <link rel="stylesheet" href="../stylized-3d-prototype/vendor/maplibre-gl.css" />
+  <style>
+    :root {
+      --bg: #f4eee0;
+      --surface: #fbf7ed;
+      --surface-2: #efe7d5;
+      --border: #cfc4ad;
+      --text: #221d17;
+      --muted: #5e5549;
+      --cham: #2a5c55;
+      --cham-soft: #deebe8;
+      --cham-text: #25524c;
+      --accent: #a83429;
+      --shadow: 0 6px 18px rgba(34, 29, 23, 0.12);
+    }
+    html[data-theme="night"] {
+      --bg: #0f1318;
+      --surface: #171c22;
+      --surface-2: #202730;
+      --border: #323a44;
+      --text: #eae3d5;
+      --muted: #9a978f;
+      --cham: #356760;
+      --cham-soft: #1d3330;
+      --cham-text: #94c2ba;
+      --accent: #c7473a;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+    }
+
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .maplibregl-ctrl-attrib { display: none !important; }
+
+    /* Atmospheric 2D Overlay Canvas: paper grain, antique vignette, drifting ink-wash mist clouds */
+    #atmosphereCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 4;
+    }
+
+    /* Engraved Cartographic Border Frame (visible in woodblock & hybrid) */
+    #antiqueFrame {
+      position: absolute; inset: 7px; pointer-events: none; z-index: 5;
+      border: 1px solid rgba(120, 102, 76, 0.34);
+      box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px rgba(120, 102, 76, 0.18);
+      transition: opacity 0.25s ease;
+    }
+    html[data-theme="night"] #antiqueFrame {
+      border-color: rgba(196, 178, 146, 0.22);
+      box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px rgba(196, 178, 146, 0.11);
+    }
+
+    /* Top Minimal Header + 3-Style Switcher */
+    .top-stack {
+      position: absolute; top: 14px; left: 14px; right: 14px; z-index: 12;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .top-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .place-pill {
+      pointer-events: auto; display: flex; align-items: center; gap: 8px;
+      height: 40px; padding: 0 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      white-space: nowrap;
+    }
+    .seal-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); flex-shrink: 0; }
+    .place-name { font-family: "Cambria", "Times New Roman", serif; font-weight: 700; font-size: 14px; }
+    .place-sub { font-size: 11px; color: var(--muted); padding-left: 7px; border-left: 1px solid var(--border); }
+
+    .actions { pointer-events: auto; display: flex; gap: 6px; }
+    .btn {
+      height: 40px; padding: 0 11px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      color: var(--text); font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .btn.active { background: var(--cham); border-color: var(--cham); color: #fff; }
+
+    /* 3-Style Comparison Pill Bar */
+    .style-bar {
+      pointer-events: auto; display: inline-flex; gap: 4px; padding: 3px;
+      border-radius: 11px; background: var(--surface); border: 1px solid var(--border);
+      box-shadow: var(--shadow); align-self: flex-start;
+    }
+    .style-tab {
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    }
+    .style-tab.active { background: var(--cham); color: #fff; }
+
+    /* Antique Compass Rose in bottom-right above dock */
+    #compassRose {
+      position: absolute; right: 16px; bottom: 132px; z-index: 9;
+      pointer-events: auto; cursor: pointer; opacity: 0.9;
+    }
+
+    /* Projected Illustrated 2D Landmark Vignettes & Pins */
+    #vignetteLayer { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+    .vig-node {
+      position: absolute; transform: translate(-50%, -62%);
+      pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.15s ease;
+    }
+    .vig-node:hover { transform: translate(-50%, -66%) scale(1.04); }
+    .vig-label {
+      margin-top: -6px; padding: 2px 7px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-family: "Cambria", "Times New Roman", serif; font-size: 10.5px; font-weight: 700;
+      color: var(--text); white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+    }
+
+    /* Story Quick Strip */
+    .quick-strip {
+      position: absolute; left: 14px; right: 14px; bottom: 80px; z-index: 10;
+      display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+    }
+    .quick-strip::-webkit-scrollbar { display: none; }
+    .spot-chip {
+      flex: 0 0 auto; height: 36px; padding: 0 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .spot-chip .dot { width: 7px; height: 7px; border-radius: 2px; }
+
+    /* Bottom Solid 4-Tab Dock */
+    .bottom-dock {
+      position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 11;
+      max-width: 420px; margin: 0 auto; height: 56px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px;
+    }
+    .nav-item {
+      border: none; background: transparent; color: var(--muted); border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 10.5px; font-weight: 600; cursor: pointer;
+    }
+    .nav-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-item.active { background: var(--cham-soft); color: var(--cham-text); font-weight: 700; }
+
+    /* Story Card */
+    .story-sheet {
+      position: absolute; left: 14px; right: 14px; bottom: 80px; z-index: 14;
+      max-width: 420px; margin: 0 auto; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+      padding: 15px 16px; display: none;
+    }
+    .story-sheet.open { display: block; }
+    .sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .sheet-tag { font-size: 10.5px; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; }
+    .sheet-title { margin: 2px 0 6px; font-family: "Cambria", "Times New Roman", serif; font-size: 18px; font-weight: 700; }
+    .sheet-body { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .sheet-cta { width: 100%; height: 42px; border-radius: 10px; border: none; background: var(--cham); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <canvas id="atmosphereCanvas"></canvas>
+  <div id="antiqueFrame"></div>
+  <div id="vignetteLayer"></div>
+  <div id="compassRose" onclick="resetNorth()" title="Đưa về hướng Bắc"></div>
+
+  <div class="top-stack">
+    <div class="top-row">
+      <div class="place-pill">
+        <span class="seal-dot"></span>
+        <span id="placeName" class="place-name">Dư Địa Chí · Hoàn Kiếm</span>
+        <span id="styleBadge" class="place-sub">Khắc Gỗ</span>
+      </div>
+      <div class="actions">
+        <button id="scaleBtn" class="btn" onclick="toggleScale()">VN</button>
+        <button id="themeBtn" class="btn" onclick="toggleTheme()">Sáng</button>
+      </div>
+    </div>
+
+    <div class="style-bar" role="tablist">
+      <button class="style-tab active" data-style="woodblock" onclick="setArtStyle('woodblock')">1. Khắc Gỗ Cổ</button>
+      <button class="style-tab" data-style="inkwash" onclick="setArtStyle('inkwash')">2. Thủy Mặc Âm U</button>
+      <button class="style-tab" data-style="hybrid" onclick="setArtStyle('hybrid')">3. Bích Họa Pha</button>
+    </div>
+  </div>
+
+  <div id="quickStrip" class="quick-strip"></div>
+
+  <div id="storySheet" class="story-sheet">
+    <div class="sheet-top">
+      <span id="sheetTag" class="sheet-tag">Dân gian · 95 m</span>
+      <button class="btn" style="height:28px;padding:0 8px" onclick="closeSheet()">×</button>
+    </div>
+    <h2 id="sheetTitle" class="sheet-title">Đêm sương bên Tháp Rùa</h2>
+    <p id="sheetBody" class="sheet-body"></p>
+    <button id="unlockBtn" class="sheet-cta" onclick="unlockCurrent()">Đóng ấn GPS · Tan sương mực (0đ)</button>
+  </div>
+
+  <nav class="bottom-dock">
+    <button class="nav-item active">
+      <svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      <span>Bản Đồ</span>
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
+      <span>Dòng Chảy</span>
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Kể Chuyện</span>
+    </button>
+    <button class="nav-item" onclick="toggleScale()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 10 16 8 14 14 8 16"/></svg>
+      <span>Hành Trình</span>
+    </button>
+  </nav>
+
+  <script src="../stylized-3d-prototype/vendor/maplibre-gl.js"></script>
+  <script src="./vignettes-svg.js"></script>
+  <script>
+    const VIETNAM_BOUNDS = [[101.8, 8.2], [115.8, 23.4]];
+
+    const LANDMARKS = [
+      { id: "thap-rua", label: "Tháp Rùa", kind: "thap-rua", lng: 105.85228, lat: 21.02789, unlocked: true, category: "CULTURE_HISTORY", title: "Đêm sương bên Tháp Rùa", excerpt: "Người bán nước đầu phố Hàng Khay vẫn kể, những đêm gió mùa về ngang hồ, ánh đèn từ ba cửa vòm gò Rùa lại rọi thẳng về phía bến thuyền cũ..." },
+      { id: "ngoc-son", label: "Cầu Thê Húc", kind: "ngoc-son", lng: 105.85266, lat: 21.03070, unlocked: true, category: "CULTURE_HISTORY", title: "Nhịp cầu son đón nắng sớm", excerpt: "Mười lăm nhịp gỗ sơn son cong mình về hướng mặt trời mọc, dẫn lối vào Đền Ngọc Sơn giữa màn sương sớm mặt hồ..." },
+      { id: "nha-tho", label: "Nhà Thờ Lớn", kind: "nha-tho", lng: 105.84890, lat: 21.02875, unlocked: false, category: "STREET_LIFE", title: "Tiếng chuông bảy giờ phố Nhà Chung", excerpt: "Giữa sân gạch rêu phong, khi năm quả chuông đồng ngân vang là lúc những câu chuyện cũ của khu phố Pháp lại được nhắc nhớ..." },
+      { id: "o-quan-chuong", label: "Ô Quan Chưởng", kind: "o-quan-chuong", lng: 105.85482, lat: 21.03652, unlocked: false, category: "LEGEND_MYSTERY", title: "Người gác cửa cuối cùng Ô Đông Hà", excerpt: "Cánh cửa ô duy nhất còn sót lại của kinh thành Thăng Long, nơi tấm bia đá cũ vẫn giữ lời răn từ thế kỷ mười chín..." },
+      { id: "ngo-phat-loc", label: "Ngõ Phất Lộc", kind: "pin", lng: 105.85355, lat: 21.03425, unlocked: false, category: "LEGEND_MYSTERY", title: "Tiếng rao khuya trong ngõ Phất Lộc", excerpt: "Con ngõ ngoằn ngoèo nối Hàng Bạc ra bờ sông Hồng, nơi ngôi miếu nhỏ giấu sau tường gạch rêu chỉ mở cửa vào mùng một..." },
+      { id: "ly-thai-to", label: "Vườn Lý Thái Tổ", kind: "pin", lng: 105.85420, lat: 21.02875, unlocked: true, category: "STREET_LIFE", title: "Chiếc ghế đá thứ tư bên Bờ Hồ", excerpt: "Mỗi sáng chủ nhật, hai ông cụ cờ tướng vẫn giữ nguyên bàn cờ bỏ dở từ mùa thu năm xưa dưới tán xà cừ phía đông hồ..." },
+    ];
+
+    const SOVEREIGNTY_POINTS = [
+      { id: "hs", label: "Quần đảo Hoàng Sa (Việt Nam)", lng: 111.6167, lat: 16.5333 },
+      { id: "ts", label: "Quần đảo Trường Sa (Việt Nam)", lng: 114.25, lat: 9.65 },
+    ];
+
+    const params = new URLSearchParams(window.location.search);
+    const mqDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+    let artStyle = ["woodblock", "inkwash", "hybrid"].includes(params.get("style")) ? params.get("style") : "woodblock";
+    let themeMode = params.get("theme") === "night" || params.get("theme") === "day"
+      ? params.get("theme")
+      : (mqDark && mqDark.matches ? "night" : "day");
+    let isOverview = params.get("view") === "vietnam";
+    let selectedItem = null;
+    let cachedData = null;
+    let map = null;
+
+    function smoothClosedRing(ring, passes = 2) {
+      let pts = ring.slice(0, ring.length - 1);
+      for (let p = 0; p < passes; p++) {
+        const next = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+          next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+        }
+        pts = next;
+      }
+      pts.push(pts[0]);
+      return pts;
+    }
+
+    function enhanceUrban(raw) {
+      return {
+        type: "FeatureCollection",
+        features: raw.features.map((f) => {
+          if (f.properties?.n && String(f.properties.n).includes("Hoàn Kiếm") && f.geometry.type === "Polygon") {
+            return {
+              ...f,
+              geometry: {
+                type: "Polygon",
+                coordinates: f.geometry.coordinates.map((r, i) => smoothClosedRing(r, i === 0 ? 2 : 1)),
+              },
+            };
+          }
+          return f;
+        }),
+      };
+    }
+
+    /**
+     * Procedural Antique Map Canvas Patterns (Zero external textures, crisp at Retina DPI):
+     * - Building architectural cross-hatching (woodblock / hybrid) or charcoal ink wash (inkwash)
+     * - Engraved wave pattern for East Sea & Hoan Kiem Lake
+     * - Laid paper / dark charcoal grain
+     */
+    function createPatternImageData(kind, style, mode) {
+      const size = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const dark = mode === "night";
+
+      if (kind === "building") {
+        if (style === "woodblock") {
+          ctx.fillStyle = dark ? "#1d232b" : "#ebe2cf";
+          ctx.fillRect(0, 0, size, size);
+          ctx.strokeStyle = dark ? "rgba(218, 210, 194, 0.26)" : "rgba(52, 42, 32, 0.30)";
+          ctx.lineWidth = 1.1;
+          for (let i = -size; i < size * 2; i += 6) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + size, size); ctx.stroke();
+          }
+        } else if (style === "inkwash") {
+          ctx.fillStyle = dark ? "#192028" : "#cfc7b6";
+          ctx.fillRect(0, 0, size, size);
+          // Soft mottled sumi-e charcoal speckles
+          for (let i = 0; i < 42; i++) {
+            const x = (i * 37) % size;
+            const y = (i * 53) % size;
+            ctx.fillStyle = dark ? "rgba(8, 11, 15, 0.28)" : "rgba(42, 48, 54, 0.14)";
+            ctx.beginPath(); ctx.arc(x, y, 3 + (i % 5), 0, Math.PI * 2); ctx.fill();
+          }
+        } else {
+          // Hybrid: warm tinted ochre/slate masonry + refined architectural hatching
+          ctx.fillStyle = dark ? "#232a34" : "#e6d8be";
+          ctx.fillRect(0, 0, size, size);
+          ctx.strokeStyle = dark ? "rgba(220, 194, 150, 0.16)" : "rgba(92, 68, 46, 0.22)";
+          ctx.lineWidth = 1;
+          for (let i = -size; i < size * 2; i += 8) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + size, size); ctx.stroke();
+          }
+        }
+      } else if (kind === "water") {
+        ctx.fillStyle = style === "inkwash"
+          ? (dark ? "#132a2c" : "#3a615d")
+          : (dark ? "#173c3a" : "#2b5e57");
+        ctx.fillRect(0, 0, size, size);
+        // Engraved antique sea/lake horizontal ripple strokes
+        ctx.strokeStyle = dark ? "rgba(154, 198, 190, 0.22)" : "rgba(244, 238, 224, 0.28)";
+        ctx.lineWidth = style === "woodblock" ? 1.2 : 1.0;
+        for (let y = 6; y < size; y += 10) {
+          ctx.beginPath();
+          for (let x = 0; x <= size; x += 8) {
+            const wy = y + Math.sin((x / size) * Math.PI * 2 + y) * (style === "woodblock" ? 1.6 : 1.2);
+            if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+        }
+      } else if (kind === "park") {
+        ctx.fillStyle = style === "inkwash"
+          ? (dark ? "#152323" : "#bcc6b7")
+          : (dark ? "#1b2e2b" : "#cad6c0");
+        ctx.fillRect(0, 0, size, size);
+        // Engraved stipple dots / tiny woodblock tree tufts
+        ctx.fillStyle = dark ? "rgba(140, 186, 178, 0.22)" : "rgba(42, 92, 85, 0.26)";
+        for (let i = 0; i < 24; i++) {
+          const x = (i * 29 + 7) % size;
+          const y = (i * 41 + 11) % size;
+          ctx.beginPath(); ctx.arc(x, y, style === "woodblock" ? 1.3 : 2.1, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      const img = ctx.getImageData(0, 0, size, size);
+      return { width: size, height: size, data: new Uint8Array(img.data.buffer) };
+    }
+
+    function buildMapStyle(style, mode, data) {
+      const dark = mode === "night";
+      const land = style === "woodblock"
+        ? (dark ? "#13181e" : "#f5efe0")
+        : style === "inkwash"
+          ? (dark ? "#0e1217" : "#ebe5d7")
+          : (dark ? "#12171e" : "#f4ede0");
+      const neighbor = dark ? "#0d1116" : "#e2dac8";
+      const ink = dark ? "#6f7a85" : "#4a3f33";
+      const roadMajor = style === "woodblock"
+        ? (dark ? "#242c36" : "#fcf8ee")
+        : style === "inkwash"
+          ? (dark ? "#1a212a" : "#e3dccb")
+          : (dark ? "#222a34" : "#fbf7ec");
+      const roadMinor = dark ? "#192028" : "#ebe2cf";
+      const roadLine = dark ? "#3b4552" : "#9c8d77";
+      const trailColor = dark ? "#d9933b" : "#a83429";
+
+      return {
+        version: 8,
+        sources: {
+          neighbors: { type: "geojson", data: data.neighbors },
+          vietnam34: { type: "geojson", data: data.vietnam34 },
+          urban: { type: "geojson", data: data.hanoi },
+          buildings: { type: "geojson", data: data.buildings },
+          trail: {
+            type: "geojson",
+            data: {
+              type: "FeatureCollection",
+              features: [{
+                type: "Feature",
+                properties: {},
+                geometry: { type: "LineString", coordinates: LANDMARKS.map((l) => [l.lng, l.lat]) },
+              }],
+            },
+          },
+        },
+        layers: [
+          // Sea background with engraved antique water pattern!
+          { id: "sea-base", type: "background", paint: { "background-color": dark ? "#122b2c" : "#2b5e57" } },
+          {
+            id: "sea-pattern",
+            type: "fill",
+            source: "neighbors",
+            paint: { "fill-color": neighbor, "fill-outline-color": dark ? "#242e38" : "#bfb49d" },
+          },
+          {
+            id: "vietnam-shadow",
+            type: "fill",
+            source: "vietnam34",
+            maxzoom: 10.5,
+            paint: { "fill-color": dark ? "#070a0d" : "#1f4742", "fill-translate": [4, 5], "fill-opacity": 0.45 },
+          },
+          {
+            id: "vietnam-land",
+            type: "fill",
+            source: "vietnam34",
+            paint: { "fill-color": land, "fill-outline-color": dark ? "#34414f" : "#998972" },
+          },
+          {
+            id: "vietnam-coast-inner",
+            type: "line",
+            source: "vietnam34",
+            paint: {
+              "line-color": dark ? "#7c8b96" : "#3a3025",
+              "line-width": ["interpolate", ["linear"], ["zoom"], 4.5, 1.1, 10, 1.5],
+            },
+          },
+          // Parks with stippled woodblock/ink texture
+          {
+            id: "urban-parks",
+            type: "fill",
+            source: "urban",
+            minzoom: 11,
+            filter: ["==", ["get", "k"], "park"],
+            paint: { "fill-pattern": "pat-park", "fill-outline-color": dark ? "#2f4e49" : "#78927c" },
+          },
+          // Water (Hoan Kiem, West Lake, Red River) with engraved ripple pattern + double antique contour shoreline!
+          {
+            id: "urban-water",
+            type: "fill",
+            source: "urban",
+            minzoom: 10.5,
+            filter: ["==", ["get", "k"], "water"],
+            paint: { "fill-pattern": "pat-water" },
+          },
+          {
+            id: "urban-water-contour-outer",
+            type: "line",
+            source: "urban",
+            minzoom: 12,
+            filter: ["==", ["get", "k"], "water"],
+            paint: { "line-color": dark ? "#8cbab2" : "#2a231c", "line-width": 1.6, "line-opacity": 0.72 },
+          },
+          {
+            id: "urban-water-contour-inner",
+            type: "line",
+            source: "urban",
+            minzoom: 13.5,
+            filter: ["==", ["get", "k"], "water"],
+            paint: {
+              "line-color": dark ? "#8cbab2" : "#f4eee0",
+              "line-width": 1.0,
+              "line-offset": 5,
+              "line-dasharray": [4, 3],
+              "line-opacity": 0.42,
+            },
+          },
+          // Streets (ink-outlined antique street map!)
+          {
+            id: "road-minor-casing",
+            type: "line",
+            source: "urban",
+            minzoom: 13.5,
+            filter: ["in", ["get", "k"], ["literal", ["road_minor", "road_historic"]]],
+            paint: { "line-color": roadLine, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 2.2, 16.5, 7.8], "line-opacity": style === "inkwash" ? 0.45 : 0.75 },
+          },
+          {
+            id: "road-minor",
+            type: "line",
+            source: "urban",
+            minzoom: 13.5,
+            filter: ["in", ["get", "k"], ["literal", ["road_minor", "road_historic"]]],
+            paint: { "line-color": roadMinor, "line-width": ["interpolate", ["linear"], ["zoom"], 13.5, 1.2, 16.5, 5.8] },
+          },
+          {
+            id: "road-major-casing",
+            type: "line",
+            source: "urban",
+            minzoom: 11.5,
+            filter: ["==", ["get", "k"], "road_major"],
+            paint: { "line-color": ink, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2.6, 16.5, 11.5], "line-opacity": style === "inkwash" ? 0.55 : 0.85 },
+          },
+          {
+            id: "road-major",
+            type: "line",
+            source: "urban",
+            minzoom: 11.5,
+            filter: ["==", ["get", "k"], "road_major"],
+            paint: { "line-color": roadMajor, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16.5, 9.0] },
+          },
+          // 13,199 REAL OSM 2D ARCHITECTURAL FOOTPRINTS (Engraved Cross-Hatching / Sumi-e Wash / Painted Mural — 0% 3D GPU!)
+          {
+            id: "buildings-2d-hatch",
+            type: "fill",
+            source: "buildings",
+            minzoom: 13.2,
+            paint: {
+              "fill-pattern": "pat-building",
+              "fill-opacity": style === "inkwash" ? 0.84 : 0.94,
+            },
+          },
+          {
+            id: "buildings-2d-mural-tint",
+            type: "fill",
+            source: "buildings",
+            minzoom: 13.4,
+            filter: ["==", ["get", "t"], "heritage"],
+            paint: {
+              "fill-color": style === "hybrid"
+                ? (dark ? "#a84434" : "#c86d42")
+                : (dark ? "#3a322b" : "#d8c39e"),
+              "fill-opacity": style === "hybrid" ? (dark ? 0.55 : 0.45) : 0.25,
+            },
+          },
+          {
+            id: "buildings-2d-ink",
+            type: "line",
+            source: "buildings",
+            minzoom: 13.8,
+            paint: {
+              "line-color": style === "inkwash"
+                ? (dark ? "#090c10" : "#5e656b")
+                : (dark ? "#4c5663" : "#6b5d4c"),
+              "line-width": style === "woodblock" ? 0.85 : 0.65,
+              "line-opacity": style === "inkwash" ? 0.45 : 0.72,
+            },
+          },
+          // Antique Red/Gold Chart Route connecting landmarks
+          {
+            id: "story-trail",
+            type: "line",
+            source: "trail",
+            minzoom: 12,
+            paint: {
+              "line-color": trailColor,
+              "line-width": 2.0,
+              "line-dasharray": style === "woodblock" ? [4, 3] : [2, 3],
+              "line-opacity": 0.8,
+            },
+          },
+        ],
+      };
+    }
+
+    /**
+     * Draws the 2D Atmosphere & Ink-Wash Fog-of-War Canvas Layer:
+     * - Style 1 (Woodblock): Fine antique paper texture + cross-hatched border veil around unexplored areas
+     * - Style 2 (Ink-Wash): Rich billowing sumi-e ink-mist clouds + deep brooding vignette + subtle lantern pools
+     * - Style 3 (Hybrid): Clean engraved interior + billowing smoky ink-mist clouds around unexplored edges
+     */
+    function drawAtmosphere() {
+      const canvas = document.getElementById("atmosphereCanvas");
+      if (!canvas || !map) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const dark = themeMode === "night";
+
+      // 1. Engraved East Sea wave lines in Overview mode (zoom < 10)
+      if (map.getZoom() < 10.2) {
+        ctx.save();
+        ctx.strokeStyle = dark ? "rgba(148, 194, 186, 0.14)" : "rgba(244, 238, 224, 0.22)";
+        ctx.lineWidth = 1;
+        for (let y = 70; y < h - 70; y += 26) {
+          for (let x = 30; x < w - 30; x += 68) {
+            const off = ((y / 26) % 2) * 34;
+            ctx.beginPath();
+            ctx.arc(x + off, y, 12, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 2. City-level Fog-of-War carved cleanly around UNLOCKED landmarks!
+      if (map.getZoom() >= 12.2) {
+        const fogLayer = document.createElement("canvas");
+        fogLayer.width = w;
+        fogLayer.height = h;
+        const fctx = fogLayer.getContext("2d");
+
+        if (artStyle === "woodblock") {
+          // Subtle parchment/sepia veil + diagonal copperplate hatching on unexplored zones
+          fctx.fillStyle = dark ? "rgba(11, 15, 20, 0.56)" : "rgba(232, 222, 200, 0.52)";
+          fctx.fillRect(0, 0, w, h);
+          fctx.strokeStyle = dark ? "rgba(210, 198, 178, 0.10)" : "rgba(72, 58, 42, 0.12)";
+          fctx.lineWidth = 1;
+          for (let i = -h; i < w + h; i += 10) {
+            fctx.beginPath(); fctx.moveTo(i, 0); fctx.lineTo(i + h, h); fctx.stroke();
+          }
+        } else {
+          // Style 2 (Ink-Wash) & Style 3 (Hybrid): Organic billowing sumi-e ink-mist clouds!
+          const mistBase = artStyle === "inkwash"
+            ? (dark ? "rgba(8, 11, 15, 0.78)" : "rgba(222, 215, 200, 0.72)")
+            : (dark ? "rgba(10, 14, 19, 0.68)" : "rgba(228, 220, 204, 0.62)");
+          fctx.fillStyle = mistBase;
+          fctx.fillRect(0, 0, w, h);
+
+          // Billowing soft ink-cloud puffs
+          const cloudColor = dark ? "rgba(26, 36, 44, 0.34)" : "rgba(247, 243, 232, 0.42)";
+          const inkSmudge = dark ? "rgba(4, 7, 10, 0.45)" : "rgba(88, 82, 72, 0.14)";
+          for (let i = 0; i < 28; i++) {
+            const cx = ((i * 157 + 43) % (w + 140)) - 70;
+            const cy = ((i * 211 + 29) % (h + 140)) - 70;
+            const r = 65 + (i % 5) * 28;
+            const grad = fctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+            grad.addColorStop(0, i % 3 === 0 ? inkSmudge : cloudColor);
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+            fctx.fillStyle = grad;
+            fctx.beginPath(); fctx.arc(cx, cy, r, 0, Math.PI * 2); fctx.fill();
+          }
+        }
+
+        // Carve soft organic discovery clearings around every UNLOCKED landmark (merge Hoan Kiem seamlessly)
+        fctx.globalCompositeOperation = "destination-out";
+        const unlocked = LANDMARKS.filter((l) => l.unlocked);
+        const metersPerPx = (156543.03392 * Math.cos((21.03 * Math.PI) / 180)) / Math.pow(2, map.getZoom());
+        const clearAnchors = [...unlocked, { lng: 105.8524, lat: 21.0293 }];
+        for (const item of clearAnchors) {
+          const pt = map.project([item.lng, item.lat]);
+          const rPx = Math.max(105, 360 / metersPerPx);
+          const g = fctx.createRadialGradient(pt.x, pt.y, rPx * 0.48, pt.x, pt.y, rPx * 1.18);
+          g.addColorStop(0, "rgba(0,0,0,1)");
+          g.addColorStop(0.72, "rgba(0,0,0,0.92)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          fctx.fillStyle = g;
+          fctx.beginPath(); fctx.arc(pt.x, pt.y, rPx * 1.18, 0, Math.PI * 2); fctx.fill();
+        }
+        ctx.drawImage(fogLayer, 0, 0);
+
+        // Subtle warm oil-lamp ember glow ONLY in Ink-Wash / Hybrid Night mode right on landmark centers
+        if (dark && artStyle !== "woodblock") {
+          for (const item of LANDMARKS) {
+            const pt = map.project([item.lng, item.lat]);
+            const r = item.unlocked ? 54 : 34;
+            const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, r);
+            g.addColorStop(0, item.category === "LEGEND_MYSTERY" ? "rgba(201, 74, 58, 0.24)" : "rgba(242, 174, 68, 0.22)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      // 3. Atmospheric edge vignette (strongest & brooding in Ink-Wash, subtle paper shadow in Woodblock/Hybrid)
+      const vigStrength = artStyle === "inkwash" ? (dark ? 0.52 : 0.26) : (dark ? 0.34 : 0.14);
+      const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.28, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, dark ? `rgba(4, 6, 9, ${vigStrength})` : `rgba(54, 42, 28, ${vigStrength})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function renderVignettes() {
+      const layer = document.getElementById("vignetteLayer");
+      const V = window.NgheKeVignettes2D;
+      if (!layer || !map) return;
+      layer.innerHTML = "";
+      const z = map.getZoom();
+
+      if (z < 10.2) {
+        // National Antique Overview: Hoàng Sa & Trường Sa engraved lighthouses + full sovereignty labels!
+        SOVEREIGNTY_POINTS.forEach((sp) => {
+          const pt = map.project([sp.lng, sp.lat]);
+          const node = document.createElement("div");
+          node.className = "vig-node";
+          node.style.left = `${Math.max(96, Math.min(window.innerWidth - 96, pt.x))}px`;
+          node.style.top = `${Math.max(120, Math.min(window.innerHeight - 130, pt.y))}px`;
+          node.innerHTML = `${V.svgEastSeaLighthouse(artStyle, themeMode)}<span class="vig-label">${sp.label}</span>`;
+          node.onclick = () => map.flyTo({ center: [sp.lng, sp.lat], zoom: 7.6, duration: 800 });
+          layer.appendChild(node);
+        });
+        return;
+      }
+
+      if (z < 12.2) return;
+
+      LANDMARKS.forEach((item) => {
+        const pt = map.project([item.lng, item.lat]);
+        if (pt.x < -80 || pt.x > window.innerWidth + 80 || pt.y < -80 || pt.y > window.innerHeight + 80) return;
+        const node = document.createElement("div");
+        node.className = "vig-node";
+        node.style.left = `${pt.x}px`;
+        node.style.top = `${pt.y}px`;
+        let svg = "";
+        if (item.kind === "thap-rua") svg = V.svgThapRua(artStyle, themeMode);
+        else if (item.kind === "ngoc-son") svg = V.svgCauTheHucNgocSon(artStyle, themeMode);
+        else if (item.kind === "nha-tho") svg = V.svgNhaThoLon(artStyle, themeMode);
+        else if (item.kind === "o-quan-chuong") svg = V.svgOQuanChuong(artStyle, themeMode);
+        else svg = V.svgStorySealPin(artStyle, themeMode, item.unlocked, item.category);
+        node.innerHTML = `${svg}<span class="vig-label">${item.label}</span>`;
+        node.onclick = () => openStory(item);
+        layer.appendChild(node);
+      });
+    }
+
+    function syncUiChromes() {
+      document.documentElement.setAttribute("data-theme", themeMode);
+      const names = { woodblock: "Khắc Gỗ Cổ", inkwash: "Thủy Mặc Âm U", hybrid: "Bích Họa Pha" };
+      document.getElementById("styleBadge").textContent = names[artStyle];
+      document.getElementById("themeBtn").textContent = themeMode === "night" ? "Tối" : "Sáng";
+      document.getElementById("scaleBtn").textContent = isOverview ? "HN" : "VN";
+      document.getElementById("scaleBtn").classList.toggle("active", isOverview);
+      document.getElementById("placeName").textContent = isOverview ? "Dư Địa Chí · 34 Tỉnh" : "Hoàn Kiếm, Hà Nội";
+      document.getElementById("antiqueFrame").style.opacity = artStyle === "inkwash" ? "0.25" : "1";
+      document.getElementById("compassRose").innerHTML = window.NgheKeVignettes2D.svgCompassRose(artStyle, themeMode);
+      document.querySelectorAll(".style-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.style === artStyle);
+      });
+
+      const strip = document.getElementById("quickStrip");
+      strip.innerHTML = "";
+      LANDMARKS.forEach((item) => {
+        const chip = document.createElement("button");
+        chip.className = "spot-chip";
+        const color = item.unlocked ? (themeMode === "night" ? "#94c2ba" : "#2a5c55") : "#a83429";
+        chip.innerHTML = `<span class="dot" style="background:${color}"></span>${item.label}`;
+        chip.onclick = () => openStory(item);
+        strip.appendChild(chip);
+      });
+    }
+
+    function applyStyleAndPatterns() {
+      syncUiChromes();
+      map.setStyle(buildMapStyle(artStyle, themeMode, cachedData));
+      map.once("style.load", () => {
+        ["building", "water", "park"].forEach((k) => {
+          const id = `pat-${k}`;
+          if (map.hasImage(id)) map.removeImage(id);
+          map.addImage(id, createPatternImageData(k, artStyle, themeMode), { pixelRatio: 2 });
+        });
+        drawAtmosphere();
+        renderVignettes();
+      });
+    }
+
+    function setArtStyle(next) {
+      artStyle = next;
+      applyStyleAndPatterns();
+    }
+
+    function toggleTheme() {
+      themeMode = themeMode === "night" ? "day" : "night";
+      applyStyleAndPatterns();
+    }
+
+    function toggleScale() {
+      closeSheet();
+      isOverview = !isOverview;
+      syncUiChromes();
+      if (isOverview) {
+        map.fitBounds(VIETNAM_BOUNDS, { padding: { top: 118, bottom: 130, left: 16, right: 24 }, duration: 900 });
+      } else {
+        map.flyTo({ center: [105.8524, 21.0294], zoom: 15.65, bearing: 0, duration: 900 });
+      }
+    }
+
+    function resetNorth() {
+      map.easeTo({ bearing: 0, duration: 400 });
+    }
+
+    function openStory(item) {
+      selectedItem = item;
+      if (isOverview) {
+        isOverview = false;
+        syncUiChromes();
+      }
+      map.flyTo({ center: [item.lng, item.lat], zoom: 16.2, duration: 750 });
+      document.getElementById("sheetTag").textContent = item.unlocked ? `Đã đóng ấn · ${item.label}` : `Đọc thử 20% · ${item.label}`;
+      document.getElementById("sheetTitle").textContent = item.title;
+      document.getElementById("sheetBody").textContent = item.excerpt;
+      document.getElementById("unlockBtn").textContent = item.unlocked ? "Đọc trọn vẹn câu chuyện" : "Đóng ấn GPS · Tan sương mực (0đ)";
+      document.getElementById("storySheet").classList.add("open");
+    }
+
+    function closeSheet() {
+      selectedItem = null;
+      document.getElementById("storySheet").classList.remove("open");
+    }
+
+    function unlockCurrent() {
+      if (!selectedItem) return;
+      selectedItem.unlocked = true;
+      syncUiChromes();
+      drawAtmosphere();
+      renderVignettes();
+      document.getElementById("sheetTag").textContent = `Đã đóng ấn GPS · ${selectedItem.label}`;
+      document.getElementById("unlockBtn").textContent = "Sương mực đã tan ✓ · Đọc trọn vẹn";
+    }
+
+    async function boot() {
+      syncUiChromes();
+      const [hanoiRaw, buildings, vietnam34, neighbors] = await Promise.all([
+        fetch("/maps/urban/hanoi.geojson").then((r) => r.json()),
+        fetch("/maps/urban/hanoi-buildings-core.geojson").then((r) => r.json()),
+        fetch("/maps/vietnam-34.geojson").then((r) => r.json()),
+        fetch("/maps/vietnam-neighbors.geojson").then((r) => r.json()),
+      ]);
+      cachedData = { hanoi: enhanceUrban(hanoiRaw), buildings, vietnam34, neighbors };
+
+      map = new maplibregl.Map({
+        container: "map",
+        style: buildMapStyle(artStyle, themeMode, cachedData),
+        center: [105.8520, 21.0297],
+        zoom: 15.15,
+        pitch: 0,
+        maxPitch: 0,
+        minZoom: 4.0,
+        maxZoom: 18,
+      });
+
+      map.on("style.load", () => {
+        ["building", "water", "park"].forEach((k) => {
+          const id = `pat-${k}`;
+          if (map.hasImage(id)) map.removeImage(id);
+          map.addImage(id, createPatternImageData(k, artStyle, themeMode), { pixelRatio: 2 });
+        });
+      });
+
+      map.on("load", () => {
+        if (isOverview) {
+          map.fitBounds(VIETNAM_BOUNDS, { padding: { top: 118, bottom: 130, left: 16, right: 24 }, duration: 0 });
+        }
+        drawAtmosphere();
+        renderVignettes();
+        map.on("move", () => { drawAtmosphere(); renderVignettes(); });
+        map.on("zoom", () => { drawAtmosphere(); renderVignettes(); });
+        map.on("resize", () => { drawAtmosphere(); renderVignettes(); });
+        window.__NGHEKE_ANTIQUE_KEY__ = window.location.search;
+        window.__NGHEKE_ANTIQUE_READY__ = true;
+      });
+    }
+
+    boot().catch(console.error);
+  </script>
+</body>
+</html>

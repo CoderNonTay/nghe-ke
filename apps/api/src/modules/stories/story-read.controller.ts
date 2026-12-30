@@ -69,6 +69,7 @@ export class StoryReadController {
     @Req() req: HttpRequestLike,
     @Res({ passthrough: true }) res: HttpResponseLike,
   ) {
+    res.setHeader("Vary", "Authorization");
     const actor = await resolveOptionalAuthenticatedActor(
       this.db,
       this.actorResolver,

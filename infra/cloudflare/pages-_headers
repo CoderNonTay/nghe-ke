@@ -1,0 +1,19 @@
+# Cloudflare Pages `_headers` cho trang đích & 3 văn bản pháp lý giai đoạn Pre-launch (0đ)
+# Tham chiếu: docs/16-ke-hoach-golive-chi-tiet.md mục 3.5 & 4.1
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; img-src 'self' https://cdn.ngheke.vn data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/phap-ly/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

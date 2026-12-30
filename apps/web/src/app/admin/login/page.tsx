@@ -22,6 +22,7 @@ function resolveSafeNextPath(): string {
 
 export default function AdminLoginPage() {
   const [accessToken, setAccessToken] = useState("");
+  const [refreshToken, setRefreshToken] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [adminSession, setAdminSession] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -40,6 +41,7 @@ export default function AdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           accessToken: accessToken.trim(),
+          refreshToken: refreshToken.trim() || undefined,
           totpCode: totpCode.trim() || undefined,
           adminSession: adminSession.trim() || undefined,
         }),
@@ -70,6 +72,7 @@ export default function AdminLoginPage() {
     try {
       await fetch("/api/admin/session", { method: "DELETE" });
       setAccessToken("");
+      setRefreshToken("");
       setTotpCode("");
       setAdminSession("");
       setStatusMessage("Đã xóa cookie phiên quản trị trên trình duyệt này.");
@@ -147,11 +150,34 @@ export default function AdminLoginPage() {
             autoComplete="off"
             value={accessToken}
             onChange={(e) => setAccessToken(e.target.value)}
-            placeholder="Dán access token của tài khoản ADMIN / MODERATOR"
+            placeholder="Dán access token của tài khoản ADMIN"
             style={{
               padding: "10px 12px",
               borderRadius: 8,
               border: "1px solid var(--border-warm)",
+              fontSize: 14,
+            }}
+          />
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <label htmlFor="admin-refresh-token" style={{ fontSize: 14, fontWeight: 700 }}>
+            Refresh token quản trị (tùy chọn — tự động gia hạn phiên 15 phút)
+          </label>
+          <input
+            id="admin-refresh-token"
+            name="refreshToken"
+            type="password"
+            autoComplete="off"
+            value={refreshToken}
+            onChange={(e) => setRefreshToken(e.target.value)}
+            placeholder="Dán refresh token để tự xoay vòng không bị ngắt phiên mỗi 15 phút"
+            style={{
+              padding: "10px 12px",
+              minHeight: 44,
+              borderRadius: 8,
+              border: "1px solid var(--border-warm)",
+              background: "var(--bg-giay-do)",
               fontSize: 14,
             }}
           />
@@ -207,6 +233,7 @@ export default function AdminLoginPage() {
             type="submit"
             disabled={submitting}
             style={{
+              minHeight: 48,
               padding: "11px 18px",
               borderRadius: 10,
               border: "none",
@@ -225,6 +252,7 @@ export default function AdminLoginPage() {
             disabled={submitting}
             onClick={handleLogout}
             style={{
+              minHeight: 48,
               padding: "11px 16px",
               borderRadius: 10,
               border: "1px solid var(--border-warm)",

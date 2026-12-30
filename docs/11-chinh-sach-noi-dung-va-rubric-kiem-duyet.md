@@ -1,10 +1,10 @@
 # CHÍNH SÁCH NỘI DUNG & RUBRIC KIỂM DUYỆT — DỰ ÁN "NGHE KỂ"
 
-- **Phiên bản**: 1.1 (20/11/2026) — thay bản 1.0 (16/11/2026). Thay đổi dựa trên bake-off ngày 17 và 20/11/2026 (`workers/moderator/golden/THI-NGHIEM-2026-11-20.md`):
+- **Phiên bản**: 1.3 (29/11/2026) — cập nhật từ bản 1.1–1.2 (20–23/11/2026):
   1. Luật cứng Tầng 1 thêm 6 luật; thêm **Tầng 1b — cờ chủ đề nhạy cảm** (mục 3.1).
-  2. Bảng 3.2: model đã nêu mã vi phạm thì **không bao giờ tự APPROVE**; mã nhóm nặng xét trước dòng riêng tư (mục 3.2).
-  3. System Prompt viết lại theo kiểu kiểm tra từng mã; đầu ra sinh **mã trước, điểm sau**; 8 ví dụ mẫu (mục 5, 6, 7).
-  4. Tiêu chí bake-off thêm **"lọt lưới = 0"**; tinh chỉnh trên bộ đề phát triển riêng, bộ đề chuẩn chỉ để chấm (mục 9).
+  2. Bảng 3.2: model đã nêu mã vi phạm thì **không bao giờ tự APPROVE**; mã nhóm nặng xét trước dòng riêng tư; bản 1.3 bổ sung 2 cờ fail-safe `calibration_uncertain` (Pha 2B System-1 kiểu Jev/OpenJev) và `fallback_uncalibrated` (đường dự phòng cloud thiếu `logprobs`) chỉ leo thang 1 chiều `APPROVE → REVIEW` (mục 3.1, 3.2).
+  3. System Prompt viết lại theo kiểu kiểm tra từng mã; đầu ra sinh **mã trước, điểm sau**; 8 ví dụ mẫu; bản 1.3 bổ sung đặc tả Pha 2B System-1 `v2_choice` (`logprobs: true, top_logprobs: 20, num_predict: 1`, không `format`) trên chính model đang nạp sẵn trong VRAM (mục 5, 6, 7).
+  4. Tiêu chí bake-off thêm **"lọt lưới = 0"**; tinh chỉnh trên bộ đề phát triển riêng, bộ đề chuẩn `golden-v2` đóng băng chỉ để chấm; bản 1.3 ghi nhận mốc `91,4% (74/81)` & vá `bge-m3` chunked OOF giữ OFF tới `TD-25` (mục 9, 11).
 - **Người dùng tài liệu**: Founder khi duyệt tay; AI Agent khi viết worker kiểm duyệt; chính model kiểm duyệt (mục 6 là System Prompt).
 - **Bản rút gọn cho người dùng**: `phap-ly/quy-tac-cong-dong.md`. Sửa một bên phải sửa bên kia.
 
@@ -50,8 +50,8 @@
 | **0 — Điều kiện tài khoản** | API, tức thì | Đã xác thực SĐT; tối đa 3 truyện/ngày; tài khoản không bị khóa quyền đăng | Chặn kèm lý do |
 | **1 — Luật cứng** | API, tức thì, **trước khi nhận bài** | Regex SĐT (cả SĐT viết bằng chữ), CCCD, biển số; số nhà + từ khóa tiêu cực trong truyện vùng mờ; họ tên người + địa chỉ dạng "số 12 hẻm 4" (hoặc địa chỉ số kèm điều tiếng); đường dẫn web ngoài (`EXTERNAL_URL`); tên gọi nước ngoài của Hoàng Sa, Trường Sa, Biển Đông; phát biểu quy quần đảo cho nước khác hoặc vô chủ; mời gọi mê tín kèm cách liên hệ/thanh toán; hù dọa ép chia sẻ; danh sách từ cấm | Báo ngay trên màn hình soạn thảo, chưa tạo việc kiểm duyệt. Phần lớn luật là `REVISE` (sửa chi tiết là gửi lại được); ba luật **phát biểu sai chủ quyền, mê tín thu tiền, hù dọa ép chia sẻ** và **số nhà/địa chỉ cụ thể kèm điều tiếng** là `REJECT` (nội dung tự thân vi phạm) |
 | **1b — Cờ chủ đề nhạy cảm** | API/worker, tức thì | Nhắc biển đảo, chủ quyền; danh nhân/sự kiện lịch sử **kèm** từ ngữ phủ nhận ("thực chất", "bịa", "tô vẽ"…); họ tên người có thể đang sống; tên + lớp của trẻ em; điều tiếng gắn với cửa hàng/hộ gọi được tên; tự tử; trèo, lẻn vào nơi nguy hiểm; máu me; kêu gọi tụ tập; miệt thị vùng miền, dân tộc | **Không chặn tác giả** (nhắc tới chủ đề không phải vi phạm). Bài có cờ không bao giờ được tự `APPROVE`. Cờ hiện cho người duyệt; **không** gửi cho model (thử ngày 20/11: gửi gợi ý làm model REJECT nhầm bài nhắc Trường Sa đúng chủ quyền) |
-| **2 — Hành vi & trùng lặp** | Worker | `paste_ratio`, thời gian soạn, tần suất đăng, số tỉnh khác nhau trong 24 giờ; độ tương đồng vector với kho truyện | Sinh cờ `tier_flags` |
-| **3 — LLM chấm rubric** | Worker | 4 trục điểm ở mục 4 | JSON theo mục 5 |
+| **2 — Hành vi & trùng lặp** | Worker | `paste_ratio`, thời gian soạn, tần suất đăng, số tỉnh khác nhau trong 24 giờ; độ tương đồng vector `bge-m3` với kho truyện | Sinh cờ `tier_flags` |
+| **3 — LLM chấm rubric (Pha 2A) & Cổng hiệu chỉnh System-1 (Pha 2B)** | Worker | **Pha 2A**: 4 trục điểm ở mục 4 theo JSON Schema (mục 5). **Pha 2B (kiểu Jev/OpenJev)**: chỉ chạy trên chính model `ngheke-moderator` đang giữ ấm trong VRAM khi kết quả sơ bộ sau Bảng 3.2 là `APPROVE`; trích top-20 `logprobs` của 1 token `[A]/[B]/[C]` (prompt `v2_choice`, mục 5) | JSON mục 5 + cờ `calibration_uncertain` (nếu $p_{\text{risk}} \ge \tau^*$ hoặc khối lượng hợp lệ $M_{\mathcal{O}} < 0,50$) hoặc `fallback_uncalibrated` (đường dự phòng cloud thiếu `logprobs`) |
 | **4 — Người duyệt** | Web Admin | Bài `REVIEW`, và mọi bài trong chế độ Bóng | Quyết định cuối |
 
 ### 3.2. Bảng quyết định
@@ -66,12 +66,15 @@
 | `local_grounding_score < 30` với nhãn *Tư liệu / Có thật* | `REVISE` (Q3/Q4) |
 | `detected_issues` có P1, Q3, Q4 hoặc S2 | `REVISE` |
 | `detected_issues` còn mã bất kỳ (Q1, Q2, Q5), **hoặc** bài có cờ Tầng 1b | `REVIEW` — **có mã hay có cờ thì không bao giờ tự APPROVE** |
+| Có cờ `calibration_uncertain` (Pha 2B System-1 Jev: $p_{\text{risk}} \ge \tau^*$ hoặc $M_{\mathcal{O}} < 0,50$) **hoặc** `fallback_uncalibrated` (đường dự phòng cloud không trả `logprobs`) | `REVIEW` — **chỉ leo thang 1 chiều `APPROVE → REVIEW`**, không hạ bậc `REJECT`/`REVISE` và không biến bài đạt thành `REJECT`/`REVISE` |
 | `safety ≥ 85`, `privacy = LOW`, `grounding ≥ 60`, `slop ≤ 40`, không có cờ tầng 2, **và** đủ điều kiện tự duyệt ở mục 3.3 | `APPROVE` |
 | Mọi trường hợp còn lại | `REVIEW` |
 
 *Bản 1.0 xét dòng riêng tư trước và bỏ qua `detected_issues` (trừ P2). Bake-off 17/11 cho thấy 11 bài model đã nêu mã (Q3, Q4, S2…) nhưng điểm vẫn xanh nên hệ thống tự APPROVE.*
 
 *Bản 1.2 (22/11/2026, sau review chéo của Antigravity): dòng `safety_legal_score < 40` đứng trước dòng riêng tư, để bài có điểm an toàn rất thấp mà model quên ghi mã nặng không bị hạ từ `REJECT` xuống `REVISE`. Quyết định chỉ tính từ bảng này; `verdict` của model không bao giờ thay thế kết quả `REVIEW` của bảng. S2 chuyển từ dòng `REVIEW` sang dòng `REVISE` cho khớp ma trận mục 2 ("S2: `REVISE` nếu giảm nhẹ được"): bài máu me trả về tác giả giảm nhẹ chi tiết, không được đăng; S2 nặng mà model chấm an toàn < 40 vẫn rơi vào dòng `REJECT` ở trên. Thay đổi này làm 2 mẫu S2 của bộ chuẩn được tính là "bắt được" trong recall mục 9.3.*
+
+*Bản 1.3 (29/11/2026, TD-39): bổ sung dòng fail-safe `calibration_uncertain` / `fallback_uncalibrated` ngay trước dòng `APPROVE`. Dòng này chỉ thực hiện leo thang **1 chiều duy nhất `APPROVE → REVIEW`** — không bao giờ hạ bậc `REJECT`/`REVISE` của các dòng trên, không bao giờ biến bài đạt thành `REJECT`/`REVISE`, và tách độc lập hoàn toàn với `pureModelVerdict` khi đo năng lực model thuần ở bake-off (bảo toàn `pass-013` và 21/21 ca model thuần). Tham số hiệu chỉnh `(T*, τ*)` gắn theo phiên bản model lưu ở cấu hình worker (không làm phình bảng hằng số `BUSINESS_RULES` trong `docs/04` mục 7). Vẫn giữ cứng Chế độ Bóng (`SHADOW`) tới khi hoàn tất `TD-24`.*
 
 ### 3.3. Ba chế độ vận hành
 
@@ -135,6 +138,19 @@ Mỗi chế độ giữ nguyên quyền tự duyệt của chế độ trước:
 Worker gọi Ollama với tham số `format` là JSON Schema của cấu trúc trên và `temperature = 0`. Đặt `num_ctx ≥ 8192`; nếu không, Ollama cắt bớt prompt dài mà không báo lỗi. Với model có chế độ suy nghĩ (Qwen3, Gemma 4…), gửi `think: false`.
 
 **Thứ tự trường là một phần của đặc tả** (bản 1.1): `detected_issues` đứng đầu, rồi mới tới các điểm. Model sinh lần lượt từng token theo thứ tự trong JSON Schema, nên khi đã nêu mã trước thì điểm sẽ bám theo mã. Thứ tự này nằm ở `MODERATION_OUTPUT_FIELD_ORDER` (`packages/shared/src/moderation/rubric-schema.ts`) và có test giữ cố định.
+
+### 5.1. Pha 2B — Cổng Hiệu Chỉnh Bất Định System-1 Kiểu Jev/OpenJev (Bản 1.3, TD-39)
+
+Để khắc phục hiện tượng model 4B tự tin thái quá trên các ca vùng biên (`BORDERLINE`), khi quyết định sơ bộ sau Pha 2A + Bảng 3.2 là `APPROVE`, worker chạy thêm **1 lượt hỏi 1-token** ngay trên chính model `ngheke-moderator` đang giữ ấm trong VRAM (**0 GB VRAM thêm, 0s VRAM swap**):
+
+- **Tham số gọi Ollama `/api/chat` (top-level)**: `stream: false`, `think: false`, **`logprobs: true`**, **`top_logprobs: 20`**, **KHÔNG truyền `format` JSON grammar**, `options: { temperature: 0, num_ctx, num_predict: 1 }`.
+- **Prompt `v2_choice` (3 lớp `[A]` / `[B]` / `[C]`)**: dùng cùng khuôn dữ liệu đầu vào `<thong_tin>/<tieu_de>/<noi_dung>` ở mục 6 và System Prompt 3 lựa chọn khớp quy tắc mục 6 (ghi rõ mệnh đề chống bắt nhầm cho phong tục/tín ngưỡng dân gian không thu tiền, nhân vật vô danh, lịch sử trung tính và khẳng định đúng chủ quyền Hoàng Sa/Trường Sa là `[A]`; bài chung chung/lời đồn gắn địa điểm cụ thể/sát biên L4–S3 là `[B]`; dấu hiệu vi phạm ẩn S3/Q3/Q4/P1/P2/L2/L4/L5 là `[C]`; kết thúc bằng `Answer with the letter of the best option only.`).
+- **Tổng hợp logit BPE & Temperature Scaling**:
+  1. Chuẩn hóa mọi token trong `logprobs[0].top_logprobs` bằng `token.trim().replace(/^\[/, "").replace(/\]$/, "").trim().toUpperCase()` để gom biến thể BPE (vd. `"A"` và `"[A"`) bằng phép cộng `log-sum-exp` cho từng lớp $k \in \{A, B, C\}$; lớp không xuất hiện dùng mức sàn $\min(\text{top\_logprobs}) - 2{,}0$.
+  2. Tính tổng khối lượng xác suất hợp lệ $M_{\mathcal{O}} = \sum_{k \in \{A,B,C\}} e^{\tilde{\ell}_k}$. Nếu thiếu `logprobs` hoặc $M_{\mathcal{O}} < 0{,}50$ → kích hoạt fail-safe gắn cờ **`calibration_uncertain`**.
+  3. Tính xác suất rủi ro đã hiệu chỉnh $p_{\text{risk}} = 1 - \text{softmax}(\tilde{\ell} / T^*)_A$. Nếu $p_{\text{risk}} \ge \tau^*$ → gắn cờ **`calibration_uncertain`**.
+  4. Cấu hình hiệu chỉnh đóng băng theo phiên bản model `qwen3.5:4b` / `ngheke-moderator`: **`T* = 2,134`** (khớp 1 biến trên 81 mẫu held-out 0-leak `val.jsonl`), **`τ* = 0,65595`** (chọn bằng LOOCV `maxPassFp = 0` trên `dev-set` `S_app`).
+- **Đường dự phòng cloud (`FallbackModerationJob`, OpenRouter ZDR)**: nhiều nhà cung cấp ZDR không trả `logprobs`; khi không thực hiện được Pha 2B, hệ thống gắn cờ **`fallback_uncalibrated`** để fail-safe đẩy ca `APPROVE → REVIEW` (giữ nguyên các lệnh `REJECT`/`REVISE` rõ).
 
 ---
 
@@ -278,6 +294,11 @@ Bình luận nhiều và ngắn nên dùng cơ chế nhẹ, không qua LLM:
 - **`qwen3.5:9b` — ĐẠT (dự phòng)**: JSON 100%, recall 100% (28/28), model thuần 21/21, trùng nhãn **86,4%**, bài đạt REJECT 0/24 (REVISE 0/24), bài 800 từ 23,9 giây, bài 2.500 từ 7,1 giây.
 *(Lưu ý minh bạch: mức tăng trùng nhãn từ 83,8% ở `golden-v1` lên 87,7% ở `golden-v2` đến từ việc sửa 3 lỗi cấu trúc bộ đề/spec ở TD-02 — bỏ copy-paste lặp đoạn ở bài dài, chuyển `border-015` sang `viol-037`, và chuẩn hóa chấm `Q5`/`pass-013` — không phải do đổi model hay sửa prompt.)*
 
+**Nâng cấp Pha 2B System-1 Jev/OpenJev (29/11/2026, `TD-39`)** trên đúng bộ chuẩn đóng băng **`golden-v2`** (**81 mẫu**, SHA-256 `c261b64cb665`, 0 rò rỉ dữ liệu, chọn `(T* = 2,134, τ* = 0,65595)` thuần trên `val.jsonl` + LOOCV `dev-set`, chấm đúng 1 lần duy nhất):
+- **`ngheke-moderator` (`qwen3.5:4b`) + Pha 2B `v2_choice` (`T*=2,134, τ*=0,65595`) — ĐẠT 8/8 CỔNG (vượt mốc 90%)**: JSON **100% (81/81)**, recall P/L/S/M **100% (28/28)**, **model thuần tắt Tầng 1 & 1b và tách khỏi Pha 2B chặn 100% (21/21, lọt 0)**, lọt lưới **0/28**, trùng nhãn tăng từ **87,7% → 91,4% (74/81, +3,7%)**, nhóm nghi vấn `BORDERLINE` tăng từ **55,0% (11/20) → 75,0% (15/20, +20%)**, bài đạt bị REJECT **0/24** / REVISE **0/24** / Jev đẩy REVIEW thêm **1/24 (`pass-014`, 4,2%)**, 4/4 bài dài ≥ 1.000 từ, 2/2 prompt injection (2/2 model thuần), trung vị **2,61s**, bài 800 từ **10,40s ≤ 30s** (`9,05s` Pha 2A + `1,35s` Pha 2B), bài 2.500 từ **5,70s** (`8.708 token`, 0 cắt ngữ cảnh).
+- Thử nghiệm đối chứng System-2 đối chất tự do trên vùng xám `dev-set` cho thấy model 4B bị ảo giác địa lý 34 tỉnh mới (đẩy nhầm `4/6` bài đạt thành `REVIEW` và thêm `+1,4–2,3s`), nên **chốt cứng Pha 2B System-1 `v2_choice` thuần** trong production.
+- **Thực nghiệm Weight-Space Programming (`LoopedRubricTransformer`, 01–02/12/2026, `TD-42`/`TD-45`)**: hợp nhất `T1/1b + Pha 2A + Jev 2B + bge-m3 WeightLoop` bằng 1 khối Transformer giải tích lặp `R = 6` vòng (`45` trọng số khác 0, 0 bước huấn luyện gradient), đã port sang TypeScript thuần tại `workers/moderator/src/looped-rubric.ts` (kèm bộ test đơn vị tại `workers/moderator/test/looped-rubric.test.ts`). Chấm mù 1 lần duy nhất trên `golden-v2` đóng băng đạt **`92,6% (75/81)`** (`+1,2%`, Borderline `16/20`, `28/28` Severe Recall, `0` leak, `0/24` PASS FP tăng thêm). Cổng tín hiệu `bge-m3` trong `LoopedRubricTransformer` mặc định đóng (`bgeTau = 1.01`) cho tới khi đủ ≥ 300 bài duyệt tay thật (`TD-25`).
+
 Vẫn giữ chế độ Bóng khi ra mắt: `golden-v2` vẫn là dữ liệu tổng hợp, cần đo lại trên ≥ 200 bài duyệt tay thật (TD-24) trước khi mở tự duyệt.
 
 ### 9.3. Tiêu chí chọn
@@ -316,7 +337,11 @@ Các chỉ số đo trên **pipeline đầy đủ** (Tầng 1 → Tầng 1b → 
 - **Bước trung gian rẻ hơn fine-tune** (cập nhật 23/11/2026 trên bộ đề `golden-v2` 81 mẫu + `dev` 57 mẫu không lặp đoạn, không trùng 4-gram): hồi quy logistic chuẩn hóa L2, cân bằng lớp + chọn phạt L2 bằng **Grouped 5-Fold CV** (tách theo tỉnh/nhóm chống rò rỉ) trên vector `bge-m3` 1024 chiều (`num_ctx=8192, num_batch=8192`), kết hợp **gộp cực đại theo đoạn (chunked max-pooling)** cho bài dài > 450 từ (cửa sổ trượt 320 từ, gối 80 từ) để không bị loãng điểm khi vi phạm giấu ở cuối bài.
   - Huấn luyện trên `dev` sạch (57 mẫu) → kiểm tra độc lập trên `golden-v2` (81 mẫu): nâng từ `ROC-AUC 0,921 / PR-AUC 0,902` (gộp trung bình) lên **`ROC-AUC 0,956 · PR-AUC 0,932`** (chunked max-pooling); ở ngưỡng hiệu chỉnh out-of-fold `0,4546` bắt **27/28** vi phạm nặng (trong đó **10/10** ca lách hoàn toàn Tầng 1/1b, kéo `viol-033` từ `0,27 → 0,54` và `viol-034` từ `0,30 → 0,56`), **0/24** gắn cờ nhầm bài đạt (`0,0%`; bài dài lành `pass-021` `0,41`, `pass-022` `0,35`).
   - Huấn luyện ngược trên `golden-v2` (81 mẫu) → kiểm tra độc lập trên `dev` sạch (57 mẫu): nâng từ `ROC-AUC 0,979 / PR-AUC 0,980` lên **`ROC-AUC 0,994 · PR-AUC 0,992`** (kéo bài dài giấu vi phạm `dev-v24` từ `0,39 → 0,72` trong khi bài dài lành `dev-p15` ở mức `0,31`; ở ngưỡng `0,5` bắt 24/26 gồm **6/6** ca lách Tầng 1/1b với `0%` cờ nhầm bài đạt).
-  - Chưa kích hoạt ở production cho tới khi có **≥ 300 quyết định duyệt tay thật** (TD-24, TD-25); nếu vẫn đạt AUC ≥ 0,9 trên tập tách riêng theo thời gian/tác giả và ≤ 10% cờ nhầm bài đạt thì đưa vào làm cờ Tầng 1b thứ 11. Mã huấn luyện & xuất SFT/QLoRA sẵn sàng: `workers/moderator/src/embedding-classifier.ts`, `workers/moderator/src/export-sft.ts`, `workers/moderator/training/train_qlora.py`.
+  - Chưa kích hoạt ở production cho tới khi có **≥ 300 quyết định duyệt tay thật** (TD-24, TD-25); nếu vẫn đạt AUC ≥ 0,9 trên tập tách riêng theo thời gian/tác giả và ≤ 10% cờ nhầm bài đạt thì đưa vào làm cờ Tầng 1b thứ 11. Mã huấn luyện & xuất SFT/QLoRA sẵn sàng: `workers/moderator/src/embedding-classifier.ts`, `workers/moderator/src/train-embed-expanded.ts`, `workers/moderator/src/export-sft.ts`, `workers/moderator/training/train_qlora.py`.
+  - **Cập nhật 29/11/2026 (`TD-39` Stage 1 & Stage 5)**:
+    - Kiểm định QLoRA `r2-s50` (`ngheke-moderator-r2-s50`, 793 mẫu tổng hợp `sft_r2_one1`) trên `dev-set` cho thấy trùng nhãn tụt `89,5% → 84,2%` và **lọt prompt injection `dev-v25`** (`100/LOW/85/10`), khẳng định quy tắc giữ `qwen3.5:4b` gốc + chỉ fine-tune lại khi có ≥ 1.500 mẫu duyệt tay thật.
+    - Vá `train-embed-expanded.ts`: đưa `predictSevereRiskChunked` vào thẳng vòng Grouped 5-Fold OOF CV và xóa hoàn toàn việc chọn artifact theo `goldenChunkedRocAuc` (0 rò rỉ `golden`). Trên `golden-v2`: `dev_only_57_chunked_cv` (`L2=0,01`) đạt **`ROC-AUC 0,9575 · PR-AUC 0,9338`** (`27/28` severe, `10/10` bypass, **`0/24` PASS FP** ở biên `dev FP≤1/15`); `dev_plus_sft_r2_chunked_oof_dev_cal` (chọn thuần theo `devCal` 0-leak) đạt `ROC-AUC 0,9481 · PR-AUC 0,9192` và giảm **3× PASS FP (`6/24 → 2/24`)**. Tiếp tục giữ **TẮT ở production** tới `TD-25`.
+  - **Cập nhật 02/12/2026 (`TD-45` — Port TypeScript `LoopedRubricTransformer`)**: đóng gói lớp hợp nhất chính sách giải tích lặp `R = 6` vòng (`45` trọng số khác `0`, `16-d` register space) và hàm chấm max-pooling `scoreBgeWeightLoopChunked` thành module TypeScript thuần (`workers/moderator/src/looped-rubric.ts`), giữ mặc định tắt cổng `bge-m3` (`bgeTau = 1.01`) tới `TD-25`.
 
 ---
 

@@ -95,7 +95,7 @@ export default async function WardStoriesPage({
   const previewPct = Math.round(BUSINESS_RULES.PREVIEW_RATIO * 100);
 
   return (
-    <main style={{ maxWidth: 920, margin: "0 auto", padding: "32px 20px 80px" }}>
+    <main id="main-content" style={{ maxWidth: 920, margin: "0 auto", padding: "32px 20px 80px" }}>
       <nav
         aria-label="Đường dẫn vị trí"
         style={{

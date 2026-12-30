@@ -273,127 +273,902 @@
             [
               "in",
               "south china sea",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "west philippine sea",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "sansha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "xisha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "nansha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "zhongsha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "dongsha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "paracel",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "spratly",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "kalayaan",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "macclesfield",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "scarborough",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "huangyan",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "bajo de masinloc",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "panatag",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "三沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "西沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "中沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "黄岩",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "黃岩",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南シナ海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南中国海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南中國海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ]
           ]
         ]
@@ -481,127 +1256,902 @@
             [
               "in",
               "south china sea",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "west philippine sea",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "sansha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "xisha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "nansha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "zhongsha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "dongsha",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "paracel",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "spratly",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "kalayaan",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "macclesfield",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "scarborough",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "huangyan",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "bajo de masinloc",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "panatag",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "三沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "西沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "中沙",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "黄岩",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "黃岩",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南シナ海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南中国海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ],
             [
               "in",
               "南中國海",
-              ["downcase", ["concat", ["coalesce", ["get", "name"], ""], " ", ["coalesce", ["get", "name:en"], ""], " ", ["coalesce", ["get", "name:zh"], ""]]]
+              [
+                "downcase",
+                [
+                  "concat",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:en"
+                    ],
+                    ""
+                  ],
+                  " ",
+                  [
+                    "coalesce",
+                    [
+                      "get",
+                      "name:zh"
+                    ],
+                    ""
+                  ]
+                ]
+              ]
             ]
           ]
         ]

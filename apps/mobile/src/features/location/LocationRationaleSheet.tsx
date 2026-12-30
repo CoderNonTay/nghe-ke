@@ -1,5 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { VI_STRINGS } from "../../i18n/vi";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export interface LocationRationaleSheetProps {
@@ -10,8 +12,8 @@ export interface LocationRationaleSheetProps {
 }
 
 /**
- * Bước 1 của luồng xin quyền vị trí 2 bước (docs/07 mục 3.1, docs/15 S3-01).
- * Chỉ hiện sau khi người dùng chủ động bấm "Quét quanh đây"; giải thích rõ trước khi bật hộp thoại hệ điều hành.
+ * Thẻ giải thích quyền vị trí theo phong cách Editorial Field Monograph (docs/07 mục 3.1, docs/15 S3-01).
+ * Giải thích rõ trước khi bật hộp thoại hệ điều hành và cam kết không lưu lịch sử di chuyển.
  */
 export function LocationRationaleSheet({
   visible,
@@ -20,6 +22,7 @@ export function LocationRationaleSheet({
   busy = false,
 }: LocationRationaleSheetProps) {
   const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
   return (
@@ -35,19 +38,24 @@ export function LocationRationaleSheet({
           accessibilityRole="button"
           disabled={busy}
           onPress={onDismiss}
-          style={styles.scrim}
+          style={[styles.scrim, { backgroundColor: layers.scrim }]}
         />
 
         <View
           style={[
             styles.sheet,
+            ELEVATION.sheet,
             {
               backgroundColor: colors.background,
-              borderColor: colors.border,
+              borderColor: layers.hairline,
             },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
+
+          <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+            ĐỊNH VỊ THỰC ĐỊA
+          </Text>
 
           <Text style={[typography.heading, { color: colors.textPrimary }]}>
             {VI_STRINGS.locationPrompt.title}
@@ -62,22 +70,25 @@ export function LocationRationaleSheet({
               styles.privacyCard,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.border,
+                borderColor: layers.hairline,
               },
             ]}
           >
-            <Text style={[typography.label, { color: colors.secondaryField }]}>
-              Cam kết riêng tư của Nghe Kể
-            </Text>
-            <Text style={[typography.caption, { color: colors.textPrimary }]}>
-              • Chỉ dùng vị trí khi bạn chủ động bấm quét, không theo dõi chạy nền.
-            </Text>
-            <Text style={[typography.caption, { color: colors.textPrimary }]}>
-              • Không lưu lịch sử di chuyển và không hiển thị vị trí của bạn công khai.
-            </Text>
+            <View style={[styles.privacyAccentBar, { backgroundColor: colors.secondaryField }]} />
+            <View style={styles.privacyCopy}>
+              <Text style={[typography.label, { color: colors.secondaryField }]}>
+                Cam kết riêng tư của Nghe Kể
+              </Text>
+              <Text style={[typography.caption, { color: colors.textPrimary }]}>
+                • Chỉ dùng vị trí khi đang mở ứng dụng, không theo dõi chạy nền.
+              </Text>
+              <Text style={[typography.caption, { color: colors.textPrimary }]}>
+                • Không lưu lịch sử di chuyển và không hiển thị vị trí của bạn công khai.
+              </Text>
+            </View>
           </View>
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel={VI_STRINGS.locationPrompt.acceptButton}
             accessibilityRole="button"
             accessibilityState={{ disabled: busy, busy }}
@@ -96,9 +107,9 @@ export function LocationRationaleSheet({
             <Text style={[typography.button, { color: primaryButtonTextColor }]}>
               {VI_STRINGS.locationPrompt.acceptButton}
             </Text>
-          </Pressable>
+          </TactilePressable>
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Để sau, không bật vị trí lúc này"
             accessibilityRole="button"
             disabled={busy}
@@ -106,7 +117,7 @@ export function LocationRationaleSheet({
             style={styles.dismissButton}
           >
             <Text style={[typography.label, { color: colors.textMuted }]}>Để sau</Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       </View>
     </Modal>
@@ -124,35 +135,45 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.55)",
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 14,
+    gap: 12,
   },
   handle: {
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: RADII.full,
     alignSelf: "center",
     marginBottom: 4,
   },
   privacyCard: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    flexDirection: "row",
+    overflow: "hidden",
+  },
+  privacyAccentBar: {
+    width: 3,
+  },
+  privacyCopy: {
+    flex: 1,
     padding: 14,
     gap: 6,
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,

@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "ngheke-private-audio-presigned-cors",
+      "allowed": {
+        "origins": [
+          "https://ngheke.vn",
+          "https://staging.ngheke.vn"
+        ],
+        "methods": ["GET", "HEAD"],
+        "headers": ["Range", "If-Range", "If-None-Match"]
+      },
+      "exposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+      "maxAgeSeconds": 900
+    }
+  ]
+}

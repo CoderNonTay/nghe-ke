@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
+import { RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export interface OfflineBannerProps {
@@ -15,7 +17,8 @@ export function OfflineBanner({
   isDataSaver = false,
   onRetrySync,
 }: OfflineBannerProps) {
-  const { colors, typography } = useTheme();
+  const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
 
   if (!isOffline && !isDataSaver) {
     return null;
@@ -34,8 +37,8 @@ export function OfflineBanner({
       style={[
         styles.banner,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.primaryAccessible,
+          backgroundColor: layers.amberTint,
+          borderColor: layers.amberBorder,
         },
       ]}
     >
@@ -45,20 +48,20 @@ export function OfflineBanner({
       </View>
 
       {isOffline && onRetrySync !== undefined ? (
-        <Pressable
+        <TactilePressable
           accessibilityLabel="Thử đồng bộ lại Túi Ký Ức"
           accessibilityRole="button"
           onPress={onRetrySync}
           style={[
             styles.retryButton,
             {
-              borderColor: colors.primaryAccessible,
-              backgroundColor: colors.background,
+              borderColor: layers.amberBorder,
+              backgroundColor: colors.surface,
             },
           ]}
         >
           <Text style={[typography.label, { color: colors.primaryAccessible }]}>Thử lại</Text>
-        </Pressable>
+        </TactilePressable>
       ) : null}
     </View>
   );
@@ -66,7 +69,8 @@ export function OfflineBanner({
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 14,
     flexDirection: "row",
@@ -80,9 +84,10 @@ const styles = StyleSheet.create({
   retryButton: {
     minHeight: 44,
     minWidth: 72,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },

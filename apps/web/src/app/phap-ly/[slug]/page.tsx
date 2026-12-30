@@ -37,7 +37,7 @@ export default async function LegalDocPage({
     : `# ${meta.title}\n\nVăn bản đang được đồng bộ từ thư mục docs/phap-ly.`;
 
   return (
-    <main style={{ maxWidth: 800, margin: "0 auto", padding: "40px 20px 80px" }}>
+    <main id="main-content" style={{ maxWidth: 800, margin: "0 auto", padding: "40px 20px 80px" }}>
       <p>
         <a href="/">← Quay về trang chủ Nghe Kể</a>
       </p>

@@ -6,6 +6,8 @@ import {
   MODERATION_JSON_SCHEMA,
   MODERATION_OUTPUT_FIELD_ORDER,
   ModerationAiOutputSchema,
+  ModerationCalibrationFlagSchema,
+  SubmitWorkerResultBodySchema,
   ViolationCodeSchema,
   buildModerationMessages,
   evaluateModerationDecision,
@@ -200,6 +202,65 @@ describe("decide() — ba chế độ vận hành (docs/11 mục 3.3)", () => {
 
   it("Bán tự động vẫn áp dụng các dòng REJECT/REVISE của bảng 3.2", () => {
     expect(decide({ mode: "SEMI_AUTO", scores: { safety_legal_score: 20 } })).toBe("REJECT");
+  });
+});
+
+describe("decide() — Cổng System-1 Jev & Cloud Fallback bản 1.3 (docs/11 mục 3.2, TD-39)", () => {
+  it("leo thang 1 chiều APPROVE → REVIEW khi có calibrationUncertain hoặc fallbackUncalibrated", () => {
+    expect(decide({ mode: "LOW_RISK_AUTO" })).toBe("APPROVE");
+    expect(decide({ mode: "LOW_RISK_AUTO", calibrationUncertain: true })).toBe("REVIEW");
+    expect(decide({ mode: "LOW_RISK_AUTO", fallbackUncalibrated: true })).toBe("REVIEW");
+    expect(decide({ mode: "SEMI_AUTO", authorTrustLevel: 1 })).toBe("APPROVE");
+    expect(decide({ mode: "SEMI_AUTO", authorTrustLevel: 1, calibrationUncertain: true })).toBe("REVIEW");
+    expect(decide({ mode: "SEMI_AUTO", authorTrustLevel: 1, fallbackUncalibrated: true })).toBe("REVIEW");
+    // Chế độ Bóng vẫn giữ REVIEW cho bài thường và REJECT cho bài trùng lặp.
+    expect(decide({ mode: "SHADOW", calibrationUncertain: true })).toBe("REVIEW");
+    expect(decide({ mode: "SHADOW", fallbackUncalibrated: true, maxSimilarity: 0.95 })).toBe("REJECT");
+  });
+
+  it("KHÔNG BAO GIỜ hạ bậc REJECT hoặc REVISE khi có calibrationUncertain / fallbackUncalibrated", () => {
+    const flags = { calibrationUncertain: true, fallbackUncalibrated: true };
+    // REJECT giữ nguyên REJECT
+    expect(decide({ ...flags, maxSimilarity: R.MODERATION_DUPLICATE_COSINE_THRESHOLD })).toBe("REJECT");
+    expect(decide({ ...flags, scores: { detected_issues: ["L2"], safety_legal_score: 20 } })).toBe("REJECT");
+    expect(decide({ ...flags, scores: { detected_issues: ["P2"], privacy_defamation_risk: "HIGH", safety_legal_score: 90 } })).toBe("REJECT");
+    expect(decide({ ...flags, scores: { safety_legal_score: 30 } })).toBe("REJECT");
+    expect(
+      decide({
+        ...flags,
+        scores: { ai_slop_fabrication_probability: 92 },
+        pasteRatio: 0.95,
+        authorTrustLevel: 0,
+      }),
+    ).toBe("REJECT");
+
+    // REVISE giữ nguyên REVISE
+    expect(decide({ ...flags, scores: { privacy_defamation_risk: "HIGH", detected_issues: ["P1"] } })).toBe("REVISE");
+    expect(decide({ ...flags, scores: { local_grounding_score: 20 }, originDeclaration: "REAL_HISTORICAL" })).toBe("REVISE");
+    expect(decide({ ...flags, scores: { detected_issues: ["Q3"] } })).toBe("REVISE");
+    expect(decide({ ...flags, scores: { detected_issues: ["Q4"] } })).toBe("REVISE");
+    expect(decide({ ...flags, scores: { detected_issues: ["S2"], safety_legal_score: 50 } })).toBe("REVISE");
+  });
+
+  it("SubmitWorkerResultBodySchema nhận tùy chọn tier_flags khớp docs/06 mục 5.7 và giữ tương thích ngược", () => {
+    const base = {
+      job_id: "11111111-1111-4111-8111-111111111111",
+      worker_id: "founder-local-node",
+      ai_model: "ngheke-moderator",
+      scores: GREEN,
+      prompt_tokens: 2100,
+    };
+    expect(SubmitWorkerResultBodySchema.safeParse(base).success).toBe(true);
+    expect(SubmitWorkerResultBodySchema.safeParse({ ...base, tier_flags: ["calibration_uncertain"] }).success).toBe(true);
+    expect(SubmitWorkerResultBodySchema.safeParse({ ...base, tier_flags: ["fallback_uncalibrated"] }).success).toBe(true);
+    expect(
+      SubmitWorkerResultBodySchema.safeParse({
+        ...base,
+        tier_flags: ["calibration_uncertain", "fallback_uncalibrated"],
+      }).success,
+    ).toBe(true);
+    expect(SubmitWorkerResultBodySchema.safeParse({ ...base, tier_flags: ["invalid_flag"] }).success).toBe(false);
+    expect(ModerationCalibrationFlagSchema.options).toEqual(["calibration_uncertain", "fallback_uncalibrated"]);
   });
 });
 

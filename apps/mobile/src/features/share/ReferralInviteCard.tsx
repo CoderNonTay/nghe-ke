@@ -2,13 +2,13 @@ import { BUSINESS_RULES } from "@nghe-ke/shared";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   Share,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import { useTheme } from "../../theme/ThemeProvider";
 
@@ -173,7 +173,7 @@ export function ReferralInviteCard({
           </Text>
         </View>
 
-        <Pressable
+        <TactilePressable
           accessibilityLabel={`Chia sẻ mã mời ${referralCode}`}
           accessibilityRole="button"
           onPress={() => {
@@ -187,7 +187,7 @@ export function ReferralInviteCard({
           <Text style={[typography.label, { color: primaryButtonTextColor }]}>
             Chia sẻ mã
           </Text>
-        </Pressable>
+        </TactilePressable>
       </View>
 
       {canApplyReferralCode ? (
@@ -233,7 +233,7 @@ export function ReferralInviteCard({
                   value={inputCode}
                 />
 
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Áp dụng mã mời"
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !canSubmit, busy: applying }}
@@ -264,7 +264,7 @@ export function ReferralInviteCard({
                       Áp dụng
                     </Text>
                   )}
-                </Pressable>
+                </TactilePressable>
               </View>
 
               {validation.error !== null ? (

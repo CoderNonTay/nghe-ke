@@ -41,6 +41,48 @@ EOF
   exit 2
 }
 
+read_env_value() {
+  local file="$1"
+  local key="$2"
+  local pattern="^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=(.*)$"
+  local line val=""
+  [[ -r "$file" ]] || return 0
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    if [[ "$line" =~ $pattern ]]; then
+      val="${BASH_REMATCH[2]}"
+      val="${val#"${val%%[![:space:]]*}"}"
+      val="${val%"${val##*[![:space:]]}"}"
+      if [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
+        val="${val:1:${#val}-2}"
+      elif [[ "$val" == \'*\' && ${#val} -ge 2 ]]; then
+        val="${val:1:${#val}-2}"
+      fi
+    fi
+  done < "$file"
+
+  printf '%s' "$val"
+}
+
+if [[ -z "${POSTGRES_ENV_FILE:-}" ]]; then
+  if [[ -r "$INFRA_DIR/.env.postgres" ]]; then
+    POSTGRES_ENV_FILE="$INFRA_DIR/.env.postgres"
+  else
+    POSTGRES_ENV_FILE="$INFRA_DIR/.env.${DEPLOY_ENV}"
+  fi
+fi
+if [[ -z "${POSTGRES_USER:-}" && -r "$POSTGRES_ENV_FILE" ]]; then
+  POSTGRES_USER="$(read_env_value "$POSTGRES_ENV_FILE" "POSTGRES_USER")"
+fi
+if [[ -z "${POSTGRES_DB:-}" && -r "$POSTGRES_ENV_FILE" ]]; then
+  POSTGRES_DB="$(read_env_value "$POSTGRES_ENV_FILE" "POSTGRES_DB")"
+fi
+if [[ -z "${MIGRATION_DATABASE_URL:-}" && -r "$INFRA_DIR/.env.migrate" ]]; then
+  MIGRATION_DATABASE_URL="$(read_env_value "$INFRA_DIR/.env.migrate" "MIGRATION_DATABASE_URL")"
+fi
+
 detect_running_release() {
   local image_ref
   image_ref="$(docker compose -f "$COMPOSE_FILE" images -q api 2>/dev/null | head -n 1 || true)"
@@ -162,15 +204,30 @@ docker compose -f "$COMPOSE_FILE" up -d postgres
 wait_postgres_healthy
 
 PRE_MIGRATE_BACKUP="${PRE_MIGRATE_BACKUP:-$([[ "$DEPLOY_ENV" == "production" ]] && echo "true" || echo "false")}"
-if [[ "$PRE_MIGRATE_BACKUP" == "true" && "$SKIP_BACKUP" != "true" && -r "${RECIPIENT_FILE:-/etc/ngheke/backup-recipient.txt}" ]]; then
-  echo "[deploy] 2b/5 Chụp sao lưu mã hóa nhanh trước khi chạy migration..."
-  DEPLOY_ENV="$DEPLOY_ENV" COMPOSE_FILE="$COMPOSE_FILE" \
-    "$SCRIPT_DIR/backup.sh" --label "pre-deploy-${RELEASE}"
+RECIPIENT_FILE="${RECIPIENT_FILE:-/etc/ngheke/backup-recipient.txt}"
+if [[ "$PRE_MIGRATE_BACKUP" == "true" && "$SKIP_BACKUP" != "true" ]]; then
+  if [[ ! -r "$RECIPIENT_FILE" ]]; then
+    if [[ "$DEPLOY_ENV" == "production" ]]; then
+      echo "[deploy] LỖI: Thiếu khóa sao lưu ${RECIPIENT_FILE} ở production (fail-closed trước migration)." >&2
+      exit 1
+    fi
+    echo "[deploy] CẢNH BÁO: Bỏ qua sao lưu trước migration ở ${DEPLOY_ENV} vì chưa có ${RECIPIENT_FILE}." >&2
+  else
+    echo "[deploy] 2b/5 Chụp sao lưu mã hóa nhanh trước khi chạy migration..."
+    DEPLOY_ENV="$DEPLOY_ENV" COMPOSE_FILE="$COMPOSE_FILE" RECIPIENT_FILE="$RECIPIENT_FILE" \
+      "$SCRIPT_DIR/backup.sh" --label "pre-deploy-${RELEASE}"
+  fi
 fi
 
 echo "[deploy] 3/5 Chạy migration DB qua container api (dừng trước khi restart nếu lỗi)..."
-docker compose -f "$COMPOSE_FILE" run --rm --no-deps api \
-  sh -c 'DATABASE_URL="${MIGRATION_DATABASE_URL:-$DATABASE_URL}" node /app/packages/db/dist/cli/migrate.js'
+if [[ -n "${MIGRATION_DATABASE_URL:-}" ]]; then
+  docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
+    -e MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" api \
+    sh -c 'DATABASE_URL="${MIGRATION_DATABASE_URL:-$DATABASE_URL}" node /app/packages/db/dist/cli/migrate.js'
+else
+  docker compose -f "$COMPOSE_FILE" run --rm --no-deps api \
+    sh -c 'DATABASE_URL="${MIGRATION_DATABASE_URL:-$DATABASE_URL}" node /app/packages/db/dist/cli/migrate.js'
+fi
 
 echo "[deploy] 4/5 Khởi động lại api và web với RELEASE=${RELEASE}..."
 docker compose -f "$COMPOSE_FILE" up -d --no-deps api web

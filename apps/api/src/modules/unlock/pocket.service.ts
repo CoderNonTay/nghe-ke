@@ -319,10 +319,6 @@ export class PocketService {
             }
           }
 
-          if (claimed.length > 0) {
-            await this.referrals?.tryGrantReferralReward(tx, normalizedUserId);
-          }
-
           const remainingToday = Math.max(0, remainingBefore - claimed.length);
           return {
             ok: true as const,
@@ -336,6 +332,11 @@ export class PocketService {
 
         if (!txResult.ok) {
           throw new AppError(txResult.trust.code, txResult.trust.message);
+        }
+
+        // Thưởng mời bạn chạy hậu-commit trong tx riêng (best-effort + retry 40P01/40001).
+        if (txResult.data.claimed.length > 0 && this.referrals) {
+          await this.referrals.tryGrantReferralRewardAfterCommit(normalizedUserId);
         }
 
         return txResult.data;

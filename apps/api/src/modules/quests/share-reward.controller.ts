@@ -50,23 +50,32 @@ export class ShareRewardController {
     const actor = await requireAuthenticatedActor(this.db, this.actorResolver, req);
     const storyId = requireUuidParam(id, "id");
 
-    const storyRes = await this.db.query<{ id: string }>(
-      `SELECT id
+    const storyRes = await this.db.query<{ id: string; province_code: string }>(
+      `SELECT id, province_code
          FROM stories
         WHERE id = $1::uuid
           AND status = 'PUBLISHED'
         LIMIT 1`,
       [storyId],
     );
-    if (storyRes.rows.length === 0) {
+    const story = storyRes.rows[0];
+    if (!story) {
       throw new AppError("NOT_FOUND", "Không tìm thấy câu chuyện.");
     }
 
     const nowIso = this.clock.now().toISOString();
     await this.db.query(
       `INSERT INTO analytics_events (user_id, event_name, props, created_at)
-       VALUES ($1::uuid, 'story_share_opened', $2::jsonb, $3::timestamptz)`,
-      [actor.id, JSON.stringify({ story_id: storyId }), nowIso],
+       VALUES ($1::uuid, 'share_card_created', $2::jsonb, $3::timestamptz)`,
+      [
+        actor.id,
+        JSON.stringify({
+          story_id: storyId,
+          province_code: story.province_code,
+          stage: "sheet_opened",
+        }),
+        nowIso,
+      ],
     );
 
     return { ok: true };

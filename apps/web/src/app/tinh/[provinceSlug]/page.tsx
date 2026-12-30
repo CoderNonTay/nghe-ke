@@ -16,6 +16,12 @@ import {
 
 export const revalidate = 300;
 
+export function generateStaticParams() {
+  return VIETNAM_PROVINCES.map((province) => ({
+    provinceSlug: provinceToSlug(province),
+  }));
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -70,7 +76,7 @@ export default async function ProvinceStoriesPage({
   const previewPct = Math.round(BUSINESS_RULES.PREVIEW_RATIO * 100);
 
   return (
-    <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 20px 80px" }}>
+    <main id="main-content" style={{ maxWidth: 960, margin: "0 auto", padding: "32px 20px 80px" }}>
       <nav
         aria-label="Đường dẫn vị trí"
         style={{ display: "flex", gap: 8, fontSize: 14, color: "var(--text-muted)", marginBottom: 16 }}
@@ -113,7 +119,7 @@ export default async function ProvinceStoriesPage({
           </p>
         ) : null}
         {sovereigntyHighlight.length > 0 ? (
-          <p style={{ margin: "10px 0 0", fontSize: 13, fontWeight: 600, color: "var(--lacquer-red)" }}>
+          <p style={{ margin: "10px 0 0", fontSize: 13, fontWeight: 600, color: "var(--lacquer-red-text)" }}>
             Bao gồm vùng biển đảo chủ quyền:{" "}
             {sovereigntyHighlight.map((item) => item.nameVi).join(", ")}.
           </p>
@@ -230,13 +236,16 @@ export default async function ProvinceStoriesPage({
                 key={p.code}
                 href={`/tinh/${pSlug}`}
                 style={{
-                  padding: "4px 10px",
                   borderRadius: 8,
                   fontSize: 13,
-                  background: active ? "#efe6d0" : "var(--surface-card)",
+                  background: active ? "var(--surface-subtle)" : "var(--surface-card)",
                   border: "1px solid var(--border-warm)",
                   fontWeight: active ? 700 : 400,
                   textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  minHeight: 44,
+                  padding: "6px 12px",
                 }}
               >
                 {p.name}

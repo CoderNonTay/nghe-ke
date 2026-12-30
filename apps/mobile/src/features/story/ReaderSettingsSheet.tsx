@@ -1,4 +1,8 @@
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
+import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
+import { TactilePressable } from "../../components/TactilePressable";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import {
@@ -30,7 +34,7 @@ const LINE_HEIGHT_LABELS: Readonly<Record<ReaderLineHeightMultiplier, string>> =
 };
 
 /**
- * Tấm chỉnh nền đọc (Giấy Dó / Sáng / Đêm Khuya), 5 cỡ chữ (16–24 pt) và giãn dòng (docs/15 S2-04).
+ * Tấm chỉnh nền đọc (Giấy Dó / Sáng / Đêm Khuya), 5 cỡ chữ (16-24 pt) và giãn dòng (docs/15 S2-04).
  */
 export function ReaderSettingsSheet({
   visible,
@@ -44,58 +48,51 @@ export function ReaderSettingsSheet({
   onReset,
 }: ReaderSettingsSheetProps) {
   const activeTheme = READER_THEMES[prefs.theme];
+  const layers = activeTheme.isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const minFontSize = READER_FONT_SIZES[0];
   const maxFontSize = READER_FONT_SIZES[READER_FONT_SIZES.length - 1];
   const sampleLineHeight = Math.round(prefs.fontSize * prefs.lineHeightMultiplier);
 
+  const styleMode = activeTheme.isDark ? "night" : "day";
+
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      transparent
+    <AnimatedSheetModal
+      closeAccessibilityLabel="Đóng cài đặt trình đọc"
+      onClose={onClose}
+      sheetAccessibilityLabel="Ngăn kéo Tùy chỉnh trang đọc"
+      sheetStyle={[
+        styles.sheet,
+        {
+          backgroundColor: activeTheme.surface,
+          borderColor: layers.hairline,
+        },
+      ]}
+      styleMode={styleMode}
       visible={visible}
     >
-      <View style={styles.overlay}>
-        <Pressable
-          accessibilityLabel="Đóng cài đặt trình đọc"
-          accessibilityRole="button"
-          onPress={onClose}
-          style={styles.scrim}
-        />
-
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: activeTheme.surface,
-              borderColor: activeTheme.border,
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: activeTheme.border }]} />
+          <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
 
           <View style={styles.headerRow}>
             <Text style={[TYPOGRAPHY.subheading, { color: activeTheme.textPrimary }]}>
               Tùy chỉnh trang đọc
             </Text>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Đặt lại cài đặt trình đọc mặc định"
               accessibilityRole="button"
               onPress={onReset}
               style={styles.headerAction}
             >
               <Text style={[TYPOGRAPHY.label, { color: activeTheme.accent }]}>Mặc định</Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
-          {/* Xem trước trực tiếp với dấu tiếng Việt */}
           <View
             style={[
               styles.previewCard,
               {
                 backgroundColor: activeTheme.background,
-                borderColor: activeTheme.border,
+                borderColor: layers.hairline,
               },
             ]}
           >
@@ -111,14 +108,13 @@ export function ReaderSettingsSheet({
             </Text>
           </View>
 
-          {/* 3 nền đọc */}
           <View style={styles.section}>
             <Text style={[TYPOGRAPHY.label, { color: activeTheme.textMuted }]}>Màu nền đọc</Text>
             <View style={styles.themeRow}>
               {READER_THEME_LIST.map((themeItem) => {
                 const selected = prefs.theme === themeItem.id;
                 return (
-                  <Pressable
+                  <TactilePressable
                     accessibilityLabel={`Chọn nền ${themeItem.label}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -136,20 +132,21 @@ export function ReaderSettingsSheet({
                     <Text style={[TYPOGRAPHY.label, { color: themeItem.textPrimary }]}>
                       {selected ? `✓ ${themeItem.label}` : themeItem.label}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </View>
           </View>
 
-          {/* 5 cỡ chữ 16..24 */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={[TYPOGRAPHY.label, { color: activeTheme.textMuted }]}>
+              <Text
+                style={[TYPOGRAPHY.label, styles.tabularText, { color: activeTheme.textMuted }]}
+              >
                 Cỡ chữ ({prefs.fontSize} pt)
               </Text>
               <View style={styles.stepperRow}>
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Giảm cỡ chữ"
                   accessibilityRole="button"
                   accessibilityState={{ disabled: prefs.fontSize <= minFontSize }}
@@ -158,16 +155,15 @@ export function ReaderSettingsSheet({
                   style={[
                     styles.stepperButton,
                     {
-                      borderColor: activeTheme.border,
+                      borderColor: layers.hairline,
                       backgroundColor: activeTheme.background,
-                      opacity: prefs.fontSize <= minFontSize ? 0.4 : 1,
                     },
                   ]}
                 >
-                  <Text style={[TYPOGRAPHY.button, { color: activeTheme.textPrimary }]}>A−</Text>
-                </Pressable>
+                  <Text style={[TYPOGRAPHY.button, { color: activeTheme.textPrimary }]}>A-</Text>
+                </TactilePressable>
 
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Tăng cỡ chữ"
                   accessibilityRole="button"
                   accessibilityState={{ disabled: prefs.fontSize >= maxFontSize }}
@@ -176,14 +172,13 @@ export function ReaderSettingsSheet({
                   style={[
                     styles.stepperButton,
                     {
-                      borderColor: activeTheme.border,
+                      borderColor: layers.hairline,
                       backgroundColor: activeTheme.background,
-                      opacity: prefs.fontSize >= maxFontSize ? 0.4 : 1,
                     },
                   ]}
                 >
                   <Text style={[TYPOGRAPHY.button, { color: activeTheme.textPrimary }]}>A+</Text>
-                </Pressable>
+                </TactilePressable>
               </View>
             </View>
 
@@ -191,7 +186,7 @@ export function ReaderSettingsSheet({
               {READER_FONT_SIZES.map((size) => {
                 const selected = prefs.fontSize === size;
                 return (
-                  <Pressable
+                  <TactilePressable
                     accessibilityLabel={`Cỡ chữ ${size} điểm`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -201,13 +196,14 @@ export function ReaderSettingsSheet({
                       styles.sizeChip,
                       {
                         backgroundColor: selected ? activeTheme.accent : activeTheme.background,
-                        borderColor: selected ? activeTheme.accent : activeTheme.border,
+                        borderColor: selected ? activeTheme.accent : layers.hairline,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         TYPOGRAPHY.label,
+                        styles.tabularText,
                         {
                           color: selected
                             ? activeTheme.isDark
@@ -219,56 +215,35 @@ export function ReaderSettingsSheet({
                     >
                       {size}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </View>
           </View>
 
-          {/* Giãn dòng */}
           <View style={styles.section}>
             <Text style={[TYPOGRAPHY.label, { color: activeTheme.textMuted }]}>Giãn dòng</Text>
-            <View style={styles.lineHeightRow}>
-              {READER_LINE_HEIGHT_MULTIPLIERS.map((multiplier) => {
-                const selected = prefs.lineHeightMultiplier === multiplier;
-                return (
-                  <Pressable
-                    accessibilityLabel={`Giãn dòng ${LINE_HEIGHT_LABELS[multiplier]}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    key={String(multiplier)}
-                    onPress={() => onSelectLineHeight(multiplier)}
-                    style={[
-                      styles.lineHeightChip,
-                      {
-                        backgroundColor: selected ? activeTheme.accent : activeTheme.background,
-                        borderColor: selected ? activeTheme.accent : activeTheme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        TYPOGRAPHY.caption,
-                        {
-                          color: selected
-                            ? activeTheme.isDark
-                              ? activeTheme.background
-                              : "#FFFFFF"
-                            : activeTheme.textPrimary,
-                        },
-                      ]}
-                    >
-                      {LINE_HEIGHT_LABELS[multiplier]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <AnimatedSegmentedControl
+              accessibilityLabel="Chọn độ giãn dòng trang đọc"
+              onChange={(raw) => {
+                const parsed = Number(raw) as ReaderLineHeightMultiplier;
+                onSelectLineHeight(parsed);
+              }}
+              options={READER_LINE_HEIGHT_MULTIPLIERS.map((multiplier) => ({
+                value: String(multiplier),
+                label: LINE_HEIGHT_LABELS[multiplier],
+                accessibilityLabel: `Giãn dòng ${LINE_HEIGHT_LABELS[multiplier]}`,
+              }))}
+              styleMode={styleMode}
+              tone="amber"
+              value={String(prefs.lineHeightMultiplier)}
+            />
           </View>
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Xong tùy chỉnh trang đọc"
             accessibilityRole="button"
+            haptic="light"
             onPress={onClose}
             style={[styles.doneButton, { backgroundColor: activeTheme.accent }]}
           >
@@ -280,32 +255,22 @@ export function ReaderSettingsSheet({
             >
               Xong
             </Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+          </TactilePressable>
+    </AnimatedSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  scrim: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.52)",
+  tabularText: {
+    fontVariant: ["tabular-nums"],
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
@@ -314,7 +279,7 @@ const styles = StyleSheet.create({
   handle: {
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: RADII.full,
     alignSelf: "center",
   },
   headerRow: {
@@ -329,9 +294,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   previewCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 16,
   },
   section: {
     gap: 8,
@@ -348,7 +314,8 @@ const styles = StyleSheet.create({
   themeOption: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
@@ -360,8 +327,9 @@ const styles = StyleSheet.create({
   stepperButton: {
     minHeight: 44,
     minWidth: 54,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
@@ -373,8 +341,9 @@ const styles = StyleSheet.create({
   sizeChip: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -385,15 +354,17 @@ const styles = StyleSheet.create({
   lineHeightChip: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
   },
   doneButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,

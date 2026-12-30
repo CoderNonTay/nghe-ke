@@ -1,4 +1,4 @@
-import { BUSINESS_RULES } from "@nghe-ke/shared";
+import { BUSINESS_RULES, type PostcardArchiveItem, VIETNAM_PROVINCES } from "@nghe-ke/shared";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -9,10 +9,15 @@ import {
   Text,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import type { ApiClient } from "../../lib/api-client";
+import type { AppStorage } from "../../lib/key-value-storage";
+import { storage as defaultAppStorage } from "../../lib/storage";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { THEME_TOKENS } from "../../theme/tokens";
+import { recordPostcardArchiveItem } from "../notebook/JourneyNotebookView";
 import { SealAvatar } from "../profile/SealAvatar";
 
 export const DEFAULT_WEB_ORIGIN = "https://ngheke.vn";
@@ -23,9 +28,37 @@ export interface ShareableStory {
   readonly title: string;
   readonly place_label: string;
   readonly ward_display_name: string;
+  readonly province_code?: string;
   readonly province_name: string;
   readonly hook_preview: string;
   readonly author_name?: string;
+}
+
+export function buildPostcardArchiveItemFromStory(
+  story: ShareableStory,
+  createdAt: string = new Date().toISOString(),
+): PostcardArchiveItem {
+  const matchedProvince =
+    story.province_code !== undefined
+      ? VIETNAM_PROVINCES.find((p) => p.code === story.province_code)
+      : VIETNAM_PROVINCES.find(
+          (p) =>
+            p.name.toLowerCase() === story.province_name.trim().toLowerCase() ||
+            story.province_name.toLowerCase().includes(p.name.toLowerCase()),
+        );
+  const resolvedCode = story.province_code ?? matchedProvince?.code ?? "01";
+  const resolvedProvinceName = matchedProvince?.name ?? story.province_name;
+  const cleanQuote = story.hook_preview.replace(/\s+/g, " ").trim().slice(0, 180);
+
+  return {
+    id: `postcard-${story.id}`,
+    kind: "story",
+    title: story.title,
+    provinceCode: resolvedCode,
+    provinceName: resolvedProvinceName,
+    quote: cleanQuote.length > 0 ? cleanQuote : `${story.place_label} · ${story.ward_display_name}`,
+    createdAt,
+  };
 }
 
 /** Tạo liên kết chia sẻ công khai `/truyen/[slug]` tương thích Universal Links / App Links (S6-02). */
@@ -53,7 +86,9 @@ export interface ShareCardModalProps {
   readonly onClose: () => void;
   readonly webOrigin?: string;
   readonly apiClient?: Pick<ApiClient, "request">;
+  readonly storage?: AppStorage;
   readonly onShareEventRecorded?: (storyId: string) => void;
+  readonly onPostcardGenerated?: (item: PostcardArchiveItem) => void;
 }
 
 /**
@@ -68,7 +103,9 @@ export function ShareCardModal({
   onClose,
   webOrigin = DEFAULT_WEB_ORIGIN,
   apiClient,
+  storage = defaultAppStorage,
   onShareEventRecorded,
+  onPostcardGenerated,
 }: ShareCardModalProps) {
   const { colors, typography, isDark } = useTheme();
   const [sharing, setSharing] = useState(false);
@@ -118,14 +155,24 @@ export function ShareCardModal({
       }
 
       onShareEventRecorded?.(story.id);
+      const postcardItem = buildPostcardArchiveItemFromStory(story);
+      recordPostcardArchiveItem(postcardItem, storage);
+      onPostcardGenerated?.(postcardItem);
       setStatusMessage(
-        `Đã mở bảng chia sẻ! Bạn có thể ghé Trạm Đốm Lửa để nhận +${BUSINESS_RULES.QUEST_SHARE_CARD_REWARD} Đốm Lửa (tối đa 1 lần/ngày).`,
+        `Đã mở bảng chia sẻ & lưu vào Sổ Tay! Bạn có thể ghé Trạm Đốm Lửa để nhận +${BUSINESS_RULES.QUEST_SHARE_CARD_REWARD} Đốm Lửa (tối đa 1 lần/ngày).`,
       );
     } catch {
       setStatusMessage("Không mở được bảng chia sẻ của thiết bị lúc này.");
     } finally {
       setSharing(false);
     }
+  };
+
+  const handleArchiveOnly = () => {
+    const postcardItem = buildPostcardArchiveItemFromStory(story);
+    recordPostcardArchiveItem(postcardItem, storage);
+    onPostcardGenerated?.(postcardItem);
+    setStatusMessage("Đã lưu bưu thiếp Giấy Dó vào Sổ Tay Hành Trình.");
   };
 
   return (
@@ -150,12 +197,26 @@ export function ShareCardModal({
               backgroundColor: colors.background,
               borderColor: colors.border,
             },
+            ELEVATION.sheet,
           ]}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <Text style={[typography.heading, { color: colors.textPrimary }]}>
-            Chia sẻ thẻ truyện
-          </Text>
+          <View style={styles.sheetHeaderRow}>
+            <Text style={[typography.heading, { color: colors.textPrimary }]}>
+              Chia sẻ thẻ truyện
+            </Text>
+            <TactilePressable
+              accessibilityLabel="Đóng cửa sổ chia sẻ"
+              accessibilityRole="button"
+              onPress={onClose}
+              style={[
+                styles.closeCircleBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[typography.label, { color: colors.textPrimary }]}>✕</Text>
+            </TactilePressable>
+          </View>
 
           <View
             style={[
@@ -171,7 +232,7 @@ export function ShareCardModal({
                 numberOfLines={2}
                 style={[typography.label, { color: paperAccent, flex: 1 }]}
               >
-                📍 {story.place_label} · {story.ward_display_name},{" "}
+                {story.place_label} · {story.ward_display_name},{" "}
                 {story.province_name}
               </Text>
               <SealAvatar displayName="Nghe Kể" size={38} variant="crimson" />
@@ -228,24 +289,24 @@ export function ShareCardModal({
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable
-              accessibilityLabel="Đóng cửa sổ chia sẻ"
+            <TactilePressable
+              accessibilityLabel="Lưu bưu thiếp vào Sổ Tay"
               accessibilityRole="button"
-              onPress={onClose}
+              onPress={handleArchiveOnly}
               style={[
                 styles.secondaryButton,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.border,
+                  borderColor: colors.secondaryField,
                 },
               ]}
             >
-              <Text style={[typography.button, { color: colors.textPrimary }]}>
-                Đóng
+              <Text style={[typography.button, { color: colors.secondaryField }]}>
+                Lưu Sổ Tay
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Chia sẻ truyện qua ứng dụng khác"
               accessibilityRole="button"
               accessibilityState={{ busy: sharing, disabled: sharing }}
@@ -270,7 +331,7 @@ export function ShareCardModal({
                   Chia sẻ ngay
                 </Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       </View>
@@ -289,14 +350,15 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.55)",
+    backgroundColor: SURFACE_LAYERS.day.scrim,
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: RADII.xl,
+    borderTopRightRadius: RADII.xl,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
@@ -308,9 +370,24 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: "center",
   },
+  sheetHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  closeCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: RADII.full,
+    borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   quoteCard: {
-    borderRadius: 18,
-    borderWidth: 1.5,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 18,
     gap: 12,
   },

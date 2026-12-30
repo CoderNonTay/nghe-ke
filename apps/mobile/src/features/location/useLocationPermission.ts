@@ -1,5 +1,6 @@
 import { BUSINESS_RULES } from "@nghe-ke/shared";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import type { AppStateStatus } from "react-native";
 import { VI_STRINGS } from "../../i18n/vi";
 
 /** Thời gian tối đa (ms) một tọa độ GPS được coi là còn mới cho việc quét/mở khóa (docs/15 S3-01). */
@@ -42,6 +43,10 @@ export interface LocationProviderAdapter {
   getPermissionStatus(): Promise<LocationPermissionCheck>;
   requestWhenInUsePermission(): Promise<LocationPermissionRequestResult>;
   getCurrentPosition(options?: { readonly timeoutMs?: number }): Promise<GpsFix>;
+  /** Đọc nhanh vị trí gần nhất đã có trên OS khi tải trước cho bản đồ (không lưu lịch sử). */
+  getLastKnownPosition?(): Promise<GpsFix | null>;
+  /** Đọc vị trí cân bằng (`Accuracy.Balanced`) để định tâm bản đồ mượt và tiết kiệm pin. */
+  getBalancedPosition?(options?: { readonly timeoutMs?: number }): Promise<GpsFix>;
 }
 
 export type LocationPermissionPhase =
@@ -58,7 +63,7 @@ export interface LocationPermissionState {
   readonly phase: LocationPermissionPhase;
   readonly rationaleVisible: boolean;
   readonly blockedVisible: boolean;
-  /** Tọa độ chốt tức thời chỉ giữ trong RAM phiên quét hiện tại — KHÔNG lưu xuống đĩa hay lịch sử. */
+  /** Tọa độ chốt tức thời chỉ giữ 1 bản ghi duy nhất trong RAM — KHÔNG lưu xuống đĩa hay lịch sử (Quy tắc 5). */
   readonly fix: GpsFix | null;
   readonly message: string | null;
 }
@@ -76,13 +81,22 @@ export interface LocationPermissionControllerOptions {
   readonly maxFixAgeMs?: number;
 }
 
+export interface InitializeOnMapMountOptions {
+  readonly autoRequest?: boolean;
+}
+
 export interface LocationPermissionController {
   getState(): LocationPermissionState;
   subscribe(listener: () => void): () => void;
-  /** Chỉ gọi khi người dùng CHỦ ĐỘNG bấm nút "Quét quanh đây" (không bao giờ gọi lúc mở app). */
+  /** Xin quyền foreground một lần mỗi phiên khi mở Bản Đồ (nếu undetermined) và tải sẵn vị trí lên bản đồ 2D. */
+  initializeOnMapMount(options?: InitializeOnMapMountOptions): Promise<LocationPermissionState>;
+  /** Kiểm tra lại quyền OS (khi quay lại từ Cài đặt) và tải sẵn tọa độ nếu đã được cấp quyền. */
+  refreshPermissionStatus(): Promise<LocationPermissionState>;
+  /** Luồng xin quyền 2 bước khi người dùng chủ động bấm nút "Quét quanh đây" hoặc mở khóa thực địa. */
   startScanIntent(): Promise<LocationPermissionState>;
   /** Gọi khi người dùng bấm "Đồng ý khám phá" trong LocationRationaleSheet. */
   confirmRationale(): Promise<LocationPermissionState>;
+  openBlockedSheet(): void;
   dismissRationale(): void;
   dismissBlocked(): void;
   reset(): void;
@@ -107,6 +121,17 @@ const INITIAL_STATE: LocationPermissionState = Object.freeze({
   fix: null,
   message: null,
 });
+
+/** Ghi nhớ trong phiên (module-scope ngoài React state) để không hỏi lặp lại sau khi người dùng đã từ chối ở Bản Đồ. */
+let sessionDismissed = false;
+
+export function getMapLocationSessionDismissed(): boolean {
+  return sessionDismissed;
+}
+
+export function resetMapLocationSessionDismissed(): void {
+  sessionDismissed = false;
+}
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -157,11 +182,11 @@ class LocationTimeoutError extends Error {
 }
 
 /**
- * Máy trạng thái thuần điều khiển luồng xin quyền vị trí 2 bước (docs/15 S3-01):
- * - KHÔNG bao giờ hỏi quyền hệ điều hành lúc khởi tạo.
- * - Bước 1: hiện LocationRationaleSheet khi người dùng chủ động bấm "Quét quanh đây".
- * - Bước 2: xử lý đủ 5 nhánh `granted`, `denied`, `blocked`, `approximate`, `timeout`.
- * - Không lưu lịch sử vị trí, không ghi tọa độ vào log hay sự kiện đo lường (AGENTS.md Quy tắc 5).
+ * Máy trạng thái thuần điều khiển luồng quyền vị trí & tải sẵn tọa độ duy nhất trong RAM (docs/04, docs/09, docs/15 S3-01):
+ * - Hỗ trợ `initializeOnMapMount` xin quyền foreground một lần mỗi phiên trên Bản Đồ và tải sẵn tọa độ (lastKnown -> Balanced).
+ * - Giữ nguyên luồng 2 bước `startScanIntent` -> `LocationRationaleSheet` -> `confirmRationale` cho hành động quét/mở khóa.
+ * - Tự làm mới trạng thái khi app quay lại tiền cảnh (`AppState` `"active"`).
+ * - Không bao giờ lưu lịch sử vị trí; chỉ giữ 1 `fix` duy nhất bị ghi đè mỗi lần đọc (AGENTS.md Quy tắc 5).
  */
 export function createLocationPermissionController(
   options: LocationPermissionControllerOptions,
@@ -180,6 +205,7 @@ export function createLocationPermissionController(
 
   let state: LocationPermissionState = INITIAL_STATE;
   let consentRecordedInSession = false;
+  let preloadPromise: Promise<LocationPermissionState> | null = null;
   const listeners = new Set<() => void>();
 
   function setState(next: LocationPermissionState): LocationPermissionState {
@@ -198,12 +224,15 @@ export function createLocationPermissionController(
     try {
       await onConsentGranted("LOCATION");
     } catch {
-      // Lỗi mạng khi ghi nhận bằng chứng đồng ý không được làm gián đoạn trải nghiệm quét tại chỗ
+      // Lỗi mạng khi ghi nhận bằng chứng đồng ý không được làm gián đoạn trải nghiệm trên máy
       consentRecordedInSession = false;
     }
   }
 
-  async function readPositionWithTimeout(timeoutMs: number): Promise<GpsFix> {
+  async function readPositionWithTimeout(
+    reader: (opts?: { readonly timeoutMs?: number }) => Promise<GpsFix>,
+    timeoutMs: number,
+  ): Promise<GpsFix> {
     if (timeoutMs <= 0) {
       throw new LocationTimeoutError();
     }
@@ -215,12 +244,75 @@ export function createLocationPermissionController(
           reject(new LocationTimeoutError());
         }, timeoutMs);
       });
-      return await Promise.race([adapter.getCurrentPosition({ timeoutMs }), timeoutPromise]);
+      return await Promise.race([reader({ timeoutMs }), timeoutPromise]);
     } finally {
       if (timer !== null) {
         clearTimeout(timer);
       }
     }
+  }
+
+  async function preloadGrantedFix(): Promise<LocationPermissionState> {
+    if (preloadPromise !== null) {
+      return preloadPromise;
+    }
+
+    preloadPromise = (async () => {
+      await reportLocationConsentIfSignedIn();
+
+      if (adapter.getLastKnownPosition !== undefined) {
+        try {
+          const lastKnown = await adapter.getLastKnownPosition();
+          if (isValidGpsReading(lastKnown)) {
+            setState({
+              phase: "granted",
+              rationaleVisible: false,
+              blockedVisible: false,
+              fix: Object.freeze({ ...lastKnown }),
+              message: null,
+            });
+          }
+        } catch {
+          // Bỏ qua lỗi getLastKnownPosition để tiếp tục lấy vị trí hiện tại
+        }
+      }
+
+      try {
+        const balancedFn = adapter.getBalancedPosition;
+        const balancedReader =
+          balancedFn !== undefined
+            ? (opts?: { readonly timeoutMs?: number }) => balancedFn(opts)
+            : (opts?: { readonly timeoutMs?: number }) => adapter.getCurrentPosition(opts);
+        const current = await readPositionWithTimeout(balancedReader, totalTimeoutMs);
+        if (isValidGpsReading(current)) {
+          return setState({
+            phase: "granted",
+            rationaleVisible: false,
+            blockedVisible: false,
+            // Ghi đè duy nhất 1 latestFix trong RAM — tuyệt đối không giữ mảng lịch sử
+            fix: Object.freeze({ ...current }),
+            message: null,
+          });
+        }
+      } catch {
+        // Nếu đã có lastKnown hợp lệ thì giữ nguyên trạng thái granted
+        if (state.fix !== null) {
+          return state;
+        }
+      }
+
+      return setState({
+        phase: "granted",
+        rationaleVisible: false,
+        blockedVisible: false,
+        fix: state.fix,
+        message: null,
+      });
+    })().finally(() => {
+      preloadPromise = null;
+    });
+
+    return preloadPromise;
   }
 
   async function acquireAccurateFreshFix(): Promise<LocationPermissionState> {
@@ -246,7 +338,10 @@ export function createLocationPermissionController(
 
       let reading: GpsFix;
       try {
-        reading = await readPositionWithTimeout(remainingTotal);
+        reading = await readPositionWithTimeout(
+          (opts) => adapter.getCurrentPosition(opts),
+          remainingTotal,
+        );
       } catch {
         break;
       }
@@ -336,6 +431,107 @@ export function createLocationPermissionController(
       };
     },
 
+    async initializeOnMapMount(
+      mountOptions: InitializeOnMapMountOptions = {},
+    ): Promise<LocationPermissionState> {
+      const autoRequest = mountOptions.autoRequest ?? true;
+      const current = await adapter.getPermissionStatus();
+
+      if (current.status === "granted") {
+        return preloadGrantedFix();
+      }
+
+      if (current.status === "blocked" || (current.status === "denied" && !current.canAskAgain)) {
+        return setState({
+          phase: "blocked",
+          rationaleVisible: false,
+          blockedVisible: false,
+          fix: null,
+          message: LOCATION_MESSAGES.blocked,
+        });
+      }
+
+      if (current.status === "undetermined" && autoRequest && !sessionDismissed) {
+        sessionDismissed = true;
+        setState({
+          phase: "requesting",
+          rationaleVisible: false,
+          blockedVisible: false,
+          fix: state.fix,
+          message: null,
+        });
+
+        const perm = await adapter.requestWhenInUsePermission();
+        if (perm.status === "granted") {
+          sessionDismissed = false;
+          return preloadGrantedFix();
+        }
+        if (perm.status === "blocked" || (perm.status === "denied" && !perm.canAskAgain)) {
+          return setState({
+            phase: "blocked",
+            rationaleVisible: false,
+            blockedVisible: false,
+            fix: null,
+            message: LOCATION_MESSAGES.blocked,
+          });
+        }
+        return setState({
+          phase: "denied",
+          rationaleVisible: false,
+          blockedVisible: false,
+          fix: null,
+          message: LOCATION_MESSAGES.denied,
+        });
+      }
+
+      if (current.status === "denied") {
+        return setState({
+          phase: "denied",
+          rationaleVisible: false,
+          blockedVisible: false,
+          fix: null,
+          message: LOCATION_MESSAGES.denied,
+        });
+      }
+
+      return state;
+    },
+
+    async refreshPermissionStatus(): Promise<LocationPermissionState> {
+      const current = await adapter.getPermissionStatus();
+      if (current.status === "granted") {
+        if (state.fix !== null && isFixFresh(state.fix, now(), maxFixAgeMs)) {
+          return setState({
+            phase: "granted",
+            rationaleVisible: false,
+            blockedVisible: false,
+            fix: state.fix,
+            message: null,
+          });
+        }
+        return preloadGrantedFix();
+      }
+      if (current.status === "blocked" || (current.status === "denied" && !current.canAskAgain)) {
+        return setState({
+          phase: "blocked",
+          rationaleVisible: false,
+          blockedVisible: state.blockedVisible,
+          fix: null,
+          message: LOCATION_MESSAGES.blocked,
+        });
+      }
+      if (current.status === "denied") {
+        return setState({
+          phase: "denied",
+          rationaleVisible: false,
+          blockedVisible: false,
+          fix: null,
+          message: LOCATION_MESSAGES.denied,
+        });
+      }
+      return state;
+    },
+
     async startScanIntent(): Promise<LocationPermissionState> {
       const current = await adapter.getPermissionStatus();
 
@@ -409,6 +605,13 @@ export function createLocationPermissionController(
       return acquireAccurateFreshFix();
     },
 
+    openBlockedSheet(): void {
+      setState({
+        ...state,
+        blockedVisible: true,
+      });
+    },
+
     dismissRationale(): void {
       if (state.rationaleVisible) {
         setState({
@@ -436,16 +639,21 @@ export function createLocationPermissionController(
 
 export interface UseLocationPermissionResult {
   readonly state: LocationPermissionState;
+  readonly initializeOnMapMount: (
+    options?: InitializeOnMapMountOptions,
+  ) => Promise<LocationPermissionState>;
+  readonly refreshPermissionStatus: () => Promise<LocationPermissionState>;
   readonly startScanIntent: () => Promise<LocationPermissionState>;
   readonly confirmRationale: () => Promise<LocationPermissionState>;
+  readonly openBlockedSheet: () => void;
   readonly dismissRationale: () => void;
   readonly dismissBlocked: () => void;
   readonly reset: () => void;
 }
 
 /**
- * Hook React bọc máy trạng thái xin quyền vị trí 2 bước (S3-01).
- * Đảm bảo KHÔNG tự hỏi quyền khi component mount; chỉ kích hoạt khi gọi `startScanIntent()`.
+ * Hook React bọc máy trạng thái xin quyền vị trí, tải sẵn GPS lên bản đồ
+ * và tự lắng nghe `AppState` `"active"` để cập nhật quyền khi người dùng quay lại từ Cài đặt.
  */
 export function useLocationPermission(
   options: LocationPermissionControllerOptions,
@@ -486,22 +694,55 @@ export function useLocationPermission(
   );
 
   useEffect(() => {
+    let active = true;
+    let subscription: { remove: () => void } | null = null;
+
+    void import("react-native")
+      .then((rn) => {
+        if (!active || typeof rn.AppState?.addEventListener !== "function") return;
+        subscription = rn.AppState.addEventListener("change", (nextState: AppStateStatus) => {
+          if (nextState === "active") {
+            void controller.refreshPermissionStatus();
+          }
+        });
+      })
+      .catch(() => undefined);
+
     return () => {
+      active = false;
+      subscription?.remove();
       controller.reset();
     };
   }, [controller]);
 
   return {
     state,
+    initializeOnMapMount: controller.initializeOnMapMount,
+    refreshPermissionStatus: controller.refreshPermissionStatus,
     startScanIntent: controller.startScanIntent,
     confirmRationale: controller.confirmRationale,
+    openBlockedSheet: controller.openBlockedSheet,
     dismissRationale: controller.dismissRationale,
     dismissBlocked: controller.dismissBlocked,
     reset: controller.reset,
   };
 }
 
+interface ExpoLocationObjectLike {
+  readonly coords?: {
+    readonly latitude?: number;
+    readonly longitude?: number;
+    readonly accuracy?: number | null;
+  };
+  readonly mocked?: boolean;
+  readonly timestamp?: number;
+}
+
 interface ExpoLocationModuleLike {
+  readonly Accuracy?: {
+    readonly Balanced?: number;
+    readonly High?: number;
+  };
   getForegroundPermissionsAsync(): Promise<{
     readonly status?: string;
     readonly canAskAgain?: boolean;
@@ -510,15 +751,8 @@ interface ExpoLocationModuleLike {
     readonly status?: string;
     readonly canAskAgain?: boolean;
   }>;
-  getCurrentPositionAsync(options?: Record<string, unknown>): Promise<{
-    readonly coords?: {
-      readonly latitude?: number;
-      readonly longitude?: number;
-      readonly accuracy?: number | null;
-    };
-    readonly mocked?: boolean;
-    readonly timestamp?: number;
-  }>;
+  getLastKnownPositionAsync?(options?: Record<string, unknown>): Promise<ExpoLocationObjectLike | null>;
+  getCurrentPositionAsync(options?: Record<string, unknown>): Promise<ExpoLocationObjectLike>;
 }
 
 interface NavigatorGeolocationLike {
@@ -532,7 +766,11 @@ interface NavigatorGeolocationLike {
       readonly timestamp?: number;
     }) => void,
     error: (err: unknown) => void,
-    options?: { readonly enableHighAccuracy?: boolean; readonly timeout?: number; readonly maximumAge?: number },
+    options?: {
+      readonly enableHighAccuracy?: boolean;
+      readonly timeout?: number;
+      readonly maximumAge?: number;
+    },
   ): void;
 }
 
@@ -562,16 +800,32 @@ function mapExpoPermissionStatus(
   return { status: "denied", canAskAgain: true };
 }
 
-function loadRuntimeExpoLocation(): ExpoLocationModuleLike | null {
-  const globalRecord = globalThis as Record<string, unknown>;
-  if (typeof globalRecord.require === "function") {
-    try {
-      const moduleName = ["expo", "location"].join("-");
-      const loaded = (globalRecord.require as (name: string) => unknown)(moduleName);
-      if (isExpoLocationModuleLike(loaded)) return loaded;
-    } catch {
-      // Không có module expo-location ở môi trường hiện tại
-    }
+function toGpsFixFromExpoLocation(pos: ExpoLocationObjectLike): GpsFix {
+  const lat = pos.coords?.latitude;
+  const lng = pos.coords?.longitude;
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Error("Invalid coordinates from expo-location");
+  }
+  return {
+    lat,
+    lng,
+    accuracy_m: typeof pos.coords?.accuracy === "number" ? pos.coords.accuracy : 999,
+    is_mock: pos.mocked === true,
+    timestampMs: typeof pos.timestamp === "number" ? pos.timestamp : Date.now(),
+  };
+}
+
+async function loadRuntimeExpoLocation(): Promise<ExpoLocationModuleLike | null> {
+  try {
+    const loaded: unknown = await import("expo-location");
+    if (isExpoLocationModuleLike(loaded)) return loaded;
+    const defaultExport =
+      typeof loaded === "object" && loaded !== null && "default" in loaded
+        ? (loaded as { default: unknown }).default
+        : null;
+    if (isExpoLocationModuleLike(defaultExport)) return defaultExport;
+  } catch {
+    // Không có module native expo-location ở môi trường Node/Vitest khi chưa mock
   }
   return null;
 }
@@ -591,15 +845,54 @@ function getRuntimeNavigatorGeolocation(): NavigatorGeolocationLike | null {
 }
 
 /**
- * Tạo `LocationProviderAdapter` tự nhận diện `expo-location` (khi đã gắn trên dev-client/production)
- * hoặc `navigator.geolocation` ở runtime mà không làm hỏng bộ test Node.
+ * Tạo `LocationProviderAdapter` dùng `expo-location` thật ở runtime (hỗ trợ cả `getLastKnownPositionAsync`,
+ * `Accuracy.Balanced` để preload bản đồ và `Accuracy.High` khi mở khóa thực địa) hoặc `navigator.geolocation`.
  */
 export function createRuntimeLocationAdapter(): LocationProviderAdapter {
   let cachedGeoPermission: LocationOsPermissionStatus = "undetermined";
 
+  async function readWithExpoAccuracy(accuracyLevel: "balanced" | "high", timeoutMs?: number): Promise<GpsFix> {
+    const expoLoc = await loadRuntimeExpoLocation();
+    if (expoLoc !== null) {
+      const accuracy =
+        accuracyLevel === "balanced"
+          ? (expoLoc.Accuracy?.Balanced ?? 3)
+          : (expoLoc.Accuracy?.High ?? 5);
+      const pos = await expoLoc.getCurrentPositionAsync({ accuracy });
+      return toGpsFixFromExpoLocation(pos);
+    }
+
+    const geo = getRuntimeNavigatorGeolocation();
+    if (geo !== null) {
+      return await new Promise<GpsFix>((resolve, reject) => {
+        geo.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy_m: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 999,
+              is_mock: false,
+              timestampMs: typeof pos.timestamp === "number" ? pos.timestamp : Date.now(),
+            });
+          },
+          (err) => {
+            reject(err);
+          },
+          {
+            enableHighAccuracy: accuracyLevel === "high",
+            timeout: timeoutMs ?? LOCATION_TOTAL_TIMEOUT_MS,
+            maximumAge: accuracyLevel === "balanced" ? 15_000 : 0,
+          },
+        );
+      });
+    }
+
+    throw new Error("Location provider unavailable");
+  }
+
   return {
     async getPermissionStatus(): Promise<LocationPermissionCheck> {
-      const expoLoc = loadRuntimeExpoLocation();
+      const expoLoc = await loadRuntimeExpoLocation();
       if (expoLoc !== null) {
         const res = await expoLoc.getForegroundPermissionsAsync();
         return mapExpoPermissionStatus(res.status, res.canAskAgain);
@@ -614,7 +907,7 @@ export function createRuntimeLocationAdapter(): LocationProviderAdapter {
     },
 
     async requestWhenInUsePermission(): Promise<LocationPermissionRequestResult> {
-      const expoLoc = loadRuntimeExpoLocation();
+      const expoLoc = await loadRuntimeExpoLocation();
       if (expoLoc !== null) {
         const res = await expoLoc.requestForegroundPermissionsAsync();
         const mapped = mapExpoPermissionStatus(res.status, res.canAskAgain);
@@ -630,52 +923,26 @@ export function createRuntimeLocationAdapter(): LocationProviderAdapter {
       return { status: "denied", canAskAgain: true };
     },
 
-    async getCurrentPosition(options?: { readonly timeoutMs?: number }): Promise<GpsFix> {
-      const expoLoc = loadRuntimeExpoLocation();
-      if (expoLoc !== null) {
-        const pos = await expoLoc.getCurrentPositionAsync({
-          accuracy: 5, // Location.Accuracy.High
-        });
-        const lat = pos.coords?.latitude;
-        const lng = pos.coords?.longitude;
-        if (typeof lat !== "number" || typeof lng !== "number") {
-          throw new Error("Invalid coordinates from expo-location");
+    async getLastKnownPosition(): Promise<GpsFix | null> {
+      const expoLoc = await loadRuntimeExpoLocation();
+      if (expoLoc !== null && typeof expoLoc.getLastKnownPositionAsync === "function") {
+        const last = await expoLoc.getLastKnownPositionAsync({ maxAge: 120_000 });
+        if (last === null) return null;
+        try {
+          return toGpsFixFromExpoLocation(last);
+        } catch {
+          return null;
         }
-        return {
-          lat,
-          lng,
-          accuracy_m: typeof pos.coords?.accuracy === "number" ? pos.coords.accuracy : 999,
-          is_mock: pos.mocked === true,
-          timestampMs: typeof pos.timestamp === "number" ? pos.timestamp : Date.now(),
-        };
       }
+      return null;
+    },
 
-      const geo = getRuntimeNavigatorGeolocation();
-      if (geo !== null) {
-        return await new Promise<GpsFix>((resolve, reject) => {
-          geo.getCurrentPosition(
-            (pos) => {
-              resolve({
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude,
-                accuracy_m: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 999,
-                is_mock: false,
-                timestampMs: typeof pos.timestamp === "number" ? pos.timestamp : Date.now(),
-              });
-            },
-            (err) => {
-              reject(err);
-            },
-            {
-              enableHighAccuracy: true,
-              timeout: options?.timeoutMs ?? LOCATION_TOTAL_TIMEOUT_MS,
-              maximumAge: 0,
-            },
-          );
-        });
-      }
+    async getBalancedPosition(options?: { readonly timeoutMs?: number }): Promise<GpsFix> {
+      return readWithExpoAccuracy("balanced", options?.timeoutMs);
+    },
 
-      throw new Error("Location provider unavailable");
+    async getCurrentPosition(options?: { readonly timeoutMs?: number }): Promise<GpsFix> {
+      return readWithExpoAccuracy("high", options?.timeoutMs);
     },
   };
 }

@@ -45,8 +45,8 @@ LATEST_DAILY="$(
     | sort | tail -n 1 || true
 )"
 
-DAY_OF_WEEK="$(date -u +%u)"   # 7 = Chủ nhật
-DAY_OF_MONTH="$(date -u +%d)"  # 01 = Ngày 1 đầu tháng
+DAY_OF_WEEK="$(TZ=Asia/Ho_Chi_Minh date +%u)"   # 7 = Chủ nhật (giờ Việt Nam)
+DAY_OF_MONTH="$(TZ=Asia/Ho_Chi_Minh date +%d)"  # 01 = Ngày 1 đầu tháng (giờ Việt Nam)
 
 if [[ -n "$LATEST_DAILY" ]]; then
   if [[ "$DAY_OF_WEEK" == "7" ]]; then

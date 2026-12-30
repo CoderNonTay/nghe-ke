@@ -3,7 +3,12 @@ import {
   type ClaimQuestResponse,
   type DailyQuestsResponse,
 } from "@nghe-ke/shared";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
+import { Circle, Path, Svg } from "react-native-svg";
+import { TactilePressable } from "../../components/TactilePressable";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { useReducedMotion } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
 
 /** Ngưỡng chênh lệch so với trần ví để cảnh báo nhẹ "Túi Đốm Lửa sắp đầy" (docs/15 S3-04). */
@@ -31,7 +36,6 @@ export interface QuestItemState {
 
 /**
  * Danh mục nhiệm vụ hằng ngày được phép hiển thị ở Phase 1A (AGENTS.md Quy tắc 6, docs/15 S3-04).
- * Không bật các nhiệm vụ quảng cáo hoặc hạng mục tiền thật của Phase 1B.
  */
 export const PHASE_1A_QUESTS: readonly QuestDefinitionItem[] = [
   {
@@ -75,8 +79,7 @@ export function buildDefaultPhase1AQuestStates(): QuestItemState[] {
 }
 
 /**
- * Lọc danh sách nhiệm vụ từ server để đảm bảo Phase 1A chỉ hiển thị đúng các nhiệm vụ hợp lệ
- * (loại bỏ mọi nhiệm vụ không thuộc Phase 1A và tách riêng mốc thưởng tự động 7 ngày lên StreakBar).
+ * Lọc danh sách nhiệm vụ từ server để đảm bảo Phase 1A chỉ hiển thị đúng các nhiệm vụ hợp lệ.
  */
 export function filterPhase1AQuests(quests: readonly QuestItemState[]): QuestItemState[] {
   return quests.filter((quest) => PHASE_1A_CODE_SET.has(quest.code));
@@ -133,8 +136,7 @@ export interface AppliedClaimQuestState {
 }
 
 /**
- * Cập nhật trạng thái chuỗi 7 ngày, số dư và thông báo thưởng theo đúng hợp đồng `ClaimQuestResponse`
- * (`streak: { current_streak, target_streak, last_checkin_date }`, `bonus?: { code, reward_granted, capped }`).
+ * Cập nhật trạng thái chuỗi 7 ngày, số dư và thông báo thưởng theo đúng hợp đồng `ClaimQuestResponse`.
  */
 export function applyClaimQuestResponse(params: {
   readonly questCode: Phase1AQuestCode;
@@ -202,6 +204,15 @@ export function isDomLuaNearCap(
   return balance >= Math.max(0, cap - DOM_LUA_NEAR_CAP_THRESHOLD_DELTA);
 }
 
+/** Chuỗi tiêu đề ngọn đèn dầu theo số ngày điểm danh (0 ngày không hiển thị "đêm thứ 1"). */
+export function formatOilLampStreakTitle(streak: number): string {
+  const safe = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
+  if (safe <= 0) {
+    return "Khởi đầu đêm đầu tiên · Thắp ngọn đèn đầu";
+  }
+  return `Ngọn đèn đêm thứ ${safe}`;
+}
+
 export interface StreakBarProps {
   readonly currentStreak: number;
   readonly streakLength?: number;
@@ -209,35 +220,163 @@ export interface StreakBarProps {
 }
 
 /**
- * Thanh chuỗi điểm danh 7 ngày của Trạm Đốm Lửa (docs/15 S3-04).
+ * Thanh chuỗi điểm danh 7 ngày của Trạm Nhiệm Vụ (docs/15 S3-04):
+ * - Ngọn đèn dầu thở nhịp nhẹ qua `Animated.loop` khi `!reduceMotion`.
+ * - Chuyển về trạng thái tĩnh tương phản cao khi bật `useReducedMotion()`.
  */
 export function StreakBar({
   currentStreak,
   streakLength = BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS,
   bonusReward = BUSINESS_RULES.QUEST_STREAK_7_REWARD,
 }: StreakBarProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
+  const reduceMotion = useReducedMotion();
   const clampedStreak = Math.max(0, Math.min(streakLength, Math.floor(currentStreak)));
   const activeTextColor = isDark ? colors.background : "#FFFFFF";
   const days = Array.from({ length: streakLength }, (_, idx) => idx + 1);
+  const progressRatio =
+    streakLength > 1 ? Math.max(0, Math.min(1, (clampedStreak - 1) / (streakLength - 1))) : 0;
+
+  const hasAnimated = typeof Animated?.Value === "function";
+  const flamePulse = useRef(hasAnimated ? new Animated.Value(0.4) : null);
+
+  useEffect(() => {
+    const animValue = flamePulse.current;
+    if (!hasAnimated || !animValue) return;
+    if (reduceMotion) {
+      animValue.setValue(1);
+      return;
+    }
+
+    if (
+      typeof Animated?.loop !== "function" ||
+      typeof Animated?.sequence !== "function" ||
+      typeof Animated?.timing !== "function"
+    ) {
+      animValue.setValue(1);
+      return;
+    }
+
+    const loopAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(animValue, {
+          toValue: 1,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(animValue, {
+          toValue: 0.42,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loopAnim.start();
+    return () => {
+      loopAnim.stop?.();
+    };
+  }, [hasAnimated, reduceMotion]);
+
+  const AnimatedView = (Animated?.View ?? View) as typeof Animated.View;
+  const flameScale =
+    !reduceMotion && flamePulse.current
+      ? flamePulse.current.interpolate({
+          inputRange: [0.4, 1],
+          outputRange: [0.95, 1.12],
+        })
+      : 1;
+  const flameHaloOpacity =
+    !reduceMotion && flamePulse.current
+      ? flamePulse.current.interpolate({
+          inputRange: [0.4, 1],
+          outputRange: [0.4, 0.95],
+        })
+      : 1;
+  const isLit = clampedStreak > 0;
 
   return (
     <View
       style={[
         styles.streakCard,
+        ELEVATION.card,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderColor: isLit && reduceMotion ? colors.primaryAccessible : layers.hairline,
         },
       ]}
     >
       <View style={styles.streakHeader}>
-        <Text style={[typography.subheading, { color: colors.textPrimary }]}>
-          Chuỗi điểm danh {streakLength} ngày
-        </Text>
-        <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-          {clampedStreak}/{streakLength} ngày
-        </Text>
+        <View style={styles.oilLampCluster}>
+          <View
+            style={[
+              styles.oilLampStage,
+              {
+                backgroundColor: isLit ? layers.oilLampGlow : colors.background,
+                borderColor: isLit ? colors.primaryAccessible : layers.hairline,
+              },
+            ]}
+          >
+            <AnimatedView
+              pointerEvents="none"
+              style={[
+                styles.oilLampHalo,
+                {
+                  backgroundColor: layers.amberTint,
+                  borderColor: colors.primaryAccessible,
+                  opacity: isLit ? flameHaloOpacity : 0.25,
+                  transform: [{ scale: isLit && !reduceMotion ? flameScale : 1 }],
+                },
+              ]}
+            />
+            <Svg fill="none" height={24} viewBox="0 0 24 24" width={24}>
+              <Path
+                d="M12 3.2C14.2 6.2 15.6 8.3 15.6 10.6C15.6 12.6 14 14.2 12 14.2C10 14.2 8.4 12.6 8.4 10.6C8.4 8.3 9.8 6.2 12 3.2Z"
+                fill={isLit ? colors.primaryAccessible : "none"}
+                stroke={isLit ? colors.primaryAccessible : colors.textMuted}
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+              />
+              <Circle
+                cx="12"
+                cy="10.8"
+                fill={isLit ? activeTextColor : colors.textMuted}
+                r="1.4"
+              />
+              <Path
+                d="M7.5 16.5H16.5L15.2 20H8.8L7.5 16.5Z"
+                stroke={isLit ? colors.primaryAccessible : colors.textMuted}
+                strokeLinejoin="round"
+                strokeWidth={1.4}
+              />
+            </Svg>
+          </View>
+
+          <View style={styles.streakTitleCol}>
+            <Text style={[typography.subheading, { color: colors.textPrimary }]}>
+              {formatOilLampStreakTitle(clampedStreak)}
+            </Text>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
+              Chuỗi thắp đèn {streakLength} ngày{reduceMotion ? " · Tĩnh" : ""}
+            </Text>
+          </View>
+        </View>
+        <View
+          style={[
+            styles.streakBadge,
+            { backgroundColor: layers.amberTint, borderColor: layers.amberBorder },
+          ]}
+        >
+          <Text
+            style={[
+              typography.label,
+              styles.tabularText,
+              { color: colors.primaryAccessible },
+            ]}
+          >
+            {clampedStreak}/{streakLength} ngày
+          </Text>
+        </View>
       </View>
 
       <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -245,48 +384,73 @@ export function StreakBar({
         {bonusReward} Đốm Lửa.
       </Text>
 
-      <View style={styles.daysRow}>
-        {days.map((day) => {
-          const completed = day <= clampedStreak;
-          const isBonusDay = day === streakLength;
-          return (
-            <View
-              accessibilityLabel={`Ngày ${day}: ${completed ? "đã điểm danh" : "chưa điểm danh"}`}
-              key={day}
-              style={[
-                styles.dayPill,
-                {
-                  backgroundColor: completed ? colors.primaryAccessible : colors.background,
-                  borderColor:
-                    completed || isBonusDay ? colors.primaryAccessible : colors.border,
-                },
-              ]}
-            >
-              <Text
+      <View style={styles.daysTrackWrap}>
+        <View
+          pointerEvents="none"
+          style={[styles.daysFilamentBase, { backgroundColor: layers.hairline }]}
+        />
+        {clampedStreak > 1 ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.daysFilamentActive,
+              {
+                backgroundColor: colors.primaryAccessible,
+                width: `${Math.round(progressRatio * 100)}%`,
+              },
+            ]}
+          />
+        ) : null}
+
+        <View style={styles.daysRow}>
+          {days.map((day) => {
+            const completed = day <= clampedStreak;
+            const isBonusDay = day === streakLength;
+            return (
+              <View
+                accessibilityLabel={`Ngày ${day}: ${completed ? "đã điểm danh" : "chưa điểm danh"}`}
+                key={day}
                 style={[
-                  typography.caption,
-                  { color: completed ? activeTextColor : colors.textMuted },
-                ]}
-              >
-                N{day}
-              </Text>
-              <Text
-                style={[
-                  typography.label,
+                  styles.dayPill,
                   {
-                    color: completed
-                      ? activeTextColor
+                    backgroundColor: completed
+                      ? colors.primaryAccessible
                       : isBonusDay
-                        ? colors.primaryAccessible
-                        : colors.textPrimary,
+                        ? layers.amberTint
+                        : colors.background,
+                    borderColor:
+                      completed || isBonusDay ? colors.primaryAccessible : layers.hairline,
                   },
                 ]}
               >
-                {isBonusDay ? `+${bonusReward}` : completed ? "✓" : "•"}
-              </Text>
-            </View>
-          );
-        })}
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.tabularText,
+                    { color: completed ? activeTextColor : colors.textMuted },
+                  ]}
+                >
+                  N{day}
+                </Text>
+                <Text
+                  style={[
+                    typography.label,
+                    styles.tabularText,
+                    {
+                      color: completed
+                        ? activeTextColor
+                        : isBonusDay
+                          ? colors.primaryAccessible
+                          : colors.textPrimary,
+                    },
+                  ]}
+                >
+                  {isBonusDay ? `+${bonusReward}` : completed ? "✓" : "•"}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -307,7 +471,7 @@ export interface QuestStationProps {
 }
 
 /**
- * Màn hình Trạm Đốm Lửa — thanh chuỗi 7 ngày & nhiệm vụ hằng ngày Phase 1A (docs/15 S3-04).
+ * Màn hình Trạm Nhiệm Vụ & Đốm Lửa — thanh chuỗi 7 ngày & nhiệm vụ hằng ngày Phase 1A (docs/15 S3-04).
  */
 export function QuestStation({
   balance,
@@ -322,54 +486,78 @@ export function QuestStation({
   onOpenSignIn,
   onOpenPassport,
 }: QuestStationProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
   const visibleQuests = filterPhase1AQuests(quests);
   const nearCap = isDomLuaNearCap(balance, cap);
   const isAtCap = balance >= cap;
+  const balancePct = cap > 0 ? Math.max(0, Math.min(100, Math.round((balance / cap) * 100))) : 0;
 
   return (
     <View style={styles.container}>
       <View
         style={[
           styles.walletCard,
+          ELEVATION.card,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
+            borderColor: layers.hairline,
           },
         ]}
       >
         <View style={styles.walletHeader}>
           <View style={styles.walletMeta}>
             <Text style={[typography.label, { color: colors.textMuted }]}>Túi Đốm Lửa hiện có</Text>
-            <Text style={[typography.storyTitle, { color: colors.primaryAccessible }]}>
+            <Text
+              style={[
+                typography.storyTitle,
+                styles.tabularText,
+                { color: colors.primaryAccessible },
+              ]}
+            >
               {balance} / {cap} Đốm Lửa
             </Text>
           </View>
 
           {onOpenPassport !== undefined ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Xem Hộ chiếu Vùng Đất 34 tỉnh thành"
               accessibilityRole="button"
               onPress={onOpenPassport}
               style={[
                 styles.passportChip,
                 {
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
+                  borderColor: layers.amberBorder,
+                  backgroundColor: layers.amberTint,
                 },
               ]}
             >
               <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                 Hộ chiếu 34 tỉnh
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
 
+        <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: cap, now: balance }}
+          style={[styles.walletMeterTrack, { backgroundColor: layers.hairline }]}
+        >
+          <View
+            style={[
+              styles.walletMeterFill,
+              {
+                width: `${balancePct}%`,
+                backgroundColor: colors.primaryAccessible,
+              },
+            ]}
+          />
+        </View>
+
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Mỗi lượt mở khóa từ xa cần {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa. Mở khóa thực địa
-          bằng GPS luôn miễn phí.
+          Mỗi lượt mở khóa từ xa cần {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa. Mở khóa thực địa bằng GPS luôn miễn phí.
         </Text>
 
         {nearCap ? (
@@ -378,8 +566,8 @@ export function QuestStation({
             style={[
               styles.nearCapBanner,
               {
-                backgroundColor: colors.background,
-                borderColor: colors.primaryAccessible,
+                backgroundColor: layers.amberTint,
+                borderColor: layers.amberBorder,
               },
             ]}
           >
@@ -401,23 +589,24 @@ export function QuestStation({
         <View
           style={[
             styles.guestPrompt,
+            ELEVATION.card,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.border,
+              borderColor: layers.hairline,
             },
           ]}
         >
           <Text style={[typography.body, { color: colors.textMuted }]}>
             Đăng nhập để tích lũy Đốm Lửa và lưu chuỗi điểm danh hằng ngày của bạn.
           </Text>
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Đăng nhập để nhận Đốm Lửa"
             accessibilityRole="button"
             onPress={onOpenSignIn}
             style={[styles.claimButton, { backgroundColor: colors.primaryAccessible }]}
           >
             <Text style={[typography.button, { color: primaryButtonTextColor }]}>Đăng nhập</Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       ) : null}
 
@@ -427,8 +616,8 @@ export function QuestStation({
           style={[
             styles.feedbackBox,
             {
-              backgroundColor: colors.surface,
-              borderColor: colors.secondaryField,
+              backgroundColor: layers.jadeTint,
+              borderColor: layers.jadeBorder,
             },
           ]}
         >
@@ -453,27 +642,50 @@ export function QuestStation({
               key={quest.code}
               style={[
                 styles.questRow,
+                ELEVATION.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.border,
+                  borderColor: quest.claimedToday ? layers.jadeBorder : layers.hairline,
                 },
               ]}
             >
               <View style={styles.questInfo}>
                 <View style={styles.questTitleRow}>
-                  <Text style={[typography.bodySemiBold, { color: colors.textPrimary }]}>
+                  <Text
+                    style={[typography.bodySemiBold, styles.flexShrink, { color: colors.textPrimary }]}
+                  >
                     {quest.title}
                   </Text>
-                  <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-                    +{quest.rewardDomLua} Đốm Lửa
-                  </Text>
+                  <View
+                    style={[
+                      styles.rewardPill,
+                      {
+                        backgroundColor: quest.claimedToday ? layers.jadeTint : layers.amberTint,
+                        borderColor: quest.claimedToday ? layers.jadeBorder : layers.amberBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        typography.caption,
+                        styles.tabularText,
+                        {
+                          color: quest.claimedToday
+                            ? colors.secondaryField
+                            : colors.primaryAccessible,
+                        },
+                      ]}
+                    >
+                      +{quest.rewardDomLua} Đốm Lửa
+                    </Text>
+                  </View>
                 </View>
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   {quest.description}
                 </Text>
               </View>
 
-              <Pressable
+              <TactilePressable
                 accessibilityLabel={
                   quest.claimedToday
                     ? `${quest.title}: đã nhận thưởng`
@@ -489,17 +701,16 @@ export function QuestStation({
                   styles.claimButton,
                   {
                     backgroundColor: quest.claimedToday
-                      ? colors.background
+                      ? layers.jadeTint
                       : canClaim
                         ? colors.primaryAccessible
                         : colors.background,
                     borderColor: quest.claimedToday
-                      ? colors.secondaryField
+                      ? layers.jadeBorder
                       : canClaim
                         ? colors.primaryAccessible
-                        : colors.border,
+                        : layers.hairline,
                     borderWidth: 1,
-                    opacity: !canClaim && !quest.claimedToday ? 0.6 : 1,
                   },
                 ]}
               >
@@ -525,7 +736,7 @@ export function QuestStation({
                         : "Chưa xong"}
                   </Text>
                 )}
-              </Pressable>
+              </TactilePressable>
             </View>
           );
         })}
@@ -536,13 +747,20 @@ export function QuestStation({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 16,
+    gap: 14,
+  },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
+  },
+  flexShrink: {
+    flexShrink: 1,
   },
   walletCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    gap: 10,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 18,
+    gap: 12,
   },
   walletHeader: {
     flexDirection: "row",
@@ -554,24 +772,36 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  walletMeterTrack: {
+    height: 6,
+    borderRadius: RADII.full,
+    overflow: "hidden",
+  },
+  walletMeterFill: {
+    height: "100%",
+    borderRadius: RADII.full,
+  },
   passportChip: {
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   nearCapBanner: {
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 12,
     gap: 4,
   },
   streakCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 18,
     gap: 10,
   },
   streakHeader: {
@@ -580,30 +810,88 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  oilLampCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  oilLampStage: {
+    width: 42,
+    height: 42,
+    borderRadius: RADII.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  oilLampHalo: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    bottom: -3,
+    left: -3,
+    borderRadius: RADII.full,
+    borderWidth: 1,
+  },
+  streakTitleCol: {
+    flex: 1,
+    gap: 1,
+  },
+  streakBadge: {
+    borderRadius: RADII.full,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  daysTrackWrap: {
+    position: "relative",
+    marginTop: 4,
+    justifyContent: "center",
+  },
+  daysFilamentBase: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    top: "50%",
+    height: 2,
+    borderRadius: RADII.full,
+    marginTop: -1,
+  },
+  daysFilamentActive: {
+    position: "absolute",
+    left: 16,
+    top: "50%",
+    height: 2,
+    borderRadius: RADII.full,
+    marginTop: -1,
+  },
   daysRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 6,
-    marginTop: 2,
   },
   dayPill: {
     flex: 1,
     minHeight: 54,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADII.sm,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 6,
     gap: 2,
   },
   guestPrompt: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 16,
     gap: 10,
   },
   feedbackBox: {
-    borderRadius: 12,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 12,
   },
@@ -611,9 +899,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   questRow: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 16,
     gap: 12,
   },
   questInfo: {
@@ -624,12 +913,18 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
-    flexWrap: "wrap",
+  },
+  rewardPill: {
+    borderRadius: RADII.full,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   claimButton: {
     minHeight: 44,
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    paddingHorizontal: 18,
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start",

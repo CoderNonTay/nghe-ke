@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
+import { RADII } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import { MAP_SORT_OPTIONS, type MapQuerySort } from "./useMapFilters";
@@ -10,7 +12,7 @@ export interface SortToggleProps {
 }
 
 /**
- * Nút chuyển sắp xếp truyện trên bản đồ: "Hot nhất" / "Mới nhất" (docs/15 S2-05).
+ * Nút chuyển sắp xếp truyện trên bản đồ: "Hot nhất" / "Mới nhất" (Cartographic Editorial Monograph).
  */
 export function SortToggle({ value, mapStyleMode = "night", onChange }: SortToggleProps) {
   const palette = mapStyleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
@@ -22,7 +24,7 @@ export function SortToggle({ value, mapStyleMode = "night", onChange }: SortTogg
       style={[
         styles.wrapper,
         {
-          backgroundColor: palette.surface,
+          backgroundColor: palette.background,
           borderColor: palette.border,
         },
       ]}
@@ -30,7 +32,7 @@ export function SortToggle({ value, mapStyleMode = "night", onChange }: SortTogg
       {MAP_SORT_OPTIONS.map((option) => {
         const selected = value === option.value;
         return (
-          <Pressable
+          <TactilePressable
             accessibilityLabel={`Sắp xếp theo ${option.label}`}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
@@ -44,14 +46,15 @@ export function SortToggle({ value, mapStyleMode = "night", onChange }: SortTogg
             ]}
           >
             <Text
+              numberOfLines={1}
               style={[
-                TYPOGRAPHY.label,
+                TYPOGRAPHY.caption,
                 { color: selected ? activeTextColor : palette.textPrimary },
               ]}
             >
               {option.label}
             </Text>
-          </Pressable>
+          </TactilePressable>
         );
       })}
     </View>
@@ -61,17 +64,20 @@ export function SortToggle({ value, mapStyleMode = "night", onChange }: SortTogg
 const styles = StyleSheet.create({
   wrapper: {
     flexDirection: "row",
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     padding: 3,
     gap: 4,
     alignSelf: "flex-start",
   },
   option: {
-    minHeight: 44,
-    minWidth: 92,
-    borderRadius: 9,
-    paddingHorizontal: 12,
+    minHeight: 34,
+    minWidth: 74,
+    flexShrink: 0,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    paddingHorizontal: 10,
     alignItems: "center",
     justifyContent: "center",
   },

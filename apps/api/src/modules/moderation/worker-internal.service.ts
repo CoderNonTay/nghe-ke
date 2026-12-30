@@ -23,7 +23,11 @@ import {
 } from "@nghe-ke/shared";
 import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
 import { CLOCK_TOKEN, type HttpRequestLike, SQL_EXECUTOR } from "../../common/db.tokens.js";
-import { ModerationDecisionService } from "./moderation-decision.service.js";
+import { parsePendingRevision } from "../stories/story-write.service.js";
+import {
+  type CommittedModerationDecision,
+  ModerationDecisionService,
+} from "./moderation-decision.service.js";
 
 const WORKER_RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_WORKER_RATE_LIMIT_PER_MINUTE = 120;
@@ -241,9 +245,13 @@ export class WorkerInternalService {
                 SELECT j.id
                   FROM moderation_jobs j
                   JOIN stories s ON s.id = j.story_id
+                  JOIN story_bodies b ON b.story_id = s.id
                  WHERE j.attempts < $3::int
                    AND j.human_final_verdict IS NULL
-                   AND s.status = 'PENDING_MODERATION'
+                   AND (
+                         s.status = 'PENDING_MODERATION'
+                      OR (s.status = 'PUBLISHED' AND b.pending_revision_json IS NOT NULL)
+                   )
                    AND (
                          j.job_status = 'QUEUED'
                       OR (j.job_status = 'LEASED' AND j.lease_until < $4::timestamptz)
@@ -269,9 +277,11 @@ export class WorkerInternalService {
         const detailRes = await tx.query<{
           job_id: string;
           story_id: string;
+          story_status: string;
           attempts: number;
           title: string;
           body: string;
+          pending_revision_json: unknown;
           word_count: number;
           province_name: string;
           ward_display_name: string;
@@ -285,9 +295,11 @@ export class WorkerInternalService {
         }>(
           `SELECT j.id AS job_id,
                   j.story_id,
+                  s.status AS story_status,
                   j.attempts,
                   s.title,
                   b.full_body_content AS body,
+                  b.pending_revision_json,
                   s.word_count,
                   p.name AS province_name,
                   s.ward_display_name,
@@ -318,21 +330,23 @@ export class WorkerInternalService {
 
         for (const row of detailRes.rows) {
           const { pasteRatio, composeMinutes } = extractTelemetryNumbers(row.editor_telemetry);
+          const pending =
+            row.story_status === "PUBLISHED" ? parsePendingRevision(row.pending_revision_json) : null;
           jobs.push(
             LeasedModerationJobSchema.parse({
               job_id: row.job_id,
               story_id: row.story_id,
               attempts: row.attempts,
               input: {
-                title: row.title,
-                body: row.body,
-                word_count: row.word_count,
+                title: pending?.title ?? row.title,
+                body: pending?.body_content ?? row.body,
+                word_count: pending?.word_count ?? row.word_count,
                 province_name: row.province_name,
-                ward_display_name: row.ward_display_name,
+                ward_display_name: pending?.ward_display_name ?? row.ward_display_name,
                 location_type: row.location_type,
-                origin_declaration: row.origin_declaration,
-                category: row.category,
-                source_note: row.source_note,
+                origin_declaration: pending?.origin_declaration ?? row.origin_declaration,
+                category: pending?.category ?? row.category,
+                source_note: pending ? pending.source_note : row.source_note,
                 telemetry: {
                   paste_ratio: pasteRatio,
                   compose_minutes: composeMinutes,
@@ -480,7 +494,7 @@ export class WorkerInternalService {
       jobId: string;
       storyId: string;
       maxSimilarity: number | null;
-      outcome?: Awaited<ReturnType<ModerationDecisionService["applyModerationScores"]>>;
+      committed?: CommittedModerationDecision;
     }> => {
       const res = await tx.query<{
         job_id: string;
@@ -491,6 +505,7 @@ export class WorkerInternalService {
         max_similarity: number | null;
         human_final_verdict: string | null;
         story_status: string;
+        has_pending_revision: boolean;
       }>(
         `SELECT j.id AS job_id,
                 j.story_id,
@@ -499,9 +514,11 @@ export class WorkerInternalService {
                 j.lease_until,
                 j.max_similarity,
                 j.human_final_verdict,
-                s.status AS story_status
+                s.status AS story_status,
+                (b.pending_revision_json IS NOT NULL) AS has_pending_revision
            FROM moderation_jobs j
            JOIN stories s ON s.id = j.story_id
+           JOIN story_bodies b ON b.story_id = s.id
           WHERE j.id = $1::uuid
           FOR UPDATE OF j, s`,
         [body.job_id],
@@ -513,12 +530,15 @@ export class WorkerInternalService {
 
       const leaseUntilMs = row.lease_until ? new Date(row.lease_until).getTime() : Number.NaN;
       const leaseExpired = !Number.isFinite(leaseUntilMs) || leaseUntilMs < now.getTime();
+      const isModeratableStory =
+        row.story_status === "PENDING_MODERATION" ||
+        (row.story_status === "PUBLISHED" && row.has_pending_revision);
       if (
         row.job_status !== "LEASED" ||
         row.leased_by !== body.worker_id ||
         leaseExpired ||
         row.human_final_verdict !== null ||
-        row.story_status !== "PENDING_MODERATION"
+        !isModeratableStory
       ) {
         throw new ConflictException(
           "Quyền nhận khoán việc kiểm duyệt đã hết hạn, thuộc về worker khác hoặc đã được xử lý.",
@@ -530,26 +550,30 @@ export class WorkerInternalService {
           ? null
           : clampUnitInterval(Number(row.max_similarity));
 
-      // Khi dùng ModerationDecisionService thật, tái sử dụng ngay transaction `tx` đang khóa dòng (tránh deadlock & TOCTOU).
+      // Khi dùng ModerationDecisionService thật, tái sử dụng ngay transaction `tx` đang khóa dòng (tránh deadlock & TOCTOU),
+      // rồi kích hoạt `notifyPublishedAfterCommit` SAU KHI transaction commit để giữ nguyên `mapRefresh` & `webRevalidate`.
       if (this.decisionService instanceof ModerationDecisionService) {
-        const txDecisionService = new ModerationDecisionService(tx, this.clock);
-        const outcome = await txDecisionService.applyModerationScores({
+        const committed = await this.decisionService.applyModerationScoresInTx(tx, {
           jobId: row.job_id,
           aiModel: body.ai_model,
           scores: body.scores,
           maxSimilarity,
           isFallback: false,
           expectedLeasedBy: body.worker_id,
+          workerTierFlags: body.tier_flags,
         });
-        return { jobId: row.job_id, storyId: row.story_id, maxSimilarity, outcome };
+        return { jobId: row.job_id, storyId: row.story_id, maxSimilarity, committed };
       }
 
       return { jobId: row.job_id, storyId: row.story_id, maxSimilarity };
     };
 
     const txResult = await this.db.transaction(applyInSingleTransaction);
+    if (txResult.committed && this.decisionService instanceof ModerationDecisionService) {
+      this.decisionService.notifyPublishedAfterCommit(txResult.committed);
+    }
     const outcome =
-      txResult.outcome ??
+      txResult.committed?.outcome ??
       (await this.decisionService.applyModerationScores({
         jobId: txResult.jobId,
         aiModel: body.ai_model,
@@ -557,6 +581,7 @@ export class WorkerInternalService {
         maxSimilarity: txResult.maxSimilarity,
         isFallback: false,
         expectedLeasedBy: body.worker_id,
+        workerTierFlags: body.tier_flags,
       }));
 
     if (body.prompt_tokens !== undefined) {

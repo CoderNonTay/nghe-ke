@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import { SPRING_CONFIGS, useReducedMotion } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
 import { requireAuth } from "../auth/requireAuth";
 
@@ -15,9 +18,9 @@ export interface ReactionOption {
 
 /** Ba biểu cảm chuẩn của Nghe Kể theo docs/07 mục 3.3 & bảng `story_reactions`. */
 export const REACTION_OPTIONS: readonly ReactionOption[] = [
-  { type: "CAPTIVATING", icon: "🔥", label: "Cuốn hút" },
-  { type: "NOSTALGIC", icon: "🏮", label: "Hoài niệm" },
-  { type: "CHILLING", icon: "🕯️", label: "Nổi da gà" },
+  { type: "CAPTIVATING", icon: "flame", label: "Cuốn hút" },
+  { type: "NOSTALGIC", icon: "lantern", label: "Hoài niệm" },
+  { type: "CHILLING", icon: "candle", label: "Nổi da gà" },
 ] as const;
 
 export interface OptimisticReactionTransition {
@@ -59,6 +62,140 @@ export function computeOptimisticReaction(
   };
 }
 
+function ReactionLacquerGlyph({
+  type,
+  color,
+  filled,
+}: {
+  readonly type: ReactionType;
+  readonly color: string;
+  readonly filled: boolean;
+}) {
+  const reduceMotion = useReducedMotion();
+  const hasAnimated = typeof Animated?.Value === "function";
+  const popScale = useRef(hasAnimated ? new Animated.Value(1) : null);
+  const prevFilledRef = useRef(filled);
+
+  useEffect(() => {
+    const becameFilled = filled && !prevFilledRef.current;
+    prevFilledRef.current = filled;
+    if (
+      becameFilled &&
+      hasAnimated &&
+      popScale.current &&
+      !reduceMotion &&
+      typeof Animated?.spring === "function"
+    ) {
+      popScale.current.setValue(0.72);
+      Animated.spring(popScale.current, {
+        toValue: 1,
+        ...SPRING_CONFIGS.vitaBouncy,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [filled, hasAnimated, reduceMotion]);
+
+  const AnimatedView = (Animated?.View ?? View) as typeof Animated.View;
+  const popStyle =
+    hasAnimated && !reduceMotion && popScale.current
+      ? { transform: [{ scale: popScale.current }] }
+      : null;
+
+  if (type === "CAPTIVATING") {
+    return (
+      <AnimatedView style={[glyphStyles.box, popStyle]}>
+        <View
+          style={[
+            glyphStyles.flameDiamond,
+            {
+              borderColor: color,
+              backgroundColor: filled ? color : "transparent",
+            },
+          ]}
+        />
+      </AnimatedView>
+    );
+  }
+  if (type === "NOSTALGIC") {
+    return (
+      <AnimatedView style={[glyphStyles.box, popStyle]}>
+        <View style={[glyphStyles.lanternCap, { backgroundColor: color }]} />
+        <View
+          style={[
+            glyphStyles.lanternBody,
+            {
+              borderColor: color,
+              backgroundColor: filled ? color : "transparent",
+            },
+          ]}
+        />
+      </AnimatedView>
+    );
+  }
+  return (
+    <AnimatedView style={[glyphStyles.box, popStyle]}>
+      <View
+        style={[
+          glyphStyles.candleTip,
+          {
+            borderColor: color,
+            backgroundColor: filled ? color : "transparent",
+          },
+        ]}
+      />
+      <View
+        style={[
+          glyphStyles.candleBody,
+          {
+            borderColor: color,
+            backgroundColor: filled ? color : "transparent",
+          },
+        ]}
+      />
+    </AnimatedView>
+  );
+}
+
+const glyphStyles = StyleSheet.create({
+  box: {
+    width: 14,
+    height: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 1,
+  },
+  flameDiamond: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+    borderWidth: 1.5,
+    transform: [{ rotate: "45deg" }],
+  },
+  lanternCap: {
+    width: 6,
+    height: 1.5,
+    borderRadius: 1,
+  },
+  lanternBody: {
+    width: 9,
+    height: 8,
+    borderRadius: 3,
+    borderWidth: 1.5,
+  },
+  candleTip: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    borderWidth: 1.3,
+  },
+  candleBody: {
+    width: 5,
+    height: 7,
+    borderRadius: 1.5,
+    borderWidth: 1.4,
+  },
+});
+
 export interface ReactionBarProps {
   readonly storyId: string;
   readonly initialReaction: ReactionType | null;
@@ -78,8 +215,7 @@ export interface ReactionBarProps {
 }
 
 /**
- * Dải 3 biểu cảm một chạm với cập nhật lạc quan và tự hoàn tác khi lỗi mạng (docs/15 S5-02).
- * Vùng chạm tối thiểu 44pt, tôn trọng cỡ chữ hệ thống và tương phản WCAG AA.
+ * Dải 3 biểu cảm một chạm với biểu tượng hình học sơn mài (0 emoji), cập nhật lạc quan và tự hoàn tác khi lỗi mạng (docs/15 S5-02).
  */
 export function ReactionBar({
   storyId,
@@ -92,7 +228,8 @@ export function ReactionBar({
   disabled = false,
   compact = false,
 }: ReactionBarProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const [selected, setSelected] = useState<ReactionType | null>(initialReaction);
   const [count, setCount] = useState<number>(Math.max(0, initialCount));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -147,7 +284,6 @@ export function ReactionBar({
       }
     } catch (error) {
       if (requestSeqRef.current !== reqId) return;
-      // Hoàn tác trạng thái lạc quan khi máy chủ hoặc mạng báo lỗi
       setSelected(prevReaction);
       setCount(prevCount);
       onReactionChange?.(prevReaction, prevCount);
@@ -171,43 +307,47 @@ export function ReactionBar({
           const isSelected = selected === option.type;
           const isMystery = option.type === "CHILLING";
           const activeBg = isMystery ? colors.alertMystery : colors.primaryAccessible;
+          const glyphColor = isSelected
+            ? activeTextColor
+            : isMystery
+              ? colors.alertMystery
+              : colors.primaryAccessible;
 
           return (
-            <Pressable
+            <TactilePressable
               accessibilityLabel={`${option.label}${isSelected ? ", đã chọn" : ""}`}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected, disabled }}
               disabled={disabled}
+              haptic="selection"
               key={option.type}
               onPress={() => handlePress(option.type)}
               style={[
                 styles.chip,
                 compact ? styles.chipCompact : null,
                 {
-                  backgroundColor: isSelected ? activeBg : colors.surface,
-                  borderColor: isSelected ? activeBg : colors.border,
+                  backgroundColor: isSelected ? activeBg : colors.background,
+                  borderColor: isSelected ? activeBg : layers.hairline,
                   opacity: disabled ? 0.55 : 1,
                 },
               ]}
             >
-              <Text style={typography.label}>
-                {option.icon}{" "}
-                <Text
-                  style={[
-                    typography.label,
-                    { color: isSelected ? activeTextColor : colors.textPrimary },
-                  ]}
-                >
-                  {option.label}
-                </Text>
+              <ReactionLacquerGlyph color={glyphColor} filled={isSelected} type={option.type} />
+              <Text
+                style={[
+                  typography.label,
+                  { color: isSelected ? activeTextColor : colors.textPrimary },
+                ]}
+              >
+                {option.label}
               </Text>
-            </Pressable>
+            </TactilePressable>
           );
         })}
       </View>
 
       <View style={styles.metaRow}>
-        <Text style={[typography.caption, { color: colors.textMuted }]}>
+        <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
           {count} lượt đồng cảm
         </Text>
       </View>
@@ -235,11 +375,14 @@ const styles = StyleSheet.create({
   },
   chip: {
     minHeight: 44,
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 14,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
   },
   chipCompact: {
     paddingHorizontal: 12,
@@ -247,5 +390,8 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
   },
 });

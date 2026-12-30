@@ -50,6 +50,7 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
+ENV NODE_OPTIONS="--max-old-space-size=448"
 
 RUN addgroup -g 1001 -S ngheke \
     && adduser -u 1001 -S -G ngheke ngheke

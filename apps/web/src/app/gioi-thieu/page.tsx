@@ -17,7 +17,7 @@ export default function AboutPage() {
   const hasMau21Badge = Boolean(config.mau21BadgeUrl || config.mau21RegNumber);
 
   return (
-    <main style={{ maxWidth: 860, margin: "0 auto", padding: "36px 20px 80px" }}>
+    <main id="main-content" style={{ maxWidth: 860, margin: "0 auto", padding: "36px 20px 80px" }}>
       <p style={{ margin: "0 0 16px", fontSize: 14 }}>
         <a href="/">← Quay về trang chủ Nghe Kể</a>
       </p>

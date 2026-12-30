@@ -13,6 +13,8 @@
       "!!**/dist",
       "!!**/.next",
       "!!**/.tmp",
+      "!!**/public/vendor",
+      "!!**/public/maps",
       "!!docs",
       "!!pnpm-lock.yaml",
       "!!workers/moderator/golden",

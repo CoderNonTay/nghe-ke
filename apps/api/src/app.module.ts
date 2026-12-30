@@ -38,6 +38,7 @@ import { AdminTotpGuard, AdminTotpService } from "./modules/admin/admin-totp.gua
 import { AdminMetricsController } from "./modules/analytics/admin-metrics.controller.js";
 import { AnalyticsController } from "./modules/analytics/analytics.controller.js";
 import { AnalyticsService } from "./modules/analytics/analytics.service.js";
+import { AudioModule } from "./modules/audio/audio.module.js";
 import { AuthController } from "./modules/auth/auth.controller.js";
 import { AuthService } from "./modules/auth/auth.service.js";
 import { JwtActorResolver } from "./modules/auth/jwt-actor.resolver.js";
@@ -222,7 +223,7 @@ function createRuntimeSqlExecutor(): TaggedSqlExecutor {
   ],
 })
 export class CoreRuntimeModule implements OnApplicationShutdown {
-  constructor(@Inject(SQL_EXECUTOR) private readonly db: TaggedSqlExecutor) {}
+  constructor(@Inject(SQL_EXECUTOR) private readonly db: TaggedSqlExecutor) { }
 
   async onApplicationShutdown(): Promise<void> {
     if (typeof this.db.close === "function") {
@@ -236,7 +237,7 @@ export class HealthController {
   constructor(
     @Optional() @Inject(SQL_EXECUTOR) private readonly db?: TaggedSqlExecutor,
     @Optional() @Inject(WorkerInternalService) private readonly workerInternal?: WorkerInternalService,
-  ) {}
+  ) { }
 
   @Get("/health")
   async getHealth() {
@@ -286,7 +287,7 @@ export class HealthController {
   ],
   exports: [AuthService, PhoneVerificationService],
 })
-export class AuthModule {}
+export class AuthModule { }
 
 @Module({
   controllers: [
@@ -300,21 +301,21 @@ export class AuthModule {}
   providers: [MeService, ConsentService, AccountDeletionService],
   exports: [MeService, ConsentService, AccountDeletionService],
 })
-export class UsersModule {}
+export class UsersModule { }
 
 @Module({
   controllers: [AuthorStoriesController, StoryReadController, ReadingProgressController],
   providers: [StoryWriteService, StoryReadService, ReadingProgressService],
   exports: [StoryWriteService, StoryReadService, ReadingProgressService],
 })
-export class StoriesModule {}
+export class StoriesModule { }
 
 @Module({
   controllers: [MapController],
   providers: [MapService],
   exports: [MapService],
 })
-export class GeoModule {}
+export class GeoModule { }
 
 @Module({
   controllers: [UnlockController, PocketController],
@@ -327,19 +328,19 @@ export class GeoModule {}
   ],
   exports: [LocationTrustService, ScanService, GpsUnlockService, RemoteUnlockService, PocketService],
 })
-export class UnlockModule {}
+export class UnlockModule { }
 
 @Module({
   controllers: [WalletController],
 })
-export class WalletModule {}
+export class WalletModule { }
 
 @Module({
   controllers: [QuestsController, ShareRewardController],
   providers: [QuestsService],
   exports: [QuestsService],
 })
-export class QuestsModule {}
+export class QuestsModule { }
 
 @Module({
   controllers: [
@@ -354,7 +355,7 @@ export class QuestsModule {}
   providers: [FeedService, TrendingJob, SocialService, CommentsService, ReportsService],
   exports: [FeedService, TrendingJob, SocialService, CommentsService, ReportsService],
 })
-export class SocialModule {}
+export class SocialModule { }
 
 @Module({
   controllers: [WorkerInternalController],
@@ -372,7 +373,7 @@ export class SocialModule {}
     WorkerInternalService,
   ],
 })
-export class ModerationModule {}
+export class ModerationModule { }
 
 @Module({
   imports: [ModerationModule, SocialModule],
@@ -383,14 +384,14 @@ export class ModerationModule {}
     AdminUsersController,
   ],
 })
-export class AdminModule {}
+export class AdminModule { }
 
 @Module({
   controllers: [AnalyticsController, AdminMetricsController],
   providers: [AnalyticsService],
   exports: [AnalyticsService],
 })
-export class AnalyticsModule {}
+export class AnalyticsModule { }
 
 @Module({
   imports: [
@@ -406,7 +407,8 @@ export class AnalyticsModule {}
     ModerationModule,
     AdminModule,
     AnalyticsModule,
+    AudioModule,
   ],
   controllers: [HealthController],
 })
-export class AppModule {}
+export class AppModule { }

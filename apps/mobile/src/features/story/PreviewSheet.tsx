@@ -1,13 +1,29 @@
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
+import { BreathingPulseDot } from "../../components/BreathingPulseDot";
+import { PerspectiveCard3D } from "../../components/PerspectiveCard3D";
+import { TactilePressable } from "../../components/TactilePressable";
+import {
+  resolveCategoryAccent,
+  resolveRegionCodeMonogram,
+} from "../../lib/story-artwork";
+import {
+  ELEVATION,
+  HAIRLINE_WIDTH,
+  LT_AUDIO_ENABLED,
+  MONOGRAPH_METRICS,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
+import { StoryAudioPlayerCard } from "../audio";
 import { FadeOverlay } from "./FadeOverlay";
 import { UnlockGate } from "./UnlockGate";
 import {
@@ -15,8 +31,8 @@ import {
   computeDistanceToStory,
   formatReadingTime,
   getAuthorDisplayName,
-  getCategoryBadgeLabel,
-  getOriginBadgeLabel,
+  getCategoryEditorialLabel,
+  getOriginEditorialLabel,
   READER_THEMES,
   type StoryPreview,
   shouldFetchFullStory,
@@ -39,9 +55,9 @@ export interface PreviewSheetProps {
 }
 
 /**
- * Ngăn kéo đọc thử 20% trượt lên khi chạm vào ghim trên bản đồ (docs/07 mục 3.2, docs/15 S2-04).
+ * Ngăn kéo đọc thử 20% Editorial Monograph (0 ảnh AI `.webp`, 0 emoji):
  * - Chỉ nhận dữ liệu từ `/preview`, tuyệt đối không gọi `/full` trước khi mở khóa.
- * - Hiện tiêu đề, vùng đất, nhãn nguồn gốc, khoảng cách tính trên máy, đoạn đọc thử có lớp mờ 3 dòng cuối và cổng mở khóa Phase 1A.
+ * - Hiện monogram vùng đất, danh mục, nhãn nguồn gốc, khoảng cách tính trên máy, đoạn đọc thử có lớp mờ và cổng mở khóa Phase 1A.
  */
 export function PreviewSheet({
   visible,
@@ -57,7 +73,8 @@ export function PreviewSheet({
   onUnlockDomLua,
   onPressAuthor,
 }: PreviewSheetProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const readerThemeSpec = isDark ? READER_THEMES.dem_khuya : READER_THEMES.giay_do;
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
@@ -71,41 +88,38 @@ export function PreviewSheet({
           preview.unlock_radius_m,
         )
       : null;
+  const categoryAccent =
+    preview !== null ? resolveCategoryAccent(preview.category, mode) : colors.primaryAccessible;
+  const regionMonogram =
+    preview !== null
+      ? resolveRegionCodeMonogram(preview.province_code, preview.province_name)
+      : "VN";
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      transparent
+    <AnimatedSheetModal
+      closeAccessibilityLabel="Đóng ngăn kéo đọc thử"
+      onClose={onClose}
+      sheetAccessibilityLabel="Ngăn kéo đọc thử câu chuyện"
+      sheetStyle={[
+        styles.sheet,
+        {
+          backgroundColor: colors.background,
+          borderColor: layers.hairline,
+        },
+      ]}
+      styleMode={mode}
       visible={visible}
     >
-      <View style={styles.overlay}>
-        <Pressable
-          accessibilityLabel="Đóng ngăn kéo đọc thử"
-          accessibilityRole="button"
-          onPress={onClose}
-          style={styles.scrim}
-        />
-
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
           <View style={styles.sheetTopBar}>
-            <View style={[styles.handle, { backgroundColor: colors.border }]} />
-            <Pressable
+            <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
+            <TactilePressable
               accessibilityLabel="Đóng"
               accessibilityRole="button"
               onPress={onClose}
               style={styles.closeButton}
             >
               <Text style={[typography.label, { color: colors.textMuted }]}>Đóng</Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
           {isLoading ? (
@@ -124,7 +138,7 @@ export function PreviewSheet({
                 {errorMessage}
               </Text>
               {onRetry !== undefined ? (
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Thử tải lại đoạn đọc thử"
                   accessibilityRole="button"
                   onPress={onRetry}
@@ -136,7 +150,7 @@ export function PreviewSheet({
                   <Text style={[typography.button, { color: primaryButtonTextColor }]}>
                     Thử lại
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : null}
             </View>
           ) : preview !== null ? (
@@ -144,74 +158,138 @@ export function PreviewSheet({
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {/* Nhãn danh mục & nguồn gốc */}
-              <View style={styles.badgeRow}>
+              {/* Đầu thẻ biên tập thuần chữ thay thế ảnh AI, nâng chiều sâu 3D thụ động */}
+              <PerspectiveCard3D
+                contentStyle={styles.editorialHeaderInner}
+                maxTiltDeg={4}
+                style={[
+                  styles.editorialHeaderCard,
+                  ELEVATION.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor:
+                      distanceSummary?.isWithinUnlockRadius === true || isUnlocked
+                        ? layers.jadeBorder
+                        : layers.hairline,
+                  },
+                ]}
+                styleMode={mode}
+              >
                 <View
-                  style={[
-                    styles.badge,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[typography.caption, { color: colors.textPrimary }]}>
-                    {getCategoryBadgeLabel(preview.category)}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.badge,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
-                    {getOriginBadgeLabel(preview.origin_declaration)}
-                  </Text>
-                </View>
-
-                {preview.viewer.stamp_label !== null ? (
+                  pointerEvents="none"
+                  style={[styles.categoryStripe, { backgroundColor: categoryAccent }]}
+                />
+                <View style={styles.editorialTopRow}>
                   <View
                     style={[
-                      styles.badge,
+                      styles.monogramBox,
                       {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.alertMystery,
+                        backgroundColor: colors.background,
+                        borderColor: layers.hairline,
                       },
                     ]}
                   >
-                    <Text style={[typography.caption, { color: colors.alertMystery }]}>
-                      印 {preview.viewer.stamp_label}
+                    <Text style={[typography.label, { color: categoryAccent }]}>
+                      {regionMonogram}
                     </Text>
                   </View>
-                ) : null}
-              </View>
+                  <View style={styles.editorialMetaCol}>
+                    <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+                      {preview.province_name.toLocaleUpperCase("vi-VN")} ·{" "}
+                      {preview.ward_display_name.toLocaleUpperCase("vi-VN")}
+                    </Text>
+                    <Text numberOfLines={1} style={[typography.label, { color: colors.textPrimary }]}>
+                      {preview.place_label} · Bán kính {preview.unlock_radius_m} m
+                    </Text>
+                  </View>
+                </View>
 
-              {/* Địa danh & bán kính */}
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                📍 {preview.place_label}, {preview.ward_display_name}, {preview.province_name} ·
-                Vùng bán kính {preview.unlock_radius_m} m
-              </Text>
+                <View style={styles.badgeRow}>
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: colors.background, borderColor: layers.hairline },
+                    ]}
+                  >
+                    <Text style={[typography.caption, { color: categoryAccent }]}>
+                      {getCategoryEditorialLabel(preview.category)}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: colors.background, borderColor: layers.hairline },
+                    ]}
+                  >
+                    <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+                      {getOriginEditorialLabel(preview.origin_declaration)}
+                    </Text>
+                  </View>
+
+                  {preview.viewer.stamp_label !== null ? (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: layers.jadeTint,
+                          borderColor: layers.jadeBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[typography.caption, { color: colors.secondaryField }]}>
+                        THỰC ĐỊA · {preview.viewer.stamp_label}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </PerspectiveCard3D>
 
               {distanceSummary !== null ? (
-                <Text
+                <View
                   style={[
-                    typography.label,
+                    styles.distanceHighlightPill,
                     {
-                      color: distanceSummary.isWithinUnlockRadius
-                        ? colors.secondaryField
-                        : colors.textMuted,
+                      backgroundColor: distanceSummary.isWithinUnlockRadius
+                        ? layers.jadeTint
+                        : colors.surface,
+                      borderColor: distanceSummary.isWithinUnlockRadius
+                        ? layers.jadeBorder
+                        : layers.hairline,
                     },
                   ]}
                 >
-                  {distanceSummary.label}
-                </Text>
+                  <BreathingPulseDot
+                    active={distanceSummary.isWithinUnlockRadius}
+                    color={
+                      distanceSummary.isWithinUnlockRadius
+                        ? colors.secondaryField
+                        : colors.primaryAccessible
+                    }
+                    size={7}
+                  />
+                  <Text
+                    style={[
+                      typography.label,
+                      styles.distanceText,
+                      {
+                        color: distanceSummary.isWithinUnlockRadius
+                          ? colors.secondaryField
+                          : colors.textMuted,
+                      },
+                    ]}
+                  >
+                    {distanceSummary.isWithinUnlockRadius
+                      ? `${distanceSummary.label} · Mở miễn phí 0đ`
+                      : distanceSummary.label}
+                  </Text>
+                </View>
               ) : null}
 
-              {/* Tiêu đề truyện */}
               <Text style={[typography.storyTitle, { color: colors.textPrimary }]}>
                 {preview.title}
               </Text>
 
-              {/* Tác giả & thời gian đọc */}
               <View style={styles.metaRow}>
                 {canOpenAuthorProfile(preview.author) && onPressAuthor !== undefined ? (
                   <Pressable
@@ -230,19 +308,32 @@ export function PreviewSheet({
                   </Text>
                 )}
 
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
                   · {formatReadingTime(preview.reading_time_sec, preview.word_count)} ·{" "}
                   {preview.word_count} từ
                 </Text>
               </View>
 
-              {/* Đoạn đọc thử 20% kèm lớp mờ dần 3 dòng cuối nếu chưa mở khóa */}
+              {LT_AUDIO_ENABLED ? (
+                <StoryAudioPlayerCard
+                  compact
+                  story={{
+                    id: preview.id,
+                    slug: preview.slug,
+                    title: preview.title,
+                    place_label: preview.place_label,
+                    province_code: preview.province_code,
+                    unlock_state: preview.viewer.unlock_state,
+                  }}
+                />
+              ) : null}
+
               <View
                 style={[
                   styles.previewBox,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.border,
+                    borderColor: layers.hairline,
                   },
                 ]}
               >
@@ -253,7 +344,7 @@ export function PreviewSheet({
               </View>
 
               {isUnlocked ? (
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Đọc trọn vẹn câu chuyện"
                   accessibilityRole="button"
                   onPress={() => onOpenReader(preview.id)}
@@ -265,7 +356,7 @@ export function PreviewSheet({
                   <Text style={[typography.button, { color: primaryButtonTextColor }]}>
                     Đọc trọn vẹn câu chuyện
                   </Text>
-                </Pressable>
+                </TactilePressable>
               ) : (
                 <>
                   <UnlockGate
@@ -283,49 +374,36 @@ export function PreviewSheet({
                     userLocation={userLocation}
                   />
 
-                  <Pressable
+                  <TactilePressable
                     accessibilityLabel="Mở màn hình đọc toàn trang"
                     accessibilityRole="button"
                     onPress={() => onOpenReader(preview.id)}
                     style={[
                       styles.secondaryActionButton,
-                      { borderColor: colors.border, backgroundColor: colors.surface },
+                      { borderColor: layers.hairline, backgroundColor: colors.surface },
                     ]}
                   >
                     <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                       Mở trình đọc toàn màn hình
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 </>
               )}
             </ScrollView>
           ) : null}
-        </View>
-      </View>
-    </Modal>
+    </AnimatedSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  scrim: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.56)",
-  },
   sheet: {
-    maxHeight: "86%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    maxHeight: "88%",
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 24,
@@ -340,7 +418,7 @@ const styles = StyleSheet.create({
   handle: {
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: RADII.full,
   },
   closeButton: {
     position: "absolute",
@@ -364,14 +442,71 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingBottom: 12,
   },
+  editorialHeaderCard: {
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+  },
+  editorialHeaderInner: {
+    position: "relative",
+    paddingLeft: 16,
+    paddingRight: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  distanceHighlightPill: {
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  distanceDot: {
+    width: 8,
+    height: 8,
+    borderRadius: RADII.full,
+  },
+  distanceText: {
+    flex: 1,
+  },
+  categoryStripe: {
+    position: "absolute",
+    left: 0,
+    top: 10,
+    bottom: 10,
+    width: MONOGRAPH_METRICS.categoryStripeWidth,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  editorialTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  monogramBox: {
+    minWidth: 36,
+    height: 36,
+    borderRadius: RADII.xs,
+    borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  editorialMetaCol: {
+    flex: 1,
+    gap: 2,
+  },
   badgeRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
   },
   badge: {
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -381,6 +516,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  tabularText: {
+    fontVariant: ["tabular-nums"],
+  },
   authorPressable: {
     minHeight: 44,
     justifyContent: "center",
@@ -388,21 +526,24 @@ const styles = StyleSheet.create({
   previewBox: {
     position: "relative",
     overflow: "hidden",
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 16,
   },
   primaryActionButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
   },
   secondaryActionButton: {
     minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

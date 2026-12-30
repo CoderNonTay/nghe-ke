@@ -1,5 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { POLICY_VERSIONS } from "../../lib/auth-store";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export const LEGAL_URLS = {
@@ -28,6 +29,7 @@ export function ConsentCheckbox({
   onOpenPrivacy,
 }: ConsentCheckboxProps) {
   const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const checkGlyphColor = isDark ? colors.background : "#FFFFFF";
 
   const handleOpenTerms = () => {
@@ -52,7 +54,7 @@ export function ConsentCheckbox({
         style={[
           styles.row,
           {
-            borderColor: checked ? colors.primaryAccessible : colors.border,
+            borderColor: checked ? colors.primaryAccessible : layers.hairline,
             backgroundColor: colors.surface,
             opacity: disabled ? 0.6 : 1,
           },
@@ -113,8 +115,7 @@ export function ConsentCheckbox({
             của Nghe Kể.
           </Text>
           <Text style={[typography.caption, styles.versionNote, { color: colors.textMuted }]}>
-            Phiên bản áp dụng: Điều khoản {POLICY_VERSIONS.TERMS} · Quyền riêng tư{" "}
-            {POLICY_VERSIONS.PRIVACY}
+            Điều khoản {POLICY_VERSIONS.TERMS} · Quyền riêng tư {POLICY_VERSIONS.PRIVACY}
           </Text>
         </View>
       </View>
@@ -133,8 +134,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 10,
     paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
   },
   checkboxHitArea: {
     minWidth: 44,
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
   checkboxBox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: RADII.xs,
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",

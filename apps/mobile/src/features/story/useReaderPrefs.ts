@@ -45,7 +45,7 @@ export const READER_THEMES: Readonly<Record<ReaderThemeId, ReaderThemeSpec>> = O
     textPrimary: "#1F2328",
     textMuted: "#5B5F66",
     accent: "#9A4F12",
-    secondaryField: "#166534",
+    secondaryField: "#2A5C55",
     alertMystery: "#991B1B",
     border: "#E2DCCB",
     isDark: false,
@@ -58,7 +58,7 @@ export const READER_THEMES: Readonly<Record<ReaderThemeId, ReaderThemeSpec>> = O
     textPrimary: "#1F2328",
     textMuted: "#5B5F66",
     accent: "#9A4F12",
-    secondaryField: "#166534",
+    secondaryField: "#2A5C55",
     alertMystery: "#991B1B",
     border: "#E5E7EB",
     isDark: false,
@@ -71,7 +71,7 @@ export const READER_THEMES: Readonly<Record<ReaderThemeId, ReaderThemeSpec>> = O
     textPrimary: "#EAE6DF",
     textMuted: "#9CA3AF",
     accent: "#F59E0B",
-    secondaryField: "#22C55E",
+    secondaryField: "#8CBAB2",
     alertMystery: "#EF4444",
     border: "#2C313A",
     isDark: true,
@@ -314,6 +314,7 @@ export interface StoryPreview {
     readonly stamp_label: string | null;
     readonly my_reaction: ReactionType | null;
     readonly bookmarked: boolean;
+    readonly following_author?: boolean;
   };
   readonly unlock_options: {
     readonly dom_lua_price: number | null;
@@ -344,8 +345,7 @@ export function shouldFetchFullStory(unlockState: UnlockState): boolean {
 /**
  * Quyết định văn bản hiển thị trong trình đọc:
  * - Khi chưa mở khóa: chỉ hiển thị `hookPreview` (20%).
- * - Khi đã mở khóa và đã tải `fullBody`: THAY NGUYÊN BẰNG `fullBody` (không ghép nối thêm vào `hookPreview`,
- *   tránh lỗi lặp đoạn hoặc dính dấu "…" cắt câu khi mở khóa — docs/15 S2-04 bẫy #2).
+ * - Khi đã mở khóa và đã tải `fullBody`: THAY NGUYÊN BẰNG `fullBody`.
  */
 export function resolveDisplayedStoryBody(params: {
   readonly hookPreview: string;
@@ -376,7 +376,7 @@ export function canOpenAuthorProfile(author: Pick<AuthorCard, "is_deleted">): bo
   return !author.is_deleted;
 }
 
-/** Nhãn khai báo nguồn gốc chuẩn docs/15 S2-04. */
+/** Nhãn khai báo nguồn gốc chuẩn docs/15 S2-04 (tương thích unit test). */
 export function getOriginBadgeLabel(origin: OriginDeclaration): string {
   switch (origin) {
     case "REAL_HISTORICAL":
@@ -388,15 +388,39 @@ export function getOriginBadgeLabel(origin: OriginDeclaration): string {
   }
 }
 
+/** Nhãn nguồn gốc thuần chữ (không emoji) cho giao diện Editorial Monograph. */
+export function getOriginEditorialLabel(origin: OriginDeclaration): string {
+  switch (origin) {
+    case "REAL_HISTORICAL":
+      return "Tư liệu";
+    case "ORAL_FOLKLORE":
+      return "Lời đồn truyền miệng";
+    case "INSPIRED_FICTION":
+      return "Sáng tác";
+  }
+}
+
 /** Nhãn danh mục chuẩn docs/15 S2-05. */
 export function getCategoryBadgeLabel(category: StoryCategory): string {
   switch (category) {
     case "CULTURE_HISTORY":
-      return "🏮 Văn hóa – Lịch sử";
+      return "🏮 Văn hóa - Lịch sử";
     case "STREET_LIFE":
       return "🗣️ Chuyện phố phường";
     case "LEGEND_MYSTERY":
-      return "🕯️ Truyền thuyết – Bí ẩn";
+      return "🕯️ Truyền thuyết - Bí ẩn";
+  }
+}
+
+/** Nhãn danh mục thuần chữ (không emoji) cho giao diện Editorial Monograph. */
+export function getCategoryEditorialLabel(category: StoryCategory): string {
+  switch (category) {
+    case "CULTURE_HISTORY":
+      return "Văn hóa · Lịch sử";
+    case "STREET_LIFE":
+      return "Chuyện phố phường";
+    case "LEGEND_MYSTERY":
+      return "Truyền thuyết · Bí ẩn";
   }
 }
 
@@ -418,7 +442,7 @@ export interface DistanceSummary {
 
 /**
  * Tính khoảng cách từ vị trí thiết bị tới tọa độ hiển thị công khai của truyện thuần trên máy
- * bằng `haversineDistanceM` từ `@nghe-ke/shared` — không bao giờ gửi vị trí lên server chỉ để hiển thị khoảng cách.
+ * bằng `haversineDistanceM` từ `@nghe-ke/shared`.
  */
 export function computeDistanceToStory(
   userLocation: UserCoordinates | null | undefined,
@@ -639,6 +663,8 @@ export function parseStoryPreview(data: unknown): StoryPreview {
       stamp_label: viewer.stamp_label,
       my_reaction: viewer.my_reaction,
       bookmarked: viewer.bookmarked,
+      following_author:
+        typeof viewer.following_author === "boolean" ? viewer.following_author : undefined,
     },
     unlock_options: {
       dom_lua_price: unlockOptions.dom_lua_price,

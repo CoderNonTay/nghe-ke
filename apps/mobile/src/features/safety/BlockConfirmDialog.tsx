@@ -7,7 +7,9 @@ import {
   Text,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { requireAuth } from "../auth/requireAuth";
 
@@ -136,7 +138,7 @@ export function BlockConfirmDialog({
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Hủy chặn"
               accessibilityRole="button"
               disabled={submitting}
@@ -152,9 +154,9 @@ export function BlockConfirmDialog({
               <Text style={[typography.button, { color: colors.textPrimary }]}>
                 Hủy
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel={`Xác nhận chặn ${targetDisplayName}`}
               accessibilityRole="button"
               accessibilityState={{ busy: submitting, disabled: submitting }}
@@ -177,7 +179,7 @@ export function BlockConfirmDialog({
                   Chặn
                 </Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       </View>
@@ -197,13 +199,15 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.55)",
+    backgroundColor: SURFACE_LAYERS.day.scrim,
   },
   dialog: {
-    borderRadius: 20,
-    borderWidth: 1,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 20,
     gap: 14,
+    ...ELEVATION.sheet,
   },
   bullets: {
     gap: 8,

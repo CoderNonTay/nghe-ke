@@ -174,7 +174,14 @@ systemctl restart docker
 > [!WARNING]
 > **Docker bỏ qua UFW với mọi cổng được publish** (nó tự ghi luật iptables). Vì vậy trong `docker-compose.production.yml` chỉ `caddy` được có mục `ports`; `postgres`, `api`, `web` tuyệt đối không publish cổng. Kiểm bằng cách quét cổng từ một máy bên ngoài (mục 7.3).
 
-### 3.2. `infra/docker-compose.production.yml` (khung)
+### 3.2. `infra/docker-compose.production.yml` (khung & tách tệp bí mật)
+
+Mỗi container nhận **tệp `.env.*` riêng (quyền `600`)** theo nguyên tắc đặc quyền tối thiểu (`TECH-P0-06`) — không dùng chung một tệp `.env.production`:
+- `.env.postgres`: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`.
+- `.env.api`: `DATABASE_URL` dùng vai trò ứng dụng `ngheke_api` (thuộc `ngheke_app`, không giữ `POSTGRES_PASSWORD` hay `MIGRATION_DATABASE_URL`), `JWT_*`, `PHONE_*`, `ADMIN_TOTP_SECRET`, `WORKER_SHARED_SECRET`, `WEB_INTERNAL_REVALIDATE_URL`, `WEB_REVALIDATE_SECRET`, khóa R2/OTP/Sentry. Runtime container `api` khóa heap `NODE_OPTIONS="--max-old-space-size=448"`.
+- `.env.web`: chỉ chứa `API_INTERNAL_BASE_URL`, `WEB_REVALIDATE_SECRET`, `NEXT_PUBLIC_*`, `SENTRY_DSN` — không chứa bí mật DB/JWT/SĐT.
+- `.env.caddy`: `WEB_DOMAIN`, `API_DOMAIN`, `CSP_TILE_ORIGINS`, `CSP_SENTRY_ORIGIN`.
+- `.env.migrate` (chỉ đọc nhất thời tại bước 3/5 trong `deploy.sh`): chứa `MIGRATION_DATABASE_URL` có quyền chạy migration.
 
 ```yaml
 services:
@@ -184,13 +191,13 @@ services:
     shm_size: 256mb                                  # mặc định 64 MB gây lỗi bộ nhớ chia sẻ với truy vấn song song
     volumes: [ "pgdata:/var/lib/postgresql/data", "./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro" ]
     command: [ "postgres", "-c", "config_file=/etc/postgresql/postgresql.conf" ]
-    env_file: .env.production
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 10s, retries: 6 }
+    env_file: .env.postgres
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-ngheke}"], interval: 10s, retries: 6 }
     deploy: { resources: { limits: { memory: 1800m } } }
   api:
     image: ghcr.io/<tổ-chức>/ngheke-api:${RELEASE}
     restart: unless-stopped
-    env_file: .env.production
+    env_file: .env.api
     depends_on: { postgres: { condition: service_healthy } }
     volumes: [ "/var/lib/ngheke/backup-status:/backup-status:ro" ]   # dấu thời gian sao lưu cho OpsAlertJob
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost:4000/api/v1/health"], interval: 15s, retries: 4 }
@@ -198,14 +205,16 @@ services:
   web:
     image: ghcr.io/<tổ-chức>/ngheke-web:${RELEASE}
     restart: unless-stopped
-    env_file: .env.production
+    env_file: .env.web
     deploy: { resources: { limits: { memory: 512m } } }
   caddy:
     image: caddy:2
     restart: unless-stopped
+    env_file: .env.caddy
     ports: [ "80:80", "443:443" ]
-    volumes: [ "./caddy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data" ]
-volumes: { pgdata: {}, caddy_data: {} }
+    volumes: [ "./caddy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config" ]
+    deploy: { resources: { limits: { memory: 128m } } }
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {} }
 ```
 
 Ngân sách RAM (4 GB): hệ điều hành ~0,3 GB · PostgreSQL ≤ 1,8 GB (trong đó `shared_buffers` 512 MB) · API ≤ 0,75 GB · web ≤ 0,5 GB · Caddy ~0,05 GB · còn ~0,6 GB cho bộ đệm tệp; swap 2 GB là lưới an toàn, không phải chỗ chạy thường xuyên.
@@ -234,27 +243,33 @@ Sau khi bật `pg_stat_statements`: `CREATE EXTENSION IF NOT EXISTS pg_stat_stat
 ### 3.4. Caddy: TLS tự động & định tuyến (`infra/caddy/Caddyfile`)
 
 ```caddyfile
-ngheke.vn {
+{$WEB_DOMAIN:ngheke.vn} {
     encode zstd gzip
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
+        Content-Security-Policy "default-src 'self'; img-src 'self' https://cdn.ngheke.vn {$CSP_TILE_ORIGINS:https://maps.vietmap.vn https://maps.track-asia.com} data: blob:; media-src 'self' https://cdn.ngheke.vn; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.ngheke.vn {$CSP_TILE_ORIGINS:https://maps.vietmap.vn https://maps.track-asia.com} {$CSP_SENTRY_ORIGIN:https://*.ingest.sentry.io}; frame-ancestors 'none'; base-uri 'self'"
         -Server
     }
+    # Chặn webhook ISR từ Internet; chỉ API gọi nội bộ tới http://web:3000/api/revalidate
+    @internal_revalidate path /api/revalidate /api/revalidate/*
+    respond @internal_revalidate 403
+    request_body { max_size 512KB }
     reverse_proxy web:3000
 }
 
-www.ngheke.vn {
-    redir https://ngheke.vn{uri} permanent
+www.{$WEB_DOMAIN:ngheke.vn} {
+    redir https://{$WEB_DOMAIN:ngheke.vn}{uri} permanent
 }
 
-api.ngheke.vn {
+{$API_DOMAIN:api.ngheke.vn} {
     encode zstd gzip
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
         -Server
     }
     # Ảnh đại diện / ảnh bìa đi qua API để xóa EXIF (15 S5-05) nên cần giới hạn lớn hơn
@@ -269,13 +284,15 @@ api.ngheke.vn {
 }
 ```
 
-Hai khối `handle` loại trừ nhau nên mỗi yêu cầu chỉ nhận một giới hạn. Không viết hai chỉ thị `request_body` song song trong cùng một khối.
+Hai khối `handle` loại trừ nhau ở `api.ngheke.vn` nên mỗi yêu cầu chỉ nhận một giới hạn; `ngheke.vn` chặn công khai `/api/revalidate` (`403`), kẹp `request_body 512KB` và áp `Content-Security-Policy` giữ `worker-src 'self' blob:` & `frame-ancestors 'none'`.
 
-### 3.5. Cloudflare R2
+### 3.5. Cloudflare R2 & Gói cấu hình cục bộ miễn phí (`infra/cloudflare/`)
 
-| Bucket | Nội dung | Truy cập |
+| Bucket / Tệp mẫu | Nội dung | Truy cập |
 | :--- | :--- | :--- |
-| `ngheke-public` | Ảnh đại diện, ảnh bìa (đã xóa EXIF); khi >10.000 MAU có thể thêm PMTiles bản đồ và phông PBF | Công khai qua tên miền riêng `cdn.ngheke.vn`; CORS chỉ cho phép `GET` |
+| `ngheke-public` | Ảnh đại diện, ảnh bìa (đã xóa EXIF); khi >10.000 MAU có thể thêm PMTiles bản đồ và phông PBF | Công khai qua tên miền riêng `cdn.ngheke.vn`; CORS chỉ cho phép `GET`/`HEAD` (`infra/cloudflare/r2-public-cors.json`) |
+| `ngheke-audio-private` *(Phase 1.5, sau Cổng D)* | Tệp âm thanh bản đầy đủ `.m4a` | Riêng tư hoàn toàn, chỉ cấp qua Presigned GET TTL 15 phút (`infra/cloudflare/r2-private-audio-cors.json`) |
+| `infra/cloudflare/` | Gói cấu hình local 0đ (`r2-public-cors.json`, `r2-private-audio-cors.json`, `r2-lifecycle.json`, `pages-_headers`, `README.md`) | Founder tự áp thủ công bằng Wrangler/Dashboard khi mở bucket & trang tĩnh Pages |
 
 - **Không bao giờ** đặt bản sao lưu, dữ liệu riêng tư hay nhật ký lên R2. R2 trong hồ sơ CTIA chỉ được khai cho ảnh công khai và tile bản đồ (`09a` mục 5).
 - Khóa truy cập R2 trên VPS chỉ có quyền ghi vào `ngheke-public`; không dùng khóa cấp tài khoản.
@@ -286,6 +303,10 @@ Hai khối `handle` loại trừ nhau nên mỗi yêu cầu chỉ nhận một g
 **Nơi lưu**: một dịch vụ lưu trữ đối tượng tương thích S3 **của nhà cung cấp trong nước, khác nhà cung cấp VPS**. Đẩy bản sao lưu toàn bộ DB ra kho ở nước ngoài là chuyển dữ liệu cá nhân xuyên biên giới (quyết định thiết kế số 11 ở `15` mục 0).
 
 `infra/scripts/backup.sh` (cron 02:30 giờ Việt Nam, trước `PurgeJob` 03:15):
+- Đọc an toàn `POSTGRES_USER` / `POSTGRES_DB` từ `.env.postgres` (fallback `.env.${DEPLOY_ENV}` ở staging, không dùng `source`).
+- Đặt ngưỡng tối thiểu mặc định **`MIN_BACKUP_BYTES=50000`** (50 KB, phù hợp DB nén `-Fc` giai đoạn đầu ~300 truyện vốn chỉ ~80–400 KB, tránh lỗi giả của ngưỡng 1 MB cũ).
+- `infra/scripts/rotate-backups.sh` tính thứ trong tuần và ngày đầu tháng bằng **`TZ=Asia/Ho_Chi_Minh`** để khớp đúng giờ cron 02:30 Việt Nam.
+- `infra/scripts/deploy.sh` nạp `POSTGRES_USER` từ `.env.postgres` và **fail-closed ở production** nếu thiếu tệp khóa công khai `/etc/ngheke/backup-recipient.txt` trước bước chạy migration.
 
 ```bash
 #!/usr/bin/env bash
@@ -294,12 +315,12 @@ STAMP=$(date -u +%Y-%m-%dT%H%MZ)
 OUT="/var/backups/ngheke/ngheke_${STAMP}.dump.age"
 # Mã hóa ngay trên đường ống: bản rõ không bao giờ nằm trên đĩa
 docker compose -f /opt/ngheke/infra/docker-compose.production.yml exec -T postgres \
-  pg_dump -U postgres -Fc ngheke \
+  pg_dump -U "$PG_USER" -Fc "$PG_DB" \
   | age -r "$(cat /etc/ngheke/backup-recipient.txt)" > "$OUT"
-test "$(stat -c %s "$OUT")" -gt 1000000              # bản sao lưu dưới 1 MB là bất thường
-rclone copy "$OUT" "backup-vn:ngheke-backups/daily/"  # remote S3 trong nước, cấu hình sẵn
-# Giữ 7 bản ngày, 4 bản tuần (chủ nhật), 6 bản tháng (ngày 1) — script con xoay vòng
-/opt/ngheke/rotate-backups.sh
+test "$(stat -c %s "$OUT")" -ge "${MIN_BACKUP_BYTES:-50000}"  # ngưỡng 50 KB cho DB nén giai đoạn đầu
+rclone copy "$OUT" "backup-vn:ngheke-backups/production/daily/"  # remote S3 trong nước, cấu hình sẵn
+# Giữ 7 bản ngày, 4 bản tuần (Chủ nhật giờ VN), 6 bản tháng (ngày 1 giờ VN) — TZ=Asia/Ho_Chi_Minh
+/opt/ngheke/infra/scripts/rotate-backups.sh
 rm -f "$OUT"
 date -u +%s > /var/lib/ngheke/backup-status/last_success   # OpsAlertJob đọc tệp này
 ```
@@ -345,15 +366,19 @@ Vận hành:
 
 Kiểm đầu-cuối ở T−5: tắt container `api` trên staging → nhận cảnh báo trên điện thoại trong 3 phút.
 
-### 3.9. Bí mật
+### 3.9. Bí mật (Tách riêng theo container, quyền `600`)
 
 | Bí mật | Nơi lưu | Ghi chú |
 | :--- | :--- | :--- |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | `.env.production` trên VPS (quyền `600`) + trình quản lý mật khẩu | Lộ thì xoay ngay và thu hồi mọi refresh token (9.2 mục 8) |
-| `PHONE_ENCRYPTION_KEY`, `PHONE_HASH_PEPPER` | Như trên | **Không xoay tùy tiện**: mất hoặc đổi khóa là không giải mã được số điện thoại đã lưu, kể cả bản trong kho lưu trữ tuân thủ. Lưu bản sao trong trình quản lý mật khẩu |
-| `WORKER_SHARED_SECRET` | VPS + máy Founder | Xoay mỗi quý |
-| `APP_REVIEW_CODE_HASH` | VPS | Chỉ lưu bản băm; mã gốc ghi trong App Review Notes |
-| Khóa R2, khóa kho sao lưu, khóa model dự phòng, khóa ZNS | VPS | Quyền tối thiểu |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `.env.postgres` trên VPS (quyền `600`) + trình quản lý mật khẩu | Chỉ container `postgres` và script `backup.sh`/`deploy.sh` đọc |
+| `MIGRATION_DATABASE_URL` | `.env.migrate` trên VPS (quyền `600`) | Chỉ truyền nhất thời cho bước 3/5 trong `deploy.sh`; không đưa vào `.env.api` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ADMIN_TOTP_SECRET` | `.env.api` trên VPS (quyền `600`) + trình quản lý mật khẩu | Lộ thì xoay ngay và thu hồi mọi refresh token (9.2 mục 8) |
+| `PHONE_ENCRYPTION_KEY`, `PHONE_HASH_PEPPER` | `.env.api` trên VPS (quyền `600`) + trình quản lý mật khẩu | **Không xoay tùy tiện**: mất hoặc đổi khóa là không giải mã được số điện thoại đã lưu, kể cả bản trong kho lưu trữ tuân thủ |
+| `WEB_REVALIDATE_SECRET` | `.env.api` & `.env.web` trên VPS (quyền `600`) | Dùng riêng cho webhook nội bộ `http://web:3000/api/revalidate` (đã chặn `403` ngoài Caddy) |
+| `WORKER_SHARED_SECRET` | `.env.api` + máy Founder | Xoay mỗi quý |
+| `APP_REVIEW_CODE_HASH` | `.env.api` trên VPS | Chỉ lưu bản băm; mã gốc ghi trong App Review Notes |
+| Khóa R2, khóa kho sao lưu, khóa model dự phòng, khóa ZNS/OTP | `.env.api` / cấu hình `rclone` | Quyền tối thiểu; bật/tắt dự phòng SMS qua `OTP_FALLBACK_SMS_ENABLED` |
+| `WEB_DOMAIN`, `API_DOMAIN`, `CSP_TILE_ORIGINS` | `.env.caddy` trên VPS (quyền `600`) | Không chứa bất kỳ bí mật DB/JWT/SĐT nào |
 | Khóa SSH triển khai | GitHub Actions secrets | Chỉ quyền chạy `deploy.sh` |
 | Khóa giải mã sao lưu (`age` identity) | **Chỉ** trình quản lý mật khẩu | Không bao giờ lên VPS production |
 

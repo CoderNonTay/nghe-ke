@@ -241,7 +241,22 @@ function readSingleHeader(
 }
 
 /**
- * Dịch vụ xác thực 2FA TOTP & phiên quản trị ngắn hạn 8 giờ cho khu vực `/admin/*` (docs/15 S4-06).
+ * Chỉ mở fail-open khi thiếu `ADMIN_TOTP_SECRET` ở môi trường cục bộ `development`/`test`.
+ * Staging, preview, production hoặc môi trường không khai báo `NODE_ENV` ngoài Vitest đều fail-closed (TECH-P0-07).
+ */
+function isLocalDevOrTestEnv(): boolean {
+  const nodeEnv = process.env.NODE_ENV?.trim().toLowerCase();
+  if (nodeEnv === "development" || nodeEnv === "test") {
+    return true;
+  }
+  if (nodeEnv && nodeEnv.length > 0) {
+    return false;
+  }
+  return process.env.VITEST === "true";
+}
+
+/**
+ * Dịch vụ xác thực 2FA TOTP & phiên quản trị ngắn hạn 8 giờ cho khu vực `/admin/*` (docs/15 S4-06 & TECH-P0-07).
  */
 @Injectable()
 export class AdminTotpService {
@@ -255,6 +270,11 @@ export class AdminTotpService {
   private getConfiguredSecret(): string | null {
     const secret = process.env.ADMIN_TOTP_SECRET?.trim();
     return secret && secret.length > 0 ? secret : null;
+  }
+
+  private getSessionSigningKey(totpSecret: string): string {
+    const dedicated = process.env.ADMIN_SESSION_SIGNING_KEY?.trim();
+    return dedicated && dedicated.length > 0 ? dedicated : totpSecret;
   }
 
   private pruneUsedTotpSteps(nowMs: number): void {
@@ -278,7 +298,7 @@ export class AdminTotpService {
   }
 
   isEnabled(): boolean {
-    return this.getConfiguredSecret() !== null || process.env.NODE_ENV === "production";
+    return this.getConfiguredSecret() !== null || !isLocalDevOrTestEnv();
   }
 
   issueSessionForTotp(
@@ -295,7 +315,7 @@ export class AdminTotpService {
     if (matchedStep === null || !this.consumeTotpStep(userId, matchedStep, now)) {
       throw new AppError("FORBIDDEN", "Mã xác thực hai lớp (TOTP) không hợp lệ hoặc đã được sử dụng.");
     }
-    return issueAdminSessionToken(secret, userId, now);
+    return issueAdminSessionToken(this.getSessionSigningKey(secret), userId, now);
   }
 
   verifyRequestHeaders(
@@ -305,13 +325,16 @@ export class AdminTotpService {
   ): boolean {
     const secret = this.getConfiguredSecret();
     if (!secret) {
-      // Fail-closed ở production nếu chưa cấu hình ADMIN_TOTP_SECRET.
-      return process.env.NODE_ENV !== "production";
+      // Fail-closed ở mọi môi trường ngoài local development/test (staging, preview, production).
+      return isLocalDevOrTestEnv();
     }
 
     const now = overrideNow ?? this.clock.now();
     const sessionHeader = readSingleHeader(headers, "x-admin-session");
-    if (sessionHeader && verifyAdminSessionToken(secret, sessionHeader, userId, now)) {
+    if (
+      sessionHeader &&
+      verifyAdminSessionToken(this.getSessionSigningKey(secret), sessionHeader, userId, now)
+    ) {
       return true;
     }
 
@@ -341,9 +364,9 @@ export class AdminTotpService {
 }
 
 /**
- * NestJS Guard bảo vệ các route `/admin/*`:
- * 1) Bắt buộc tài khoản đã đăng nhập và có `role IN ('ADMIN', 'MODERATOR')`.
- * 2) Nếu `ADMIN_TOTP_SECRET` được cấu hình, bắt buộc header `x-admin-totp` hoặc `x-admin-session` hợp lệ.
+ * NestJS Guard bảo vệ các route `/admin/*` (Phase 1A Solo Founder — TECH-P0-07):
+ * 1) Bắt buộc tài khoản đã đăng nhập và có `role === 'ADMIN'`.
+ * 2) Nếu `ADMIN_TOTP_SECRET` được cấu hình hoặc đang chạy ngoài dev/test, bắt buộc header `x-admin-totp` hoặc `x-admin-session` hợp lệ.
  */
 @Injectable()
 export class AdminTotpGuard implements CanActivate {
@@ -363,11 +386,8 @@ export class AdminTotpGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<HttpRequestLike>();
     const actor = await requireAuthenticatedActor(this.db, this.actorResolver, req);
-    if (actor.role !== "ADMIN" && actor.role !== "MODERATOR") {
-      throw new AppError(
-        "FORBIDDEN",
-        "Chỉ quản trị viên hoặc kiểm duyệt viên mới được truy cập khu vực này.",
-      );
+    if (actor.role !== "ADMIN") {
+      throw new AppError("FORBIDDEN", "Chỉ quản trị viên mới được truy cập khu vực này.");
     }
     this.totpService.assertRequestAuthorized(actor.id, req);
     return true;

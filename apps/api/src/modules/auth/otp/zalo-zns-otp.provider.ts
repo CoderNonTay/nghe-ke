@@ -11,6 +11,7 @@ export interface ZaloZnsOtpOptions {
   zaloApiUrl?: string;
   zaloAccessToken?: string;
   zaloTemplateId?: string;
+  smsFallbackEnabled?: boolean;
   smsFallbackApiUrl?: string;
   smsFallbackApiKey?: string;
   timeoutMs?: number;
@@ -68,6 +69,12 @@ export class ZaloZnsOtpProvider implements OtpProvider {
       }
     }
 
+    if (!this.isSmsFallbackEnabled()) {
+      throw new Error(
+        "Không thể gửi mã xác thực OTP qua Zalo ZNS và cổng dự phòng SMS đang tắt (OTP_FALLBACK_SMS_ENABLED=false).",
+      );
+    }
+
     const smsUrl =
       this.options.smsFallbackApiUrl?.trim() || process.env.SMS_FALLBACK_API_URL?.trim() || "";
     const smsApiKey =
@@ -84,6 +91,17 @@ export class ZaloZnsOtpProvider implements OtpProvider {
       apiKey: smsApiKey,
       payload,
     });
+  }
+
+  private isSmsFallbackEnabled(): boolean {
+    if (typeof this.options.smsFallbackEnabled === "boolean") {
+      return this.options.smsFallbackEnabled;
+    }
+    const raw = process.env.OTP_FALLBACK_SMS_ENABLED?.trim().toLowerCase();
+    if (raw === "false" || raw === "0" || raw === "no" || raw === "off") {
+      return false;
+    }
+    return true;
   }
 
   private async trySendViaZaloZns(params: {

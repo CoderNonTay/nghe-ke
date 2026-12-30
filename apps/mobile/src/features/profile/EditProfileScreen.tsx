@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,8 +10,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TactilePressable } from "../../components/TactilePressable";
 import { ApiClientError, type UpdateMePayload } from "../../lib/api-client";
 import type { MeProfile } from "../../lib/auth-store";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { SealAvatar } from "./SealAvatar";
 
@@ -103,7 +104,7 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.headerRow}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Quay lại hồ sơ"
               accessibilityRole="button"
               disabled={saving}
@@ -111,7 +112,7 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
               style={styles.backButton}
             >
               <Text style={[typography.label, { color: colors.primaryAccessible }]}>← Quay lại</Text>
-            </Pressable>
+            </TactilePressable>
             <Text style={[typography.heading, { color: colors.textPrimary }]}>
               Chỉnh sửa hồ sơ
             </Text>
@@ -204,7 +205,7 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Hủy chỉnh sửa"
               accessibilityRole="button"
               disabled={saving}
@@ -213,14 +214,17 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
                 styles.secondaryButton,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.border,
+                  borderColor: SURFACE_LAYERS.day.hairline,
+                  borderWidth: HAIRLINE_WIDTH,
+                  borderRadius: RADII.md,
+                  borderCurve: "continuous",
                 },
               ]}
             >
               <Text style={[typography.button, { color: colors.textPrimary }]}>Hủy</Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Lưu hồ sơ"
               accessibilityRole="button"
               accessibilityState={{ disabled: !canSave, busy: saving }}
@@ -232,6 +236,8 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
                 styles.primaryButton,
                 {
                   backgroundColor: colors.primaryAccessible,
+                  borderRadius: RADII.md,
+                  borderCurve: "continuous",
                   opacity: canSave ? 1 : 0.45,
                 },
               ]}
@@ -243,7 +249,7 @@ export function EditProfileScreen({ user, onSave, onCancel }: EditProfileScreenP
                   Lưu thay đổi
                 </Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

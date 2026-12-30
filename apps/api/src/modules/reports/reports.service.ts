@@ -38,6 +38,10 @@ import {
 import { z } from "zod";
 import { type Clock, SYSTEM_CLOCK, vnDayStartUtc } from "../../common/clock.js";
 import { type AuthenticatedActor, CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
+import {
+  type RevalidateStoryTarget,
+  WebRevalidateClient,
+} from "../../common/web-revalidate.client.js";
 import { MapRefreshScheduler } from "../geo/map-refresh.scheduler.js";
 
 export {
@@ -140,6 +144,7 @@ export class ReportsService {
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
     @Optional() @Inject(MapRefreshScheduler) private readonly mapRefresh?: MapRefreshScheduler,
+    @Optional() @Inject(WebRevalidateClient) private readonly webRevalidate?: WebRevalidateClient,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
   }
@@ -167,6 +172,7 @@ export class ReportsService {
     const nowIso = now.toISOString();
     const vnDayStartIso = vnDayStartUtc(now).toISOString();
     let shouldRefreshMap = false;
+    let revalidateTarget: RevalidateStoryTarget | null = null;
 
     const result = await this.db.transaction(async (tx) => {
       // Khóa dòng ví của người báo cáo làm mutex để chống đua vượt hạn mức báo cáo khẩn/ngày.
@@ -233,11 +239,17 @@ export class ReportsService {
 
       // Xác minh đối tượng báo cáo tồn tại và khóa hàng đích nếu cần cập nhật trạng thái.
       let storyStatusBefore: string | null = null;
+      let storyMeta: RevalidateStoryTarget | null = null;
       let commentBefore: { story_id: string; status: string } | null = null;
 
       if (parsed.target_type === "STORY") {
-        const storyRes = await tx.query<{ id: string; status: string }>(
-          `SELECT id, status FROM stories WHERE id = $1::uuid FOR UPDATE`,
+        const storyRes = await tx.query<{
+          id: string;
+          status: string;
+          slug: string;
+          province_code: string;
+        }>(
+          `SELECT id, status, slug, province_code FROM stories WHERE id = $1::uuid FOR UPDATE`,
           [targetId],
         );
         const story = storyRes.rows[0];
@@ -245,6 +257,7 @@ export class ReportsService {
           throw new AppError("NOT_FOUND", "Không tìm thấy câu chuyện cần báo cáo.");
         }
         storyStatusBefore = story.status;
+        storyMeta = { slug: story.slug, provinceCode: story.province_code };
       } else if (parsed.target_type === "COMMENT") {
         const commentRes = await tx.query<{
           id: string;
@@ -385,6 +398,7 @@ export class ReportsService {
         if (hiddenRes.rows.length === 1) {
           storyAutoHidden = true;
           shouldRefreshMap = true;
+          revalidateTarget = storyMeta;
         }
       }
 
@@ -437,6 +451,9 @@ export class ReportsService {
 
     if (shouldRefreshMap) {
       this.mapRefresh?.markDirty();
+    }
+    if (revalidateTarget) {
+      void this.webRevalidate?.revalidateStory(revalidateTarget).catch(() => {});
     }
 
     return result;
@@ -650,6 +667,7 @@ export class ReportsService {
     const normalizedNote = body.note?.trim().normalize("NFC") || null;
     const nowIso = this.clock.now().toISOString();
     let shouldRefreshMap = false;
+    let revalidateTarget: RevalidateStoryTarget | null = null;
 
     const result = await this.db.transaction(async (tx) => {
       const reportRes = await tx.query<{
@@ -694,8 +712,13 @@ export class ReportsService {
       let remainingOpenUrgentReports = 0;
 
       if (report.target_type === "STORY") {
-        const storyRes = await tx.query<{ id: string; status: string }>(
-          `SELECT id, status FROM stories WHERE id = $1::uuid FOR UPDATE`,
+        const storyRes = await tx.query<{
+          id: string;
+          status: string;
+          slug: string;
+          province_code: string;
+        }>(
+          `SELECT id, status, slug, province_code FROM stories WHERE id = $1::uuid FOR UPDATE`,
           [report.target_id],
         );
         const story = storyRes.rows[0];
@@ -732,6 +755,7 @@ export class ReportsService {
                 );
                 storyStatusAfter = "PUBLISHED";
                 shouldRefreshMap = true;
+                revalidateTarget = { slug: story.slug, provinceCode: story.province_code };
               }
             }
           } else if (body.story_action === "REMOVE") {
@@ -746,6 +770,7 @@ export class ReportsService {
             );
             storyStatusAfter = "REMOVED";
             shouldRefreshMap = true;
+            revalidateTarget = { slug: story.slug, provinceCode: story.province_code };
           } else if (body.story_action === "KEEP_HIDDEN") {
             if (story.status === "PUBLISHED") {
               await tx.query(
@@ -757,6 +782,7 @@ export class ReportsService {
               );
               storyStatusAfter = "HIDDEN_PENDING_REVIEW";
               shouldRefreshMap = true;
+              revalidateTarget = { slug: story.slug, provinceCode: story.province_code };
             }
           }
         }
@@ -834,6 +860,9 @@ export class ReportsService {
 
     if (shouldRefreshMap) {
       this.mapRefresh?.markDirty();
+    }
+    if (revalidateTarget) {
+      void this.webRevalidate?.revalidateStory(revalidateTarget).catch(() => {});
     }
 
     return result;

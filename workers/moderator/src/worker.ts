@@ -3,6 +3,7 @@ import {
   BUSINESS_RULES,
   type LeasedModerationJob,
   type ModerationAiOutput,
+  type ModerationCalibrationFlag,
   type ModerationInputPayload,
 } from "@nghe-ke/shared";
 import { HttpWorkerApiClient, type WorkerApiClient, WorkerApiError } from "./api-client.js";
@@ -26,8 +27,14 @@ export interface WorkerOllamaClient {
   embed(text: string, options?: { model?: string }): Promise<number[]>;
   score(
     input: ModerationInputPayload,
-    options?: { model?: string; numCtx?: number },
-  ): Promise<{ output: ModerationAiOutput; latencyMs: number; promptTokens: number; rawContent: string }>;
+    options?: { model?: string; numCtx?: number; enableCalibration?: boolean },
+  ): Promise<{
+    output: ModerationAiOutput;
+    latencyMs: number;
+    promptTokens: number;
+    rawContent: string;
+    calibrationUncertain?: boolean;
+  }>;
   unload(model: string): Promise<void>;
 }
 
@@ -68,6 +75,7 @@ export function createDefaultOllamaClient(
         ollamaHost,
         model: options?.model ?? process.env.LLM_MODEL ?? DEFAULT_LLM_MODEL,
         numCtx: options?.numCtx,
+        enableCalibration: options?.enableCalibration,
       });
     },
     unload(model) {
@@ -102,11 +110,13 @@ function toModerationInputPayload(
 }
 
 /**
- * Một lượt vòng lặp 2 pha an toàn VRAM 8 GB (docs/15 S4-04):
+ * Một lượt vòng lặp 2 pha (3 bước) an toàn VRAM 8 GB (docs/15 S4-04):
  * - Pha 1 (`bge-m3`): nhúng toàn bộ bài cần bù (`backfill_embeddings`) và toàn bộ lô việc vừa nhận khoán,
  *   gửi `/similarity` rồi gọi `keep_alive: 0` xả hẳn `bge-m3` khỏi VRAM.
- * - Pha 2 (`ngheke-moderator`): chấm lần lượt từng bài với `num_ctx = word_count > 1800 ? 12288 : 8192`,
- *   chặn bài bị cắt ngữ cảnh (`prompt_eval_count > num_ctx - 512`), gửi `/submit-result`,
+ * - Pha 2A (`ngheke-moderator`): chấm rubric JSON lần lượt từng bài với `num_ctx = word_count > 1800 ? 12288 : 8192`,
+ *   chặn bài bị cắt ngữ cảnh (`prompt_eval_count > num_ctx - 512`).
+ * - Pha 2B (System-1 Jev): CHỈ chạy trên chính model đang giữ ấm trong VRAM khi D1 === "APPROVE" (0 VRAM swap);
+ *   gửi `/submit-result` kèm `tier_flags: ["calibration_uncertain"]` nếu vượt ngưỡng bất định,
  *   rồi gọi `keep_alive: 0` nhả VRAM sau khi xong lô.
  */
 export async function runWorkerCycle(options: RunWorkerCycleOptions): Promise<WorkerCycleResult> {
@@ -204,12 +214,16 @@ export async function runWorkerCycle(options: RunWorkerCycleOptions): Promise<Wo
         }
 
         result.scoredCount += 1;
+        const tierFlags: ModerationCalibrationFlag[] = scored.calibrationUncertain
+          ? ["calibration_uncertain"]
+          : [];
         await options.apiClient.submitResult({
           jobId: job.job_id,
           workerId,
           aiModel: llmModel,
           scores: scored.output,
           promptTokens: scored.promptTokens,
+          ...(tierFlags.length > 0 ? { tierFlags } : {}),
         });
         result.submittedCount += 1;
       } catch (err) {

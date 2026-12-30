@@ -4,8 +4,21 @@ import { revalidatePath } from "next/cache";
 const MAX_REVALIDATE_PATHS = 50;
 const MAX_REVALIDATE_PATH_LENGTH = 200;
 const ALLOWED_STORY_REVALIDATE_PATH = /^\/truyen\/[a-z0-9-]+(?:\/opengraph-image)?$/;
+const STORY_PAGE_ONLY_REVALIDATE_PATH = /^\/truyen\/([a-z0-9-]+)$/;
 const ALLOWED_PLACE_REVALIDATE_PATH = /^\/tinh\/[a-z0-9-]+(?:\/[a-z0-9-]+)?$/;
 const VALID_SLUG_PATTERN = /^[a-z0-9-]+$/;
+
+function expandStoryOpenGraphPaths(paths: readonly string[]): string[] {
+  const expanded = new Set<string>();
+  for (const path of paths) {
+    expanded.add(path);
+    const storyMatch = path.match(STORY_PAGE_ONLY_REVALIDATE_PATH);
+    if (storyMatch?.[1]) {
+      expanded.add(`/truyen/${storyMatch[1]}/opengraph-image`);
+    }
+  }
+  return Array.from(expanded);
+}
 
 function isAllowedRevalidatePath(path: string): boolean {
   return (
@@ -101,7 +114,7 @@ function extractValidatedPaths(
     }
   }
 
-  return { ok: true, paths: Array.from(new Set(rawCandidates)) };
+  return { ok: true, paths: expandStoryOpenGraphPaths(rawCandidates) };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -8,7 +9,6 @@ import {
   createPgMigrationTarget,
   runMigrations,
 } from "../src/index.js";
-import { makeStory, makeUser } from "./fixtures.js";
 
 async function unlockStoryWithDomLua(
   db: SqlExecutor,
@@ -93,8 +93,37 @@ describe.skipIf(!ADMIN_URL)("@nghe-ke/db — Đồng thời trên PostgreSQL th�
     }
   });
 
-  const user = (domLua: number) => makeUser(db, { domLua });
-  const story = (author: string) => makeStory(db, { author, lat: 21.03, lng: 105.85 });
+  async function makeUser(name: string, domLua: number): Promise<string> {
+    const id = (
+      await db.query<{ id: string }>(
+        // username là citext, display_name là varchar: mỗi cột một tham số riêng (docs/10 mục 5)
+        `INSERT INTO users (username, display_name, referral_code) VALUES ($1, $2, $3) RETURNING id`,
+        [name, name, randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()],
+      )
+    ).rows[0]!.id;
+    await db.query(`INSERT INTO wallets (user_id) VALUES ($1)`, [id]);
+    if (domLua > 0) {
+      await applyWalletDelta(db, { userId: id, currency: "DOM_LUA", delta: domLua, txType: "QUEST_REWARD", idempotencyKey: `seed:${id}` });
+    }
+    return id;
+  }
+
+  async function makeStory(authorId: string, slug: string): Promise<string> {
+    const id = (
+      await db.query<{ id: string }>(
+        `INSERT INTO stories (author_id, slug, title, category, origin_declaration, location_type, display_geog,
+                              unlock_radius_m, h3_res7, h3_res9, province_code, ward_display_name, place_label,
+                              hook_preview_content, word_count, reading_time_sec, status, published_at)
+         VALUES ($1, $2, $2, 'STREET_LIFE', 'ORAL_FOLKLORE', 'PUBLIC_LANDMARK',
+                 ST_SetSRID(ST_MakePoint(105.85, 21.03), 4326)::geography, 100, 'c7', 'c9', '01',
+                 'Phường Hoàn Kiếm', 'Khu vực Hồ Gươm', 'mở đầu', 400, 120, 'PUBLISHED', now())
+         RETURNING id`,
+        [authorId, slug],
+      )
+    ).rows[0]!.id;
+    await db.query(`INSERT INTO story_bodies (story_id, full_body_content) VALUES ($1, 'toàn văn')`, [id]);
+    return id;
+  }
 
   async function balance(userId: string): Promise<number> {
     return (await db.query<{ b: number }>(`SELECT dom_lua_balance AS b FROM wallets WHERE user_id = $1`, [userId])).rows[0]!.b;
@@ -112,7 +141,7 @@ describe.skipIf(!ADMIN_URL)("@nghe-ke/db — Đồng thời trên PostgreSQL th�
   }
 
   it("wallet_apply: 20 lệnh trừ 20 Đốm Lửa đồng thời khi số dư 20 → đúng 1 thành công, số dư 0", async () => {
-    const u = await user(20);
+    const u = await makeUser("conc_debit", 20);
     const results = await Promise.allSettled(
       Array.from({ length: 20 }, (_, i) =>
         db.transaction((tx) =>
@@ -126,7 +155,7 @@ describe.skipIf(!ADMIN_URL)("@nghe-ke/db — Đồng thời trên PostgreSQL th�
   });
 
   it("wallet_apply: 20 lệnh cộng cùng một khóa chống trùng → đúng 1 dòng sổ cái", async () => {
-    const u = await user(0);
+    const u = await makeUser("conc_idem", 0);
     const results = await Promise.allSettled(
       Array.from({ length: 20 }, () =>
         db.transaction((tx) =>
@@ -140,9 +169,9 @@ describe.skipIf(!ADMIN_URL)("@nghe-ke/db — Đồng thời trên PostgreSQL th�
   });
 
   it("mở khóa từ xa: 20 truyện khác nhau đồng thời, số dư chỉ đủ 1 truyện → đúng 1 thành công", async () => {
-    const author = await user(0);
-    const reader = await user(20);
-    const stories = await Promise.all(Array.from({ length: 20 }, () => story(author)));
+    const author = await makeUser("conc_author_a", 0);
+    const reader = await makeUser("conc_reader_a", 20);
+    const stories = await Promise.all(Array.from({ length: 20 }, (_, i) => makeStory(author, `conc-a-${i}`)));
     const results = await Promise.allSettled(stories.map((storyId) => unlockStoryWithDomLua(db, { userId: reader, storyId })));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await balance(reader)).toBe(0);
@@ -152,9 +181,9 @@ describe.skipIf(!ADMIN_URL)("@nghe-ke/db — Đồng thời trên PostgreSQL th�
   });
 
   it("mở khóa từ xa: 20 yêu cầu cùng 1 truyện, số dư 100 → chỉ trừ 20 một lần", async () => {
-    const author = await user(0);
-    const reader = await user(100);
-    const storyId = await story(author);
+    const author = await makeUser("conc_author_b", 0);
+    const reader = await makeUser("conc_reader_b", 100);
+    const storyId = await makeStory(author, "conc-b-0");
     const results = await Promise.allSettled(
       Array.from({ length: 20 }, () => unlockStoryWithDomLua(db, { userId: reader, storyId })),
     );

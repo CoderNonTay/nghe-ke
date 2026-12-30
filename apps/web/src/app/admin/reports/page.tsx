@@ -6,7 +6,6 @@ import React from "react";
 import {
   ADMIN_SESSION_COOKIE,
   ADMIN_TOKEN_COOKIE,
-  ADMIN_TOTP_COOKIE,
   type AdminReportReasonCode,
   buildAdminAuthHeaders,
   computeReportSla,
@@ -38,7 +37,6 @@ async function readAdminHeaders(): Promise<Record<string, string>> {
     return buildAdminAuthHeaders({
       token: cookieStore.get(ADMIN_TOKEN_COOKIE)?.value,
       session: cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
-      totp: cookieStore.get(ADMIN_TOTP_COOKIE)?.value,
     });
   } catch {
     return {};

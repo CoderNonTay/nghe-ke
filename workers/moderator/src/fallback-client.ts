@@ -12,6 +12,7 @@ import {
   ModerationAiOutputSchema,
   buildModerationMessages,
   type ModerationAiOutput,
+  type ModerationCalibrationFlag,
   type ModerationInputPayload,
 } from "@nghe-ke/shared";
 import { loadGoldenSamples } from "./golden.js";
@@ -24,6 +25,15 @@ export interface FallbackScoreResult {
   rawKeyOrder: string[];
   keyOrderPreserved: boolean;
   latencyMs: number;
+  /** true nếu nhà cung cấp cloud trả về mảng `choices[0].logprobs.content` không rỗng. */
+  hasLogprobs: boolean;
+  /**
+   * true khi kết quả cloud dự phòng không có Pha 2B System-1 Jev (thiếu `logprobs` hoặc không qua cổng hiệu chỉnh).
+   * Dùng để gắn cờ `fallback_uncalibrated` (leo thang 1 chiều APPROVE → REVIEW theo docs/11 mục 3.2 bản 1.3).
+   */
+  fallbackUncalibrated: boolean;
+  /** Cờ gửi kèm theo đặc tả `docs/06` mục 5.7. */
+  tierFlags: ModerationCalibrationFlag[];
 }
 
 export function extractRawKeyOrder(rawJson: string): string[] {
@@ -75,7 +85,11 @@ export async function scoreStoryViaOpenAiCompat(
   }
 
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
+    choices?: Array<{
+      message?: { content?: string | null };
+      finish_reason?: string;
+      logprobs?: { content?: Array<unknown> | null } | null;
+    }>;
   };
   const choice = data.choices?.[0];
   if (choice?.finish_reason === "length") {
@@ -88,12 +102,21 @@ export async function scoreStoryViaOpenAiCompat(
 
   const rawKeyOrder = extractRawKeyOrder(rawContent);
   const output = ModerationAiOutputSchema.parse(JSON.parse(rawContent));
+  // Đường dự phòng cloud (OpenRouter ZDR) không chạy Pha 2B System-1 Jev (T*, τ* chỉ hiệu chỉnh cho qwen3.5:4b local)
+  // và đa số host ZDR không trả logprobs → luôn gắn `fallback_uncalibrated` khi không có logprobs hiệu chỉnh.
+  const hasLogprobs = Array.isArray(choice?.logprobs?.content) && choice.logprobs.content.length > 0;
+  const fallbackUncalibrated = true;
+  const tierFlags: ModerationCalibrationFlag[] = ["fallback_uncalibrated"];
+
   return {
     output,
     rawContent,
     rawKeyOrder,
     keyOrderPreserved: isKeyOrderPreserved(rawKeyOrder),
     latencyMs: Math.round(performance.now() - t0),
+    hasLogprobs,
+    fallbackUncalibrated,
+    tierFlags,
   };
 }
 

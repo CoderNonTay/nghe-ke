@@ -41,6 +41,7 @@ export class MapController {
     @Query("category") category?: string,
     @Query("sort") sort?: string,
   ) {
+    res.setHeader("Vary", "Authorization");
     const actor = await resolveOptionalAuthenticatedActor(this.db, this.actorResolver, req);
     if (actor) {
       res.setHeader("Cache-Control", "private, no-store");

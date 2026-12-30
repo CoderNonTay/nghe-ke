@@ -65,13 +65,13 @@ export class AdminModerationController {
     this.adminTotp = adminTotp ?? new AdminTotpService(clock);
   }
 
-  private async requireModerator(req: HttpRequestLike) {
+  private async requireAdmin(req: HttpRequestLike) {
     const actor = await requireAuthenticatedActor(this.db, this.actorResolver, req);
-    if (actor.role !== "ADMIN" && actor.role !== "MODERATOR") {
-      throw new AppError("FORBIDDEN", "Chỉ quản trị viên hoặc kiểm duyệt viên mới được truy cập khu vực này.");
+    if (actor.role !== "ADMIN") {
+      throw new AppError("FORBIDDEN", "Chỉ quản trị viên mới được truy cập khu vực này.");
     }
     this.adminTotp.assertRequestAuthorized(actor.id, req);
-    return actor as typeof actor & { role: "ADMIN" | "MODERATOR" };
+    return actor as typeof actor & { role: "ADMIN" };
   }
 
   @Get("/queue")
@@ -83,7 +83,7 @@ export class AdminModerationController {
     @Query("offset") offsetRaw?: string,
   ) {
     res.setHeader("Cache-Control", "private, no-store");
-    await this.requireModerator(req);
+    await this.requireAdmin(req);
     const status = statusRaw ? AdminQueueStatusSchema.parse(statusRaw) : undefined;
     const limit = parseBoundedIntQuery(limitRaw, "limit", 1, 100);
     const offset = parseBoundedIntQuery(offsetRaw, "offset", 0, 100_000);
@@ -98,7 +98,7 @@ export class AdminModerationController {
     @Param("id") id: string,
   ) {
     res.setHeader("Cache-Control", "private, no-store");
-    const actor = await this.requireModerator(req);
+    const actor = await this.requireAdmin(req);
     const jobId = requireUuidParam(id, "job_id");
     return this.adminReview.getJobDetail({
       jobId,
@@ -115,7 +115,7 @@ export class AdminModerationController {
     @Body() body: unknown,
   ) {
     res.setHeader("Cache-Control", "private, no-store");
-    const actor = await this.requireModerator(req);
+    const actor = await this.requireAdmin(req);
     const jobId = requireUuidParam(id, "job_id");
     return this.adminReview.submitDecision({
       jobId,

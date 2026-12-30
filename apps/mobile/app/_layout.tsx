@@ -7,10 +7,12 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState, type AppStateStatus } from "react-native";
+import { AudioPlayerProvider } from "../src/features/audio/AudioPlayerProvider";
 import { analyticsQueue, createApiAnalyticsTransport } from "../src/lib/analytics-queue";
 import { getSharedApiClient } from "../src/lib/api-client";
 import { authStore } from "../src/lib/auth-store";
 import { getEnv } from "../src/lib/env";
+import { bindRuntimeApiConfigStorage, isNonProdRuntime } from "../src/lib/runtime-api-config";
 import { initMobileSentry, type SentryClientLike } from "../src/lib/sentry";
 import { type AppStorage, storage } from "../src/lib/storage";
 import { generateUuidV4 } from "../src/lib/uuid";
@@ -86,9 +88,13 @@ export default function RootLayout() {
     if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);
   }, [loaded, error]);
 
-  // Khởi tạo đo lường nội bộ, Sentry PII scrubber, cấu hình công khai và khôi phục phiên dùng chung toàn app
+  // Gắn MMKV cho authStore & runtime API config ngay khi khởi động, khôi phục phiên sandbox/API và khởi tạo đo lường
   useEffect(() => {
     let active = true;
+
+    authStore.bindPersistenceStorage(storage);
+    bindRuntimeApiConfigStorage(storage);
+
     const apiClient = getSharedApiClient();
 
     try {
@@ -118,9 +124,17 @@ export default function RootLayout() {
       })
       .catch(() => undefined);
 
-    if (authStore.getState().status === "guest" && authStore.getAccessToken() === null) {
-      void apiClient.hydrateSession().catch(() => undefined);
-    }
+    void (async () => {
+      if (authStore.getState().status === "guest" && authStore.getAccessToken() === null) {
+        if (isNonProdRuntime()) {
+          const restored = await authStore.restoreSandboxSession().catch(() => null);
+          if (restored !== null || !active) {
+            return;
+          }
+        }
+        await apiClient.hydrateSession().catch(() => undefined);
+      }
+    })();
 
     const appStateSub = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       if (nextState !== "active") {
@@ -139,7 +153,9 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <RootNavigator />
+      <AudioPlayerProvider>
+        <RootNavigator />
+      </AudioPlayerProvider>
     </ThemeProvider>
   );
 }

@@ -53,13 +53,10 @@ export class AdminUsersController {
     this.adminTotp = adminTotp ?? new AdminTotpService(clock);
   }
 
-  private async requireModerator(req: HttpRequestLike) {
+  private async requireAdmin(req: HttpRequestLike) {
     const actor = await requireAuthenticatedActor(this.db, this.actorResolver, req);
-    if (actor.role !== "ADMIN" && actor.role !== "MODERATOR") {
-      throw new AppError(
-        "FORBIDDEN",
-        "Chỉ quản trị viên hoặc kiểm duyệt viên mới được truy cập khu vực này.",
-      );
+    if (actor.role !== "ADMIN") {
+      throw new AppError("FORBIDDEN", "Chỉ quản trị viên mới được truy cập khu vực này.");
     }
     this.adminTotp.assertRequestAuthorized(actor.id, req);
     return actor;
@@ -74,7 +71,7 @@ export class AdminUsersController {
     @Body() body: unknown,
   ): Promise<AdminSuspendUserResponse> {
     res.setHeader("Cache-Control", "private, no-store");
-    const actor = await this.requireModerator(req);
+    const actor = await this.requireAdmin(req);
     const targetUserId = requireUuidParam(id, "user_id");
     return this.reports.suspendUser({ actor, targetUserId, rawBody: body });
   }
@@ -88,7 +85,7 @@ export class AdminUsersController {
     @Body() body: unknown,
   ): Promise<AdminRestoreUserResponse> {
     res.setHeader("Cache-Control", "private, no-store");
-    const actor = await this.requireModerator(req);
+    const actor = await this.requireAdmin(req);
     const targetUserId = requireUuidParam(id, "user_id");
     return this.reports.restoreUser({ actor, targetUserId, rawBody: body });
   }

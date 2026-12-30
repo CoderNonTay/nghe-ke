@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { requireAuth } from "../auth/requireAuth";
 
@@ -52,7 +54,8 @@ export function FollowButton({
   compact = false,
   disabled = false,
 }: FollowButtonProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const [following, setFollowing] = useState(initialFollowing);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
@@ -117,18 +120,19 @@ export function FollowButton({
 
   return (
     <View style={styles.wrapper}>
-      <Pressable
+      <TactilePressable
         accessibilityLabel={a11yLabel}
         accessibilityRole="button"
         accessibilityState={{ selected: following, disabled }}
         disabled={disabled}
+        haptic="selection"
         onPress={handlePress}
         style={[
           styles.button,
           compact ? styles.buttonCompact : null,
           {
-            backgroundColor: following ? colors.surface : colors.primaryAccessible,
-            borderColor: following ? colors.border : colors.primaryAccessible,
+            backgroundColor: following ? colors.background : colors.primaryAccessible,
+            borderColor: following ? layers.hairline : colors.primaryAccessible,
             opacity: disabled ? 0.55 : 1,
           },
         ]}
@@ -141,7 +145,7 @@ export function FollowButton({
         >
           {label}
         </Text>
-      </Pressable>
+      </TactilePressable>
 
       {errorMessage !== null ? (
         <Text
@@ -162,9 +166,10 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    paddingHorizontal: 16,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },

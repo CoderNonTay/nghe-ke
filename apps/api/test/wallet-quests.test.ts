@@ -817,7 +817,7 @@ describe("@nghe-ke/api — S3-03 Wallet, S3-04 Quests/Streak/Progress & S5-06 Re
   });
 
   describe("S5-06 · Chia sẻ thẻ truyện (POST /stories/:id/share-event) & SHARE_CARD", () => {
-    it("ghi nhận sự kiện story_share_opened không tọa độ và mở khóa nhận nhiệm vụ SHARE_CARD", async () => {
+    it("ghi nhận sự kiện share_card_created (đúng ALLOWED_ANALYTICS_EVENTS) không tọa độ và mở khóa nhận nhiệm vụ SHARE_CARD", async () => {
       const author = await seedUser(db);
       const user = await seedUser(db, { domLuaBalance: 40 });
       const story = await seedStory(db, { authorId: author.id });
@@ -845,11 +845,15 @@ describe("@nghe-ke/api — S3-03 Wallet, S3-04 Quests/Streak/Progress & S5-06 Re
         `SELECT event_name, props
            FROM analytics_events
           WHERE user_id = $1::uuid
-            AND event_name = 'story_share_opened'`,
+            AND event_name = 'share_card_created'`,
         [user.id],
       );
       expect(evRows.rows).toHaveLength(1);
-      expect(evRows.rows[0]?.props).toEqual({ story_id: story.id });
+      expect(evRows.rows[0]?.props).toEqual({
+        story_id: story.id,
+        province_code: "48",
+        stage: "sheet_opened",
+      });
 
       // Kiểm GET /quests/daily báo SHARE_CARD đã eligible rồi claim thành công (+5)
       const daily = DailyQuestsResponseSchema.parse(

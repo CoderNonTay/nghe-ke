@@ -1,7 +1,16 @@
 import {
+  ADMIN_ACCESS_TOKEN_MAX_AGE_SEC,
+  ADMIN_SESSION_MAX_AGE_SEC,
+  buildAdminCookies,
+  buildClearedAdminAuthCookies,
+  buildClearedLegacyTotpCookies,
+  SAFE_TOKEN_PATTERN,
+  verifyAdminCsrfRequest,
+} from "../../../../lib/admin-security";
+import {
+  ADMIN_REFRESH_COOKIE,
   ADMIN_SESSION_COOKIE,
   ADMIN_TOKEN_COOKIE,
-  ADMIN_TOTP_COOKIE,
   buildAdminAuthHeaders,
   getApiBaseUrl,
   isProductionEnv,
@@ -9,40 +18,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const ADMIN_SESSION_MAX_AGE_SEC = 8 * 60 * 60;
 const FETCH_TIMEOUT_MS = 5000;
-const SAFE_TOKEN_PATTERN = /^[A-Za-z0-9._~+/=-]{1,4096}$/;
 const SIX_DIGIT_TOTP_PATTERN = /^\d{6}$/;
-const ADMIN_COOKIE_PATHS = ["/admin", "/api/admin"] as const;
-
-function buildCookieHeader(
-  name: string,
-  value: string,
-  maxAgeSec: number,
-  secure: boolean,
-  path: string,
-): string {
-  const parts = [
-    `${name}=${value}`,
-    "HttpOnly",
-    "SameSite=Lax",
-    `Path=${path}`,
-    `Max-Age=${maxAgeSec}`,
-  ];
-  if (secure) {
-    parts.push("Secure");
-  }
-  return parts.join("; ");
-}
-
-function buildAdminCookies(
-  name: string,
-  value: string,
-  maxAgeSec: number,
-  secure: boolean,
-): string[] {
-  return ADMIN_COOKIE_PATHS.map((path) => buildCookieHeader(name, value, maxAgeSec, secure, path));
-}
 
 function jsonWithCookies(
   body: unknown,
@@ -52,6 +29,7 @@ function jsonWithCookies(
   const headers = new Headers({
     "Content-Type": "application/json",
     "Cache-Control": "private, no-store",
+    "X-Robots-Tag": "noindex, nofollow",
   });
   for (const cookie of setCookies) {
     headers.append("Set-Cookie", cookie);
@@ -62,6 +40,8 @@ function jsonWithCookies(
 interface AdminSessionPostBody {
   accessToken?: unknown;
   token?: unknown;
+  refreshToken?: unknown;
+  refresh_token?: unknown;
   totpCode?: unknown;
   totp?: unknown;
   adminSession?: unknown;
@@ -74,12 +54,17 @@ interface AdminTotpSessionExchangeResponse {
 }
 
 /**
- * Thiết lập phiên quản trị Web Admin bằng HttpOnly cookie scoped `/admin` (và `/api/admin` cho proxy kiểm duyệt).
- * - Nhận `{ accessToken, totpCode }`: đổi mã TOTP 6 số (dùng 1 lần) qua `POST /admin/totp/session`
- *   lấy `admin_session` 8 giờ; tuyệt đối không lưu mã TOTP vào cookie.
- * - Nhận `{ accessToken, adminSession }`: xác minh qua `GET /admin/metrics` rồi lưu cookie.
+ * Thiết lập phiên quản trị Web Admin bằng HttpOnly cookie scoped `/admin` & `/api/admin` (TECH-P0-15).
+ * - Bảo vệ CSRF bắt buộc bằng `Origin`/`Host` + `Sec-Fetch-Site` (giữ `SameSite=Lax`).
+ * - `ngheke_admin_token` giữ đúng TTL 15 phút (`Max-Age=900`), `ngheke_admin_session` & `ngheke_admin_refresh` giữ tối đa 8 giờ.
+ * - Luôn xóa legacy cookie `ngheke_admin_totp` nếu còn tồn dư trên trình duyệt.
  */
 export async function POST(request: Request): Promise<Response> {
+  const csrf = verifyAdminCsrfRequest(request);
+  if (!csrf.ok) {
+    return jsonWithCookies({ error: { code: "FORBIDDEN", message: csrf.reason } }, 403);
+  }
+
   let body: AdminSessionPostBody;
   try {
     const parsed = (await request.json()) as unknown;
@@ -98,10 +83,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const rawToken = body.accessToken ?? body.token;
+  const rawRefresh = body.refreshToken ?? body.refresh_token;
   const rawTotp = body.totpCode ?? body.totp;
   const rawSession = body.adminSession ?? body.session;
 
   const token = typeof rawToken === "string" ? rawToken.trim() : "";
+  const refreshToken = typeof rawRefresh === "string" ? rawRefresh.trim() : "";
   const totp = typeof rawTotp === "string" ? rawTotp.trim() : "";
   const session = typeof rawSession === "string" ? rawSession.trim() : "";
 
@@ -111,6 +98,18 @@ export async function POST(request: Request): Promise<Response> {
         error: {
           code: "VALIDATION_FAILED",
           message: "Access token quản trị không hợp lệ hoặc chứa ký tự không được phép.",
+        },
+      },
+      400,
+    );
+  }
+
+  if (refreshToken && !SAFE_TOKEN_PATTERN.test(refreshToken)) {
+    return jsonWithCookies(
+      {
+        error: {
+          code: "VALIDATION_FAILED",
+          message: "Refresh token quản trị không hợp lệ hoặc chứa ký tự không được phép.",
         },
       },
       400,
@@ -301,24 +300,29 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
+  const accessTokenMaxAgeSec = Math.min(ADMIN_ACCESS_TOKEN_MAX_AGE_SEC, resolvedSessionMaxAgeSec);
   const cookiesToSet: string[] = [
-    ...buildAdminCookies(ADMIN_TOKEN_COOKIE, token, resolvedSessionMaxAgeSec, secure),
+    ...buildAdminCookies(ADMIN_TOKEN_COOKIE, token, accessTokenMaxAgeSec, secure),
+    ...(refreshToken
+      ? buildAdminCookies(ADMIN_REFRESH_COOKIE, refreshToken, resolvedSessionMaxAgeSec, secure)
+      : buildAdminCookies(ADMIN_REFRESH_COOKIE, "", 0, secure)),
     ...(resolvedSession
       ? buildAdminCookies(ADMIN_SESSION_COOKIE, resolvedSession, resolvedSessionMaxAgeSec, secure)
       : buildAdminCookies(ADMIN_SESSION_COOKIE, "", 0, secure)),
     // Luôn xóa cookie TOTP cũ nếu có — tuyệt đối không lưu mã TOTP 6 số vào cookie.
-    ...buildAdminCookies(ADMIN_TOTP_COOKIE, "", 0, secure),
+    ...buildClearedLegacyTotpCookies(secure),
   ];
 
   return jsonWithCookies({ ok: true, expires_in_sec: resolvedSessionMaxAgeSec }, 200, cookiesToSet);
 }
 
 /** Xóa toàn bộ HttpOnly cookie phiên quản trị (đăng xuất). */
-export async function DELETE(): Promise<Response> {
+export async function DELETE(request: Request): Promise<Response> {
+  const csrf = verifyAdminCsrfRequest(request);
+  if (!csrf.ok) {
+    return jsonWithCookies({ error: { code: "FORBIDDEN", message: csrf.reason } }, 403);
+  }
+
   const secure = isProductionEnv();
-  return jsonWithCookies({ ok: true }, 200, [
-    ...buildAdminCookies(ADMIN_TOKEN_COOKIE, "", 0, secure),
-    ...buildAdminCookies(ADMIN_SESSION_COOKIE, "", 0, secure),
-    ...buildAdminCookies(ADMIN_TOTP_COOKIE, "", 0, secure),
-  ]);
+  return jsonWithCookies({ ok: true }, 200, buildClearedAdminAuthCookies(secure));
 }

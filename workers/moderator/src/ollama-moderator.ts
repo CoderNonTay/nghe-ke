@@ -3,11 +3,23 @@ import {
   MODERATION_JSON_SCHEMA,
   ModerationAiOutputSchema,
   buildModerationMessages,
+  checkTier1HardRules,
   countWords,
+  detectSensitiveTopics,
+  evaluateModerationDecision,
   type ChatMessage,
   type ModerationAiOutput,
   type ModerationInputPayload,
+  type ModerationVerdict,
 } from "@nghe-ke/shared";
+import {
+  DEFAULT_JEV_CALIBRATION,
+  type JevCalibrationConfig,
+  type JevCalibrationEvaluation,
+  type TopLogprobEntry,
+  buildJevChoiceMessages,
+  evaluateJevCalibration,
+} from "./jev-calibration.js";
 
 /** Model tạo từ `Modelfile` (docs/10: `LLM_MODEL=ngheke-moderator`). */
 export const DEFAULT_LLM_MODEL = "ngheke-moderator";
@@ -100,6 +112,126 @@ export async function generateEmbeddingBgeM3(
   return vec;
 }
 
+export interface JevCalibrationProbeResult extends JevCalibrationEvaluation {
+  latencyMs: number;
+  promptTokens?: number;
+}
+
+export interface ScoreStoryWithOllamaResult {
+  output: ModerationAiOutput;
+  /** Tổng thời gian (Pha 2A + Pha 2B nếu kích hoạt). */
+  latencyMs: number;
+  /** Thời gian riêng Pha 2A (chấm JSON Rubric). */
+  pass1LatencyMs: number;
+  promptTokens: number;
+  rawContent: string;
+  /** Quyết định sơ bộ sau Pha 2A + Bảng 3.2 (chưa xét Pha 2B). */
+  preliminaryDecision: ModerationVerdict;
+  /** Kết quả Pha 2B System-1 Jev — chỉ có mặt khi `preliminaryDecision === "APPROVE"` và `enableCalibration !== false`. */
+  calibration?: JevCalibrationProbeResult;
+  /** true khi Pha 2B trả về `calibration_uncertain` (pRiskCal >= tau* hoặc M_O < 0,50). */
+  calibrationUncertain: boolean;
+}
+
+/**
+ * Tính quyết định sơ bộ D1 sau Pha 2A (chưa áp Pha 2B System-1 Jev).
+ * Mặc định dùng `authorTrustLevel = 2, mode = "LOW_RISK_AUTO"` (tình huống thoáng nhất phía server):
+ * nếu D1 đã là REJECT/REVISE/REVIEW ở đây thì server không bao giờ tự APPROVE, nên có thể bỏ qua Pha 2B.
+ */
+export function computePreliminaryDecision(
+  input: ModerationInputPayload,
+  output: ModerationAiOutput,
+  overrides?: {
+    authorTrustLevel?: number;
+    hasTier2Flags?: boolean;
+  },
+): ModerationVerdict {
+  const text = { title: input.title, body: input.fullBodyContent };
+  const hard = checkTier1HardRules({ ...text, locationType: input.locationType });
+  if (hard.some((h) => h.action === "REJECT")) return "REJECT";
+  if (hard.length > 0) return "REVISE";
+
+  const hasTier2Flags =
+    overrides?.hasTier2Flags ??
+    (input.pasteRatio >= BUSINESS_RULES.MODERATION_PASTE_RATIO_AUTO_REJECT_MIN || input.provinces24h > 3);
+
+  return evaluateModerationDecision({
+    sensitiveTopics: detectSensitiveTopics(text).map((f) => f.topic),
+    scores: output,
+    maxSimilarity: input.maxSimilarity,
+    pasteRatio: input.pasteRatio,
+    authorTrustLevel: overrides?.authorTrustLevel ?? 2,
+    hasTier2Flags,
+    mode: "LOW_RISK_AUTO",
+    locationType: input.locationType,
+    originDeclaration: input.originDeclaration,
+    category: input.category,
+  });
+}
+
+/**
+ * Pha 2B — Cổng Hiệu Chỉnh Bất Định System-1 kiểu Jev/OpenJev (docs/11 mục 5.1, TD-39).
+ * Gọi `/api/chat` trên chính model đang nạp sẵn trong VRAM (0 VRAM swap):
+ * `logprobs: true, top_logprobs: 20, think: false, options: { temperature: 0, num_ctx, num_predict: 1 }`, KHÔNG gắn `format`.
+ */
+export async function runJevCalibrationProbe(
+  input: ModerationInputPayload,
+  options?: {
+    ollamaHost?: string;
+    model?: string;
+    numCtx?: number;
+    think?: boolean;
+    calibrationConfig?: JevCalibrationConfig;
+  },
+): Promise<JevCalibrationProbeResult> {
+  const host = ollamaBase(options?.ollamaHost ?? process.env.LLM_BASE_URL ?? "http://localhost:11434");
+  const model = options?.model ?? process.env.LLM_MODEL ?? DEFAULT_LLM_MODEL;
+  const numCtx = chooseNumCtx(input, options?.numCtx);
+  const config = options?.calibrationConfig ?? DEFAULT_JEV_CALIBRATION;
+
+  const body = {
+    model,
+    stream: false,
+    think: options?.think ?? false,
+    logprobs: true,
+    top_logprobs: config.topLogprobs,
+    options: { temperature: 0, num_ctx: numCtx, num_predict: 1 },
+    messages: buildJevChoiceMessages(input),
+  };
+
+  const t0 = performance.now();
+  let res = await postChat(host, body);
+  if (res.status === 400) {
+    const detail = await res.text();
+    if (!/think/i.test(detail)) {
+      throw new Error(`Ollama Pha 2B thất bại (400): ${detail}`);
+    }
+    const { think: _unused, ...withoutThink } = body;
+    res = await postChat(host, withoutThink);
+  }
+  if (!res.ok) {
+    throw new Error(`Ollama Pha 2B thất bại (${res.status}): ${await res.text()}`);
+  }
+
+  const raw = (await res.json()) as {
+    message?: { content?: string };
+    prompt_eval_count?: number;
+    logprobs?: Array<{ token: string; logprob: number; top_logprobs?: TopLogprobEntry[] }>;
+  };
+  const promptTokens = raw.prompt_eval_count;
+  if (typeof promptTokens === "number" && promptTokens > numCtx - OUTPUT_HEADROOM_TOKENS) {
+    throw new ContextTruncatedError(promptTokens, numCtx);
+  }
+
+  const latencyMs = Math.round(performance.now() - t0);
+  const evaluation = evaluateJevCalibration(raw.logprobs?.[0]?.top_logprobs, config);
+  return {
+    ...evaluation,
+    latencyMs,
+    ...(typeof promptTokens === "number" ? { promptTokens } : {}),
+  };
+}
+
 export async function scoreStoryWithOllama(
   input: ModerationInputPayload,
   options?: {
@@ -112,8 +244,19 @@ export async function scoreStoryWithOllama(
     format?: object;
     /** Bật chế độ suy nghĩ của model (chỉ dùng khi thí nghiệm; mặc định tắt). */
     think?: boolean;
+    /**
+     * Bật Pha 2B hiệu chỉnh System-1 kiểu Jev (mặc định `true`; CHỈ kích hoạt khi quyết định sơ bộ `D1 === "APPROVE"`).
+     * Đặt `false` để chỉ chạy Pha 2A (thử nghiệm hoặc kiểm thử tách riêng Pha 2A).
+     */
+    enableCalibration?: boolean;
+    /** Cấu hình hiệu chỉnh phiên bản (mặc định `DEFAULT_JEV_CALIBRATION`: T*=2,134, τ*=0,65595). */
+    calibrationConfig?: JevCalibrationConfig;
+    /** Ghi đè mức tin cậy tác giả khi tính D1 sơ bộ (mặc định 2). */
+    authorTrustLevel?: number;
+    /** Ghi đè cờ tầng 2 khi tính D1 sơ bộ. */
+    hasTier2Flags?: boolean;
   },
-): Promise<{ output: ModerationAiOutput; latencyMs: number; promptTokens: number; rawContent: string }> {
+): Promise<ScoreStoryWithOllamaResult> {
   const host = ollamaBase(options?.ollamaHost ?? process.env.LLM_BASE_URL ?? "http://localhost:11434");
   const model = options?.model ?? process.env.LLM_MODEL ?? DEFAULT_LLM_MODEL;
   const numCtx = chooseNumCtx(input, options?.numCtx);
@@ -159,7 +302,35 @@ export async function scoreStoryWithOllama(
   }
   const rawContent = raw.message?.content ?? "";
   const output = ModerationAiOutputSchema.parse(JSON.parse(rawContent));
-  return { output, latencyMs: Math.round(performance.now() - t0), promptTokens, rawContent };
+  const pass1LatencyMs = Math.round(performance.now() - t0);
+
+  const preliminaryDecision = computePreliminaryDecision(input, output, {
+    authorTrustLevel: options?.authorTrustLevel,
+    hasTier2Flags: options?.hasTier2Flags,
+  });
+
+  // Pha 2B CHỈ chạy khi D1 === "APPROVE" và không tắt tường minh (`enableCalibration !== false`).
+  let calibration: JevCalibrationProbeResult | undefined;
+  if (preliminaryDecision === "APPROVE" && options?.enableCalibration !== false) {
+    calibration = await runJevCalibrationProbe(input, {
+      ollamaHost: host,
+      model,
+      numCtx,
+      think: options?.think,
+      calibrationConfig: options?.calibrationConfig,
+    });
+  }
+
+  return {
+    output,
+    latencyMs: pass1LatencyMs + (calibration?.latencyMs ?? 0),
+    pass1LatencyMs,
+    promptTokens,
+    rawContent,
+    preliminaryDecision,
+    calibration,
+    calibrationUncertain: calibration?.uncertain ?? false,
+  };
 }
 
 function postChat(host: string, body: object): Promise<Response> {

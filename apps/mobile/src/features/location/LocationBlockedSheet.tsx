@@ -1,4 +1,6 @@
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 
 export type LocationBlockedSheetMode = "blocked" | "approximate";
@@ -24,6 +26,7 @@ export function LocationBlockedSheet({
   onUseDomLua,
 }: LocationBlockedSheetProps) {
   const { colors, typography, isDark } = useTheme();
+  const layers = isDark ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
 
   const isApproximate = mode === "approximate";
@@ -58,19 +61,24 @@ export function LocationBlockedSheet({
           accessibilityLabel="Đóng hướng dẫn quyền vị trí"
           accessibilityRole="button"
           onPress={onDismiss}
-          style={styles.scrim}
+          style={[styles.scrim, { backgroundColor: layers.scrim }]}
         />
 
         <View
           style={[
             styles.sheet,
+            ELEVATION.sheet,
             {
               backgroundColor: colors.background,
-              borderColor: colors.border,
+              borderColor: layers.hairline,
             },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <View style={[styles.handle, { backgroundColor: layers.hairline }]} />
+
+          <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
+            {isApproximate ? "ĐỘ CHÍNH XÁC GPS" : "QUYỀN VỊ TRÍ"}
+          </Text>
 
           <Text style={[typography.heading, { color: colors.textPrimary }]}>{title}</Text>
 
@@ -81,20 +89,23 @@ export function LocationBlockedSheet({
               styles.fallbackCard,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.border,
+                borderColor: layers.hairline,
               },
             ]}
           >
-            <Text style={[typography.label, { color: colors.primaryAccessible }]}>
-              Vẫn mở khóa được không cần GPS
-            </Text>
-            <Text style={[typography.caption, { color: colors.textPrimary }]}>
-              Bạn vẫn có thể đọc thử 20% mọi câu chuyện và mở khóa từ xa bằng Đốm Lửa tích lũy tại
-              Trạm Đốm Lửa.
-            </Text>
+            <View style={[styles.fallbackAccentBar, { backgroundColor: colors.primaryAccessible }]} />
+            <View style={styles.fallbackCopy}>
+              <Text style={[typography.label, { color: colors.primaryAccessible }]}>
+                Vẫn mở khóa được không cần GPS
+              </Text>
+              <Text style={[typography.caption, { color: colors.textPrimary }]}>
+                Bạn vẫn có thể đọc thử 20% mọi câu chuyện và mở khóa từ xa bằng Đốm Lửa tích lũy
+                tại Trạm Đốm Lửa.
+              </Text>
+            </View>
           </View>
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Mở Cài đặt thiết bị"
             accessibilityRole="button"
             onPress={() => {
@@ -108,10 +119,10 @@ export function LocationBlockedSheet({
             ]}
           >
             <Text style={[typography.button, { color: primaryButtonTextColor }]}>Mở Cài đặt</Text>
-          </Pressable>
+          </TactilePressable>
 
           {onUseDomLua !== undefined ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Mở truyện bằng Đốm Lửa"
               accessibilityRole="button"
               onPress={() => {
@@ -122,24 +133,24 @@ export function LocationBlockedSheet({
                 styles.secondaryButton,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.border,
+                  borderColor: layers.hairline,
                 },
               ]}
             >
               <Text style={[typography.button, { color: colors.primaryAccessible }]}>
                 Dùng Đốm Lửa thay thế
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
 
-          <Pressable
+          <TactilePressable
             accessibilityLabel="Đóng hướng dẫn"
             accessibilityRole="button"
             onPress={onDismiss}
             style={styles.dismissButton}
           >
             <Text style={[typography.label, { color: colors.textMuted }]}>Để sau</Text>
-          </Pressable>
+          </TactilePressable>
         </View>
       </View>
     </Modal>
@@ -157,35 +168,45 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "rgba(18, 20, 23, 0.55)",
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
+    borderCurve: "continuous",
+    borderTopWidth: HAIRLINE_WIDTH,
+    borderLeftWidth: HAIRLINE_WIDTH,
+    borderRightWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 14,
+    gap: 12,
   },
   handle: {
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: RADII.full,
     alignSelf: "center",
     marginBottom: 4,
   },
   fallbackCard: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    flexDirection: "row",
+    overflow: "hidden",
+  },
+  fallbackAccentBar: {
+    width: 3,
+  },
+  fallbackCopy: {
+    flex: 1,
     padding: 14,
     gap: 6,
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -193,8 +214,9 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

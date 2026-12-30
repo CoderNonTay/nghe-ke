@@ -21,6 +21,14 @@ export type RemoteUnlockOutput = RemoteUnlockResponse;
 
 const REMOTE_UNLOCK_ENDPOINT = "POST /unlocks/remote";
 
+interface CachedRemoteUnlockMeta {
+  readonly story_id: string;
+  readonly unlock_method: RemoteUnlockOutput["unlock_method"];
+  readonly stamp_label: string | null;
+  readonly already_unlocked: boolean;
+  readonly balance: number;
+}
+
 interface RemoteUnlockStoryRow {
   id: string;
   author_id: string;
@@ -32,13 +40,16 @@ interface RemoteUnlockStoryRow {
 
 /**
  * Mở khóa từ xa bằng Đốm Lửa (`POST /unlocks/remote`, docs/06a mục A7 & docs/15 S3-03).
- * Mọi biến động số dư đi qua `applyWalletDelta` (bọc hàm `wallet_apply`),
- * và toàn văn chỉ được đọc qua `StoryBodyReader` SAU KHI giao dịch đã commit.
+ * - Mọi biến động số dư đi qua `applyWalletDelta` (bọc hàm `wallet_apply`).
+ * - Bộ đệm idempotency CHỈ lưu siêu dữ liệu mở khóa (~150 B, kèm `storyId` trong khóa cache),
+ *   tuyệt đối KHÔNG lưu `full_body_content`, và LUÔN đọc lại toàn văn qua `StoryBodyReader`
+ *   để chặn truyện vừa bị `REMOVED`/`HIDDEN_PENDING_REVIEW` hoặc vừa bị chặn (TECH-P0-04).
+ * - Thưởng mời bạn chạy hậu-commit best-effort để loại trừ AB-BA deadlock `40P01` (TECH-P0-02).
  */
 @Injectable()
 export class RemoteUnlockService {
   private readonly clock: Clock;
-  private readonly idempotencyCache: IdempotencyResponseCache<RemoteUnlockOutput>;
+  private readonly idempotencyCache: IdempotencyResponseCache<CachedRemoteUnlockMeta>;
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
@@ -47,7 +58,7 @@ export class RemoteUnlockService {
     @Optional() @Inject(ReferralsService) private readonly referrals?: ReferralsService,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
-    this.idempotencyCache = new IdempotencyResponseCache<RemoteUnlockOutput>(this.clock);
+    this.idempotencyCache = new IdempotencyResponseCache<CachedRemoteUnlockMeta>(this.clock);
   }
 
   async unlockRemote(
@@ -59,7 +70,7 @@ export class RemoteUnlockService {
     const userId = viewer.id.toLowerCase();
     const storyId = input.story_id.toLowerCase();
 
-    return this.idempotencyCache.execute(
+    const meta = await this.idempotencyCache.execute(
       userId,
       REMOTE_UNLOCK_ENDPOINT,
       idempotencyKey,
@@ -107,6 +118,7 @@ export class RemoteUnlockService {
               unlock_method: "OWN" as const,
               stamp_label: null,
               already_unlocked: true,
+              did_new_unlock: false,
               balance,
             };
           }
@@ -125,7 +137,7 @@ export class RemoteUnlockService {
           // Bước 3: Không chèn được dòng mới → đã mở khóa trước đó → chạy tuần tự trên tx, không gọi wallet_apply.
           if (insRes.rows.length === 0) {
             const existingRes = await tx.query<{
-              unlock_method: string;
+              unlock_method: RemoteUnlockOutput["unlock_method"];
               stamp_label: string | null;
             }>(
               `SELECT unlock_method, stamp_label
@@ -136,9 +148,10 @@ export class RemoteUnlockService {
             );
             const balance = await this.readDomLuaBalance(tx, userId);
             return {
-              unlock_method: existingRes.rows[0]?.unlock_method ?? "DOM_LUA",
+              unlock_method: existingRes.rows[0]?.unlock_method ?? ("DOM_LUA" as const),
               stamp_label: existingRes.rows[0]?.stamp_label ?? null,
               already_unlocked: true,
+              did_new_unlock: false,
               balance,
             };
           }
@@ -189,31 +202,48 @@ export class RemoteUnlockService {
             throw new AppError("NOT_FOUND", "Không tìm thấy câu chuyện.");
           }
 
-          // Bước 6: Kích hoạt thưởng mời bạn nếu đây là lượt mở khóa đầu tiên của người được mời đã xác thực SĐT.
-          const referralReward = await this.referrals?.tryGrantReferralReward(tx, userId);
-          if (referralReward?.inviteeRewarded) {
-            balance = await this.readDomLuaBalance(tx, userId);
-          }
-
           return {
             unlock_method: "DOM_LUA" as const,
             stamp_label: null,
             already_unlocked: false,
+            did_new_unlock: true,
             balance,
           };
         });
 
-        // Bước 7: Chỉ đọc toàn văn qua StoryBodyReader sau khi giao dịch đã commit.
-        const story = await this.storyBodyReader.readFor(viewer, storyId);
-        return RemoteUnlockResponseSchema.parse({
-          story,
+        // Bước 6 (TECH-P0-02): Thưởng mời bạn chạy hậu-commit trong tx riêng (best-effort + retry 40P01/40001).
+        let finalBalance = txResult.balance;
+        if (txResult.did_new_unlock && this.referrals) {
+          const referralReward = await this.referrals.tryGrantReferralRewardAfterCommit(userId);
+          if (referralReward.inviteeRewarded) {
+            try {
+              finalBalance = await this.readDomLuaBalance(this.db, userId);
+            } catch {
+              // Giữ số dư đã commit nếu lần đọc cập nhật tạm thời lỗi.
+            }
+          }
+        }
+
+        return {
+          story_id: storyId,
           unlock_method: txResult.unlock_method,
           stamp_label: txResult.stamp_label,
           already_unlocked: txResult.already_unlocked,
-          balance: txResult.balance,
-        });
+          balance: finalBalance,
+        };
       },
+      storyId,
     );
+
+    // Bước 7 (TECH-P0-04): LUÔN gọi lại StoryBodyReader.readFor(...) kể cả khi hit cache idempotency.
+    const story = await this.storyBodyReader.readFor(viewer, storyId);
+    return RemoteUnlockResponseSchema.parse({
+      story,
+      unlock_method: meta.unlock_method,
+      stamp_label: meta.stamp_label,
+      already_unlocked: meta.already_unlocked,
+      balance: meta.balance,
+    });
   }
 
   private async readDomLuaBalance(

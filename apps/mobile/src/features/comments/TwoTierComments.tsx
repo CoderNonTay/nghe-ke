@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
+import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { SealAvatar } from "../profile/SealAvatar";
 import { ReportSheet } from "../safety/ReportSheet";
@@ -96,7 +97,6 @@ export function groupTwoLevelComments(
         list.push(item);
         repliesByParent.set(item.parent_id, list);
       } else {
-        // Nếu bình luận cha ở trang trước, hiển thị như nhánh độc lập để không làm mất nội dung
         roots.push(item);
       }
     }
@@ -116,6 +116,39 @@ function formatCommentDate(iso: string): string {
   const year = date.getFullYear();
   return `${day}/${month}/${year}`;
 }
+
+function LockGlyph({ color }: { readonly color: string }) {
+  return (
+    <View style={lockStyles.wrap}>
+      <View style={[lockStyles.shackle, { borderColor: color }]} />
+      <View style={[lockStyles.body, { borderColor: color }]} />
+    </View>
+  );
+}
+
+const lockStyles = StyleSheet.create({
+  wrap: {
+    width: 12,
+    height: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shackle: {
+    width: 7,
+    height: 5,
+    borderTopLeftRadius: 3.5,
+    borderTopRightRadius: 3.5,
+    borderWidth: 1.4,
+    borderBottomWidth: 0,
+    marginBottom: -1,
+  },
+  body: {
+    width: 10,
+    height: 7,
+    borderRadius: 2,
+    borderWidth: 1.4,
+  },
+});
 
 export interface TwoTierCommentsProps {
   readonly storyId: string;
@@ -152,7 +185,8 @@ export function TwoTierComments({
   onRequestUnlock,
   onRequirePhoneVerification,
 }: TwoTierCommentsProps) {
-  const { colors, typography, isDark } = useTheme();
+  const { colors, typography, isDark, mode } = useTheme();
+  const layers = SURFACE_LAYERS[mode];
   const [activeZone, setActiveZone] = useState<CommentZone>(initialZone);
   const [items, setItems] = useState<readonly CommentItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -170,7 +204,6 @@ export function TwoTierComments({
 
   const loadComments = useCallback(
     async (zone: CommentZone, cursor: string | null, append: boolean) => {
-      // Cổng bảo vệ cứng: không bao giờ gọi API lấy bình luận spoiler khi chưa mở khóa
       if (!shouldFetchCommentZone(zone, isUnlocked)) {
         return;
       }
@@ -290,7 +323,7 @@ export function TwoTierComments({
           isReply ? styles.replyCard : null,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
+            borderColor: layers.hairline,
           },
         ]}
       >
@@ -311,9 +344,10 @@ export function TwoTierComments({
         </Text>
 
         <View style={styles.commentActions}>
-          <Pressable
+          <TactilePressable
             accessibilityLabel={`Trả lời bình luận của ${authorName}`}
             accessibilityRole="button"
+            feedback="tint"
             onPress={() =>
               setReplyTo({
                 id: comment.parent_id ?? comment.id,
@@ -325,12 +359,13 @@ export function TwoTierComments({
             <Text style={[typography.caption, { color: colors.primaryAccessible }]}>
               Trả lời
             </Text>
-          </Pressable>
+          </TactilePressable>
 
           {isOwnComment ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Xóa bình luận của bạn"
               accessibilityRole="button"
+              feedback="tint"
               onPress={() => {
                 void handleDeleteComment(comment.id);
               }}
@@ -339,24 +374,26 @@ export function TwoTierComments({
               <Text style={[typography.caption, { color: colors.alertMystery }]}>
                 Xóa
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : (
-            <Pressable
+            <TactilePressable
               accessibilityLabel={`Báo cáo bình luận của ${authorName}`}
               accessibilityRole="button"
+              feedback="tint"
               onPress={() => setReportTarget(comment)}
               style={styles.inlineAction}
             >
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Báo cáo
               </Text>
-            </Pressable>
+            </TactilePressable>
           )}
 
           {isStoryAuthor && !isOwnComment ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel={`Ẩn bình luận của ${authorName}`}
               accessibilityRole="button"
+              feedback="tint"
               onPress={() => {
                 void handleHideComment(comment.id);
               }}
@@ -365,7 +402,7 @@ export function TwoTierComments({
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Ẩn bình luận
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
       </View>
@@ -382,10 +419,10 @@ export function TwoTierComments({
         accessibilityRole="tablist"
         style={[
           styles.tabBar,
-          { backgroundColor: colors.surface, borderColor: colors.border },
+          { backgroundColor: colors.surface, borderColor: layers.hairline },
         ]}
       >
-        <Pressable
+        <TactilePressable
           accessibilityLabel="Cảm nhận chung"
           accessibilityRole="tab"
           accessibilityState={{ selected: activeZone === "public" }}
@@ -410,9 +447,9 @@ export function TwoTierComments({
           >
             Cảm nhận chung
           </Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           accessibilityLabel={`Bàn luận sau khi đọc${isUnlocked ? "" : ", cần mở khóa"}`}
           accessibilityRole="tab"
           accessibilityState={{ selected: activeZone === "spoiler" }}
@@ -424,6 +461,15 @@ export function TwoTierComments({
               : null,
           ]}
         >
+          {!isUnlocked ? (
+            <LockGlyph
+              color={
+                activeZone === "spoiler"
+                  ? primaryButtonTextColor
+                  : colors.textMuted
+              }
+            />
+          ) : null}
           <Text
             style={[
               typography.label,
@@ -435,28 +481,31 @@ export function TwoTierComments({
               },
             ]}
           >
-            {isUnlocked ? "" : "🔒 "}Bàn luận sau khi đọc
+            Bàn luận sau khi đọc
           </Text>
-        </Pressable>
+        </TactilePressable>
       </View>
 
       {!zoneAccessible ? (
         <View
           style={[
             styles.lockedCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: layers.hairline },
           ]}
         >
-          <Text style={[typography.subheading, { color: colors.textPrimary }]}>
-            🔒 Khu vực chống lộ kết truyện
-          </Text>
+          <View style={styles.lockedTitleRow}>
+            <LockGlyph color={colors.alertMystery} />
+            <Text style={[typography.subheading, { color: colors.textPrimary }]}>
+              Khu vực chống lộ kết truyện
+            </Text>
+          </View>
           <Text style={[typography.body, { color: colors.textMuted }]}>
             {spoilerCountHint !== undefined && spoilerCountHint > 0
               ? `Hãy mở khóa câu chuyện để tham gia bàn luận chi tiết cùng ${spoilerCountHint} độc giả khác.`
               : "Hãy mở khóa câu chuyện để đọc trọn vẹn và tham gia bàn luận sâu sau khi đọc mà không sợ lộ kết."}
           </Text>
           {onRequestUnlock !== undefined ? (
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Mở khóa câu chuyện để xem bàn luận"
               accessibilityRole="button"
               onPress={onRequestUnlock}
@@ -470,7 +519,7 @@ export function TwoTierComments({
               >
                 Mở khóa câu chuyện
               </Text>
-            </Pressable>
+            </TactilePressable>
           ) : null}
         </View>
       ) : (
@@ -503,7 +552,7 @@ export function TwoTierComments({
               >
                 {errorMessage}
               </Text>
-              <Pressable
+              <TactilePressable
                 accessibilityLabel="Thử tải lại bình luận"
                 accessibilityRole="button"
                 onPress={() => {
@@ -511,19 +560,19 @@ export function TwoTierComments({
                 }}
                 style={[
                   styles.retryButton,
-                  { borderColor: colors.border, backgroundColor: colors.surface },
+                  { borderColor: layers.hairline, backgroundColor: colors.surface },
                 ]}
               >
                 <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                   Thử lại
                 </Text>
-              </Pressable>
+              </TactilePressable>
             </View>
           ) : threads.length === 0 ? (
             <View
               style={[
                 styles.emptyBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                { backgroundColor: colors.surface, borderColor: layers.hairline },
               ]}
             >
               <Text style={[typography.body, { color: colors.textMuted }]}>
@@ -542,7 +591,7 @@ export function TwoTierComments({
               ))}
 
               {nextCursor !== null ? (
-                <Pressable
+                <TactilePressable
                   accessibilityLabel="Xem thêm bình luận"
                   accessibilityRole="button"
                   disabled={loadingMore}
@@ -553,7 +602,7 @@ export function TwoTierComments({
                     styles.loadMoreButton,
                     {
                       backgroundColor: colors.surface,
-                      borderColor: colors.border,
+                      borderColor: layers.hairline,
                     },
                   ]}
                 >
@@ -572,7 +621,7 @@ export function TwoTierComments({
                       Xem thêm bình luận
                     </Text>
                   )}
-                </Pressable>
+                </TactilePressable>
               ) : null}
             </View>
           )}
@@ -597,28 +646,39 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: "row",
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 4,
-    gap: 6,
+    gap: 4,
   },
   tabButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 10,
+    gap: 6,
   },
   lockedCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 20,
+    borderRadius: RADII.lg,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
+    padding: 18,
     gap: 12,
+  },
+  lockedTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   unlockButton: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -634,15 +694,17 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   emptyBox: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 16,
   },
   list: {
@@ -652,13 +714,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   commentCard: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: RADII.md,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     padding: 14,
     gap: 8,
   },
   replyCard: {
-    marginLeft: 24,
+    marginLeft: 20,
   },
   commentHeader: {
     flexDirection: "row",
@@ -682,8 +745,9 @@ const styles = StyleSheet.create({
   },
   loadMoreButton: {
     minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    borderWidth: HAIRLINE_WIDTH,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16,

@@ -24,8 +24,16 @@ export class IdempotencyResponseCache<T> {
     private readonly maxEntries = IDEMPOTENCY_CACHE_MAX_ENTRIES,
   ) {}
 
-  private buildKey(userId: string, endpoint: string, idempotencyKey: string): string {
-    return `${userId.toLowerCase()}|${endpoint}|${idempotencyKey.toLowerCase()}`;
+  private buildKey(
+    userId: string,
+    endpoint: string,
+    idempotencyKey: string,
+    resourceKey?: string,
+  ): string {
+    const normalizedResource = resourceKey?.trim().toLowerCase();
+    return normalizedResource
+      ? `${userId.toLowerCase()}|${endpoint}|${normalizedResource}|${idempotencyKey.toLowerCase()}`
+      : `${userId.toLowerCase()}|${endpoint}|${idempotencyKey.toLowerCase()}`;
   }
 
   async execute(
@@ -33,13 +41,14 @@ export class IdempotencyResponseCache<T> {
     endpoint: string,
     idempotencyKey: string | undefined,
     compute: () => Promise<T>,
+    resourceKey?: string,
   ): Promise<T> {
     const normalizedKey = idempotencyKey?.trim();
     if (!normalizedKey) {
       return compute();
     }
 
-    const cacheKey = this.buildKey(userId, endpoint, normalizedKey);
+    const cacheKey = this.buildKey(userId, endpoint, normalizedKey, resourceKey);
     const nowMs = this.clock.now().getTime();
 
     const cached = this.entries.get(cacheKey);

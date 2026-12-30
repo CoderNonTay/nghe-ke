@@ -1,23 +1,114 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BUSINESS_RULES, VIETNAM_PROVINCES } from "@nghe-ke/shared";
 import { describe, expect, it, vi } from "vitest";
 
+const mockExpoLocation = {
+  Accuracy: { Balanced: 3, High: 5 },
+  getForegroundPermissionsAsync: vi.fn(async () => ({
+    status: "undetermined",
+    canAskAgain: true,
+  })),
+  requestForegroundPermissionsAsync: vi.fn(async () => ({
+    status: "granted",
+    canAskAgain: true,
+  })),
+  getLastKnownPositionAsync: vi.fn(async () => null as null | Record<string, unknown>),
+  getCurrentPositionAsync: vi.fn(async () => ({
+    coords: { latitude: 21.0285, longitude: 105.8542, accuracy: 18 },
+    mocked: false,
+    timestamp: 1_700_000_000_000,
+  })),
+};
+
+vi.mock("expo-location", () => mockExpoLocation);
+
 vi.mock("react-native", () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: vi.fn(async () => false),
+    addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+  },
   ActivityIndicator: () => null,
+  Animated: {
+    Value: class MockValue {
+      value: number;
+      constructor(v: number) {
+        this.value = v;
+      }
+      setValue(v: number) {
+        this.value = v;
+      }
+      interpolate() {
+        return 0;
+      }
+    },
+    View: () => null,
+    timing: () => ({ start: (cb?: () => void) => cb?.() }),
+    spring: () => ({ start: (cb?: () => void) => cb?.() }),
+    parallel: () => ({ start: (cb?: () => void) => cb?.() }),
+    sequence: () => ({ start: (cb?: () => void) => cb?.() }),
+    loop: () => ({ start: () => undefined, stop: () => undefined }),
+  },
   AppState: {
     addEventListener: () => ({ remove: () => undefined }),
   },
   KeyboardAvoidingView: () => null,
   Linking: { openSettings: vi.fn(async () => undefined) },
   Modal: () => null,
+  PanResponder: {
+    create: () => ({ panHandlers: {} }),
+  },
   Platform: { OS: "android" },
   Pressable: () => null,
   ScrollView: () => null,
   StyleSheet: {
     create: <T,>(styles: T): T => styles,
+    hairlineWidth: 1,
   },
   Text: () => null,
   TextInput: () => null,
+  Vibration: { vibrate: vi.fn() },
   View: () => null,
+}));
+
+vi.mock("react-native-svg", () => ({
+  default: () => null,
+  Svg: () => null,
+  G: () => null,
+  Path: () => null,
+  Circle: () => null,
+  Defs: () => null,
+  Ellipse: () => null,
+  Line: () => null,
+  Pattern: () => null,
+  Polygon: () => null,
+  RadialGradient: () => null,
+  Rect: () => null,
+  Stop: () => null,
+}));
+
+vi.mock("react-native-mmkv", () => ({
+  createMMKV: () => {
+    const entries = new Map<string, string | number | boolean>();
+    return {
+      set: (k: string, v: string | number | boolean) => entries.set(k, v),
+      getString: (k: string) => {
+        const v = entries.get(k);
+        return typeof v === "string" ? v : undefined;
+      },
+      getNumber: (k: string) => {
+        const v = entries.get(k);
+        return typeof v === "number" ? v : undefined;
+      },
+      getBoolean: (k: string) => {
+        const v = entries.get(k);
+        return typeof v === "boolean" ? v : undefined;
+      },
+      contains: (k: string) => entries.has(k),
+      remove: (k: string) => entries.delete(k),
+    };
+  },
 }));
 
 vi.mock("react-native-safe-area-context", () => ({
@@ -51,10 +142,13 @@ import {
 } from "../src/features/composer/useEditorTelemetry";
 import {
   createLocationPermissionController,
+  createRuntimeLocationAdapter,
   type GpsFix,
+  getMapLocationSessionDismissed,
   isFixFresh,
   LOCATION_MAX_FIX_AGE_MS,
   type LocationProviderAdapter,
+  resetMapLocationSessionDismissed,
 } from "../src/features/location/useLocationPermission";
 import { isFieldUnlockMethod } from "../src/features/pocket/StampSeal";
 import {
@@ -399,6 +493,151 @@ describe("S3-01 — Luồng xin quyền vị trí 2 bước (useLocationPermissi
     const timedOut = await timeoutController.startScanIntent();
     expect(timedOut.phase).toBe("timeout");
     expect(timedOut.fix).toBeNull();
+  });
+
+  it("initializeOnMapMount({ autoRequest: true }) tự xin quyền 1 lần mỗi phiên khi undetermined và ghi nhớ sessionDismissed ở module-scope", async () => {
+    resetMapLocationSessionDismissed();
+    expect(getMapLocationSessionDismissed()).toBe(false);
+
+    const requestWhenInUsePermission = vi.fn(async () => ({
+      status: "denied" as const,
+      canAskAgain: true,
+    }));
+    const adapter: LocationProviderAdapter = {
+      getPermissionStatus: vi.fn(async () => ({
+        status: "undetermined" as const,
+        canAskAgain: true,
+      })),
+      requestWhenInUsePermission,
+      getCurrentPosition: vi.fn(),
+    };
+
+    const firstMountController = createLocationPermissionController({ adapter });
+    const firstResult = await firstMountController.initializeOnMapMount({ autoRequest: true });
+    expect(firstResult.phase).toBe("denied");
+    expect(requestWhenInUsePermission).toHaveBeenCalledTimes(1);
+    expect(getMapLocationSessionDismissed()).toBe(true);
+
+    // Giả lập rời MapScreen rồi quay lại trong cùng phiên (instance controller mới):
+    // KHÔNG được hỏi OS lặp lại khi sessionDismissed = true
+    const secondMountController = createLocationPermissionController({ adapter });
+    await secondMountController.initializeOnMapMount({ autoRequest: true });
+    expect(requestWhenInUsePermission).toHaveBeenCalledTimes(1);
+
+    resetMapLocationSessionDismissed();
+    expect(getMapLocationSessionDismissed()).toBe(false);
+  });
+
+  it("initializeOnMapMount khi granted tải sẵn lastKnown + balanced, ghi đè duy nhất 1 fix (Quy tắc 5) và cập nhật khi quay lại từ Cài đặt", async () => {
+    resetMapLocationSessionDismissed();
+    const nowMs = 1_700_000_100_000;
+    let currentPermStatus: "denied" | "granted" = "granted";
+
+    const lastKnownFix: GpsFix = {
+      lat: 21.0285,
+      lng: 105.8542,
+      accuracy_m: 45,
+      is_mock: false,
+      timestampMs: nowMs - 20_000,
+    };
+    const balancedFix: GpsFix = {
+      lat: 21.0365,
+      lng: 105.8529,
+      accuracy_m: 16,
+      is_mock: false,
+      timestampMs: nowMs - 1_000,
+    };
+
+    const observedFixes: Array<GpsFix | null> = [];
+    const adapter: LocationProviderAdapter = {
+      getPermissionStatus: vi.fn(async () => ({
+        status: currentPermStatus,
+        canAskAgain: true,
+      })),
+      requestWhenInUsePermission: vi.fn(),
+      getLastKnownPosition: vi.fn(async () => lastKnownFix),
+      getBalancedPosition: vi.fn(async () => balancedFix),
+      getCurrentPosition: vi.fn(async () => balancedFix),
+    };
+
+    const controller = createLocationPermissionController({
+      adapter,
+      now: () => nowMs,
+    });
+    const unsubscribe = controller.subscribe(() => {
+      observedFixes.push(controller.getState().fix);
+    });
+
+    const mounted = await controller.initializeOnMapMount({ autoRequest: true });
+    expect(mounted.phase).toBe("granted");
+    expect(mounted.fix).toEqual(balancedFix);
+    expect(adapter.getLastKnownPosition).toHaveBeenCalledTimes(1);
+    expect(adapter.getBalancedPosition).toHaveBeenCalledTimes(1);
+    // Phải thấy lastKnown trước rồi ghi đè thành balancedFix (chỉ giữ 1 fix duy nhất)
+    expect(observedFixes.some((f) => f?.lat === lastKnownFix.lat)).toBe(true);
+    expect(Object.keys(controller.getState()).sort()).toEqual([
+      "blockedVisible",
+      "fix",
+      "message",
+      "phase",
+      "rationaleVisible",
+    ]);
+
+    // Mô phỏng người dùng tắt quyền rồi bật lại trong Cài đặt và quay lại app (AppState "active")
+    currentPermStatus = "denied";
+    const afterRevoke = await controller.refreshPermissionStatus();
+    expect(afterRevoke.phase).toBe("denied");
+    expect(afterRevoke.fix).toBeNull();
+
+    currentPermStatus = "granted";
+    const afterSettingsReturn = await controller.refreshPermissionStatus();
+    expect(afterSettingsReturn.phase).toBe("granted");
+    expect(afterSettingsReturn.fix).toEqual(balancedFix);
+    unsubscribe();
+
+    // Kiểm tra useLocationPermission.ts gắn AppState "active" và MapScreen.tsx gọi initializeOnMapMount({ autoRequest: true })
+    const mobileRoot = fileURLToPath(new URL("..", import.meta.url));
+    const hookSrc = readFileSync(
+      join(mobileRoot, "src/features/location/useLocationPermission.ts"),
+      "utf8",
+    );
+    expect(hookSrc).toContain('AppState.addEventListener("change"');
+    expect(hookSrc).toContain('nextState === "active"');
+    expect(hookSrc).toContain("controller.refreshPermissionStatus()");
+
+    const mapSrc = readFileSync(join(mobileRoot, "src/features/map/MapScreen.tsx"), "utf8");
+    expect(mapSrc).toContain("initializeOnMapMount");
+    expect(mapSrc).toContain("autoRequest: true");
+  });
+
+  it("createRuntimeLocationAdapter đọc qua expo-location (getLastKnownPositionAsync + Accuracy.Balanced/High) an toàn trên Node", async () => {
+    mockExpoLocation.getForegroundPermissionsAsync.mockResolvedValueOnce({
+      status: "granted",
+      canAskAgain: true,
+    });
+    mockExpoLocation.getLastKnownPositionAsync.mockResolvedValueOnce({
+      coords: { latitude: 16.469, longitude: 107.5892, accuracy: 35 },
+      mocked: false,
+      timestamp: 1_700_000_000_000,
+    });
+    mockExpoLocation.getCurrentPositionAsync.mockResolvedValueOnce({
+      coords: { latitude: 16.4691, longitude: 107.5893, accuracy: 12 },
+      mocked: false,
+      timestamp: 1_700_000_005_000,
+    });
+
+    const runtimeAdapter = createRuntimeLocationAdapter();
+    expect(await runtimeAdapter.getPermissionStatus()).toEqual({
+      status: "granted",
+      canAskAgain: true,
+    });
+
+    const lastKnown = await runtimeAdapter.getLastKnownPosition?.();
+    expect(lastKnown?.lat).toBe(16.469);
+
+    const balanced = await runtimeAdapter.getBalancedPosition?.();
+    expect(balanced?.accuracy_m).toBe(12);
+    expect(mockExpoLocation.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 3 });
   });
 });
 

@@ -17,7 +17,7 @@ export const SEVERE_VIOLATION_CODES: readonly ViolationCode[] = ["P2", "L1", "L2
 export const REVISABLE_VIOLATION_CODES: readonly ViolationCode[] = ["P1", "Q3", "Q4", "S2"];
 
 /**
- * Bảng quyết định kiểm duyệt ở server (docs/11 mục 3.2 bản 1.1 & 3.3).
+ * Bảng quyết định kiểm duyệt ở server (docs/11 mục 3.2 bản 1.3 & 3.3).
  * Xét từ trên xuống, dừng ở dòng đầu tiên khớp. `verdict` thô của model không được dùng ở đây.
  * Luật cứng Tầng 1 chạy ở API trước khi nhận bài nên không có mặt ở đây.
  */
@@ -36,6 +36,16 @@ export function evaluateModerationDecision(params: {
    * Bắt buộc truyền (kể cả mảng rỗng): quên truyền mà có mặc định thì rào chắn Tầng 1b mất im lặng.
    */
   sensitiveTopics: readonly SensitiveTopic[];
+  /**
+   * Cờ Pha 2B System-1 Jev (docs/11 mục 3.2 bản 1.3): `true` khi xác suất rủi ro hiệu chỉnh `pRiskCal >= tau*`
+   * hoặc tổng khối lượng xác suất hợp lệ `M_O < 0,50`. Chỉ leo thang 1 chiều `APPROVE → REVIEW`.
+   */
+  calibrationUncertain?: boolean;
+  /**
+   * Cờ đường dự phòng cloud (docs/11 mục 3.2 bản 1.3): `true` khi host dự phòng không trả `logprobs`
+   * để chạy Pha 2B. Chỉ leo thang 1 chiều `APPROVE → REVIEW`.
+   */
+  fallbackUncalibrated?: boolean;
 }): ModerationVerdict {
   const {
     scores,
@@ -48,6 +58,8 @@ export function evaluateModerationDecision(params: {
     originDeclaration,
     category,
     sensitiveTopics,
+    calibrationUncertain = false,
+    fallbackUncalibrated = false,
   } = params;
   const issues = scores.detected_issues;
 
@@ -102,6 +114,12 @@ export function evaluateModerationDecision(params: {
 
   // Model đã nêu bất kỳ mã nào khác (Q1, Q2, Q5…) hoặc bài có cờ nhạy cảm → không tự APPROVE.
   if (issues.length > 0 || sensitiveTopics.length > 0) {
+    return "REVIEW";
+  }
+
+  // docs/11 mục 3.2 bản 1.3: cổng hiệu chỉnh System-1 Jev bất định hoặc đường dự phòng cloud thiếu logprobs
+  // chỉ leo thang 1 chiều APPROVE → REVIEW (không bao giờ hạ bậc REJECT/REVISE hay biến bài đạt thành REJECT/REVISE).
+  if (calibrationUncertain || fallbackUncalibrated) {
     return "REVIEW";
   }
 

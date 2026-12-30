@@ -123,16 +123,19 @@ async function bootstrap() {
   app.enableCors({
     origin: parseAllowedCorsOrigins(),
     credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "Range", "Idempotency-Key"],
+    exposedHeaders: ["Content-Range", "Accept-Ranges", "Content-Length"],
   });
 
-  // Nối bộ đếm tỷ lệ lỗi HTTP 5xx (cửa sổ 5 phút) vào OpsAlertJob (S6-05), không lưu PII.
+  // Nối bộ đếm tỷ lệ lỗi HTTP 5xx (cửa sổ 5 phút) vào OpsAlertJob (S6-05), bỏ qua /health, không lưu PII.
   const metricsTracker = app.get<InMemoryHttpErrorMetricsTracker>(HTTP_ERROR_METRICS_PROVIDER_TOKEN, {
     strict: false,
   });
   if (metricsTracker && typeof metricsTracker.recordResponse === "function") {
-    app.use((_req: unknown, res: RawResponseShape, next: () => void) => {
+    app.use((req: RawRequestShape, res: RawResponseShape, next: () => void) => {
+      const reqPath = req.originalUrl ?? req.url ?? "";
       res.on("finish", () => {
-        metricsTracker.recordResponse(res.statusCode);
+        metricsTracker.recordResponse(res.statusCode, undefined, reqPath);
       });
       next();
     });
@@ -142,8 +145,15 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const port = parsePort(process.env.PORT);
-  await app.listen(port);
-  console.log(`[nghe-ke-api] Đang lắng nghe tại http://localhost:${port}/api/v1/health`);
+  const host = process.env.HOST?.trim() || (isLocalDevOrTestEnv() ? "0.0.0.0" : undefined);
+  if (host) {
+    await app.listen(port, host);
+  } else {
+    await app.listen(port);
+  }
+  console.log(
+    `[nghe-ke-api] Đang lắng nghe tại http://${host ?? "localhost"}:${port}/api/v1/health`,
+  );
 }
 
 void bootstrap();

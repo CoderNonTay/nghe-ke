@@ -1,15 +1,34 @@
 import {
+  buildJourneyNotebook,
+  buildLanternTrails,
   BUSINESS_RULES,
   type ClaimQuestResponse,
+  computeFogLightingState,
   type DailyQuestsResponse,
   type PassportResponse,
+  type PocketIdsResponse,
+  type PostcardArchiveItem,
+  type RetentionStoryInput,
 } from "@nghe-ke/shared";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import type { ReviewerSignInCredentials } from "../../src/features/auth/ReviewerSignInModal";
 import { SignInSheet } from "../../src/features/auth/SignInSheet";
-import { PocketScreen } from "../../src/features/pocket/PocketScreen";
-import type { PassportProvinceEntry } from "../../src/features/quests/PassportGrid";
+import { ProvinceGazetteerSheet } from "../../src/features/gazetteer/ProvinceGazetteerSheet";
+import {
+  JourneyNotebookModal,
+  loadPostcardArchive,
+} from "../../src/features/notebook/JourneyNotebookView";
+import {
+  buildPocketShareableStory,
+  PocketScreen,
+} from "../../src/features/pocket/PocketScreen";
+import {
+  type PassportCellItem,
+  type PassportProvinceEntry,
+  resolvePassportCellStatus,
+} from "../../src/features/quests/PassportGrid";
 import {
   applyClaimQuestResponse,
   buildDefaultPhase1AQuestStates,
@@ -17,9 +36,11 @@ import {
   type Phase1AQuestCode,
   type QuestItemState,
 } from "../../src/features/quests/QuestStation";
+import { ShareCardModal } from "../../src/features/share/ShareCardModal";
 import { analyticsQueue } from "../../src/lib/analytics-queue";
 import { ApiClientError, getSharedApiClient } from "../../src/lib/api-client";
 import { authStore, useAuthState } from "../../src/lib/auth-store";
+import { handleSandboxRequest } from "../../src/lib/staging-sandbox";
 import { generateUuidV4 } from "../../src/lib/uuid";
 import { appPocketRepo } from "../../src/offline/app-pocket-repo";
 import type { PocketStoryRecord } from "../../src/offline/pocket-repo";
@@ -29,7 +50,12 @@ import {
   syncPocket,
 } from "../../src/offline/pocket-sync";
 
+interface FeedTrendingPayload {
+  readonly items: readonly RetentionStoryInput[];
+}
+
 export default function MemoryPocketTab() {
+  const router = useRouter();
   const authState = useAuthState(authStore);
   const ownerUserId = authState.user?.id ?? null;
   const isAuthenticated = authState.status === "authenticated" && ownerUserId !== null;
@@ -55,8 +81,15 @@ export default function MemoryPocketTab() {
   const [claimingQuestCode, setClaimingQuestCode] = useState<string | null>(null);
   const [questStatusMessage, setQuestStatusMessage] = useState<string | null>(null);
   const [passportEntries, setPassportEntries] = useState<readonly PassportProvinceEntry[]>([]);
+  const [nationalStories, setNationalStories] = useState<readonly RetentionStoryInput[]>([]);
+  const [remoteUnlockedIds, setRemoteUnlockedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [shareStory, setShareStory] = useState<PocketStoryRecord | null>(null);
+  const [postcards, setPostcards] = useState<readonly PostcardArchiveItem[]>(() =>
+    loadPostcardArchive(),
+  );
+  const [notebookVisible, setNotebookVisible] = useState(false);
+  const [gazetteerCell, setGazetteerCell] = useState<PassportCellItem | null>(null);
 
-  // Giữ cố định UUID v4 Idempotency-Key theo từng questCode & tài khoản khi retry; chỉ xóa sau khi nhận thưởng thành công
   const claimIdempotencyRef = useRef<{
     ownerUserId: string | null;
     keys: Partial<Record<Phase1AQuestCode, string>>;
@@ -92,11 +125,34 @@ export default function MemoryPocketTab() {
   }, [isAuthenticated, ownerUserId, pocketApi]);
 
   const loadQuestsAndPassport = useCallback(async () => {
+    try {
+      const feedRes = await apiClient.request<FeedTrendingPayload>("/feed?tab=trending&limit=50", {
+        method: "GET",
+        auth: isAuthenticated,
+      });
+      if (Array.isArray(feedRes?.items) && feedRes.items.length > 0) {
+        setNationalStories(feedRes.items);
+      }
+    } catch {
+      try {
+        const sandboxFeed = (await handleSandboxRequest({
+          method: "GET",
+          path: "/feed?tab=trending&limit=50",
+        })) as FeedTrendingPayload;
+        if (Array.isArray(sandboxFeed?.items) && sandboxFeed.items.length > 0) {
+          setNationalStories(sandboxFeed.items);
+        }
+      } catch {
+        // Giữ nguyên danh sách hiện tại khi ngoại tuyến
+      }
+    }
+
     if (!isAuthenticated) {
       setQuests(buildDefaultPhase1AQuestStates());
       setCurrentStreak(0);
       setTargetStreak(BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS);
       setPassportEntries([]);
+      setRemoteUnlockedIds(new Set());
       return;
     }
 
@@ -129,6 +185,18 @@ export default function MemoryPocketTab() {
     } catch {
       // Giữ nguyên dữ liệu hiện có khi mất mạng
     }
+
+    try {
+      const pocketIds = await apiClient.request<PocketIdsResponse>("/me/pocket/ids", {
+        method: "GET",
+        auth: true,
+      });
+      if (Array.isArray(pocketIds.ids)) {
+        setRemoteUnlockedIds(new Set(pocketIds.ids));
+      }
+    } catch {
+      // Giữ nguyên dữ liệu hiện có khi mất mạng
+    }
   }, [apiClient, isAuthenticated]);
 
   useEffect(() => {
@@ -144,7 +212,17 @@ export default function MemoryPocketTab() {
     void loadQuestsAndPassport();
   }, [authState.user, loadQuestsAndPassport, refreshLocalStories, runSync]);
 
-  // Tự đồng bộ Túi Ký Ức mỗi khi ứng dụng trở lại tiền cảnh (docs/15 S3-05)
+  useFocusEffect(
+    useCallback(() => {
+      refreshLocalStories();
+      setPostcards(loadPostcardArchive());
+      if (isAuthenticated) {
+        void runSync();
+        void loadQuestsAndPassport();
+      }
+    }, [isAuthenticated, loadQuestsAndPassport, refreshLocalStories, runSync]),
+  );
+
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       if (nextState === "active" && isAuthenticated) {
@@ -216,7 +294,6 @@ export default function MemoryPocketTab() {
             body: {},
           },
         );
-        // Chỉ tạo khóa mới cho lượt sau khi đã nhận thưởng thành công
         delete claimIdempotencyRef.current.keys[questCode];
 
         const applied = applyClaimQuestResponse({
@@ -275,6 +352,66 @@ export default function MemoryPocketTab() {
     [apiClient],
   );
 
+  const unlockedStoryIds = useMemo(() => {
+    const merged = new Set<string>(remoteUnlockedIds);
+    for (const s of stories) {
+      merged.add(s.storyId);
+    }
+    return merged;
+  }, [remoteUnlockedIds, stories]);
+
+  const trails = useMemo(
+    () => buildLanternTrails(nationalStories, unlockedStoryIds),
+    [nationalStories, unlockedStoryIds],
+  );
+
+  const fogState = useMemo(
+    () => computeFogLightingState(nationalStories, unlockedStoryIds, passportEntries),
+    [nationalStories, passportEntries, unlockedStoryIds],
+  );
+
+  const remoteProvinceSet = useMemo(
+    () => new Set(fogState.remoteIlluminatedProvinces),
+    [fogState.remoteIlluminatedProvinces],
+  );
+
+  const gazetteerMeta = useMemo(() => {
+    if (!gazetteerCell) return null;
+    const inProvince = nationalStories.filter(
+      (s) => s.province_code === gazetteerCell.provinceCode,
+    );
+    const unlockedCount = inProvince.filter((s) => unlockedStoryIds.has(s.id)).length;
+    return {
+      status: resolvePassportCellStatus(
+        gazetteerCell.provinceCode,
+        gazetteerCell.stamped,
+        remoteProvinceSet,
+      ),
+      unlockedCount,
+      totalCount: inProvince.length,
+    };
+  }, [gazetteerCell, nationalStories, remoteProvinceSet, unlockedStoryIds]);
+
+  const notebookEntry = useMemo(
+    () =>
+      buildJourneyNotebook({
+        stories: nationalStories,
+        unlockedStoryIds,
+        passportEntries,
+        trails,
+        streakDays: currentStreak,
+        postcards,
+      }),
+    [currentStreak, nationalStories, passportEntries, postcards, trails, unlockedStoryIds],
+  );
+
+  const handleOpenProvinceOnMap = useCallback(
+    (cell: PassportCellItem) => {
+      router.push({ pathname: "/(tabs)", params: { province: cell.provinceCode } } as never);
+    },
+    [router],
+  );
+
   return (
     <>
       <PocketScreen
@@ -286,16 +423,64 @@ export default function MemoryPocketTab() {
         isAuthenticated={isAuthenticated}
         isOffline={isOffline}
         isSyncing={isSyncing}
+        nationalStories={nationalStories}
         onClaimQuest={handleClaimQuest}
         onDownloadStory={handleDownloadStory}
+        onOpenNotebook={() => setNotebookVisible(true)}
+        onOpenProvinceGazetteer={(cell) => setGazetteerCell(cell)}
+        onOpenProvinceOnMap={handleOpenProvinceOnMap}
         onOpenSignIn={() => authStore.openSignInPrompt()}
+        onShareStory={(story) => setShareStory(story)}
         onSync={runSync}
         onUpdateScrollPct={handleUpdateScrollPct}
         passportEntries={passportEntries}
+        postcards={postcards}
         quests={quests}
         questStatusMessage={questStatusMessage}
         stories={stories}
         targetStreak={targetStreak}
+        trails={trails}
+        unlockedStoryIds={unlockedStoryIds}
+      />
+
+      <ProvinceGazetteerSheet
+        firstStampedAt={gazetteerCell?.firstStampedAt ?? null}
+        onClose={() => setGazetteerCell(null)}
+        onFocusLandmark={(_landmark, code) => {
+          setGazetteerCell(null);
+          router.push({ pathname: "/(tabs)", params: { province: code } } as never);
+        }}
+        onOpenOnMap={(code) => {
+          setGazetteerCell(null);
+          router.push({ pathname: "/(tabs)", params: { province: code } } as never);
+        }}
+        provinceCode={gazetteerCell?.provinceCode ?? null}
+        status={gazetteerMeta?.status ?? "unexplored"}
+        storyCount={gazetteerCell?.count ?? 0}
+        totalStoriesInProvince={gazetteerMeta?.totalCount ?? 0}
+        unlockedStoryCountInProvince={gazetteerMeta?.unlockedCount ?? 0}
+        visible={gazetteerCell !== null}
+      />
+
+      <JourneyNotebookModal
+        notebook={notebookEntry}
+        onClose={() => setNotebookVisible(false)}
+        visible={notebookVisible}
+      />
+
+      <ShareCardModal
+        apiClient={apiClient}
+        onClose={() => setShareStory(null)}
+        onPostcardGenerated={() => setPostcards(loadPostcardArchive())}
+        onShareEventRecorded={() => {
+          void loadQuestsAndPassport();
+        }}
+        story={
+          shareStory !== null
+            ? buildPocketShareableStory(shareStory, nationalStories)
+            : null
+        }
+        visible={shareStory !== null}
       />
 
       <SignInSheet

@@ -79,6 +79,7 @@ export class CommentsController {
     const storyId = requireUuidParam(id, "id");
     const zone = CommentZoneSchema.parse(zoneRaw?.trim() || "public");
     const limit = parseBoundedLimit(limitRaw);
+    res.setHeader("Vary", "Authorization");
     const viewer = await resolveOptionalAuthenticatedActor(this.db, this.actorResolver, req);
 
     if (viewer || zone === "spoiler") {

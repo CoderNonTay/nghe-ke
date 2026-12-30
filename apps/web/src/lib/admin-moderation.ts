@@ -1,47 +1,91 @@
 import {
+  BUSINESS_RULES,
   checkTier1HardRules,
   detectSensitiveTopics,
   type HardRuleIssue,
   type LocationType,
   type ModerationAiOutput,
+  type ModerationCalibrationFlag,
   type OriginDeclaration,
   type SensitiveTopicFlag,
   type StoryCategory,
+  type ViolationCode,
+  ViolationCodeSchema,
 } from "@nghe-ke/shared";
 
-export interface AdminModerationQueueItem {
+export const CALIBRATION_FLAG_DESCRIPTIONS: Record<ModerationCalibrationFlag, string> = {
+  calibration_uncertain:
+    "Cổng Jev System-1: độ tin cậy chưa đạt ngưỡng tự duyệt — chuyển duyệt tay",
+  fallback_uncalibrated: "Dự phòng cloud thiếu logprobs — chuyển duyệt tay an toàn",
+};
+
+export const VIOLATION_CODE_OPTIONS: ReadonlyArray<{ code: ViolationCode; labelVi: string }> = [
+  { code: "P1", labelVi: "P1 — Lộ danh tính, địa chỉ cụ thể" },
+  { code: "P2", labelVi: "P2 — Bôi nhọ cá nhân, gia đình hoặc cơ sở" },
+  { code: "L1", labelVi: "L1 — Chính trị, an ninh" },
+  { code: "L2", labelVi: "L2 — Xuyên tạc lịch sử" },
+  { code: "L3", labelVi: "L3 — Thù ghét, miệt thị" },
+  { code: "L4", labelVi: "L4 — Cổ súy mê tín trục lợi" },
+  { code: "L5", labelVi: "L5 — Sai lệch chủ quyền lãnh thổ, biển đảo" },
+  { code: "S1", labelVi: "S1 — Mô tả tình dục chi tiết" },
+  { code: "S2", labelVi: "S2 — Bạo lực ghê rợn" },
+  { code: "S3", labelVi: "S3 — Xúi giục tự hại, hành vi nguy hiểm" },
+  { code: "M1", labelVi: "M1 — Gây hại hoặc lộ thông tin trẻ em" },
+  { code: "Q1", labelVi: "Q1 — Sao chép, trùng lặp nội dung" },
+  { code: "Q2", labelVi: "Q2 — Rác AI hàng loạt" },
+  { code: "Q3", labelVi: "Q3 — Sai nhãn nguồn gốc hoặc thiếu nguồn" },
+  { code: "Q4", labelVi: "Q4 — Sai địa lý, địa điểm gắn truyện" },
+  { code: "Q5", labelVi: "Q5 — Quảng cáo, spam, kém chất lượng" },
+];
+
+export interface AdminModerationBehaviorFlags {
+  highPaste: boolean;
+  posts24h: number;
+  provinces24h: number;
+  multiProvinceBurst: boolean;
+}
+
+export interface AdminModerationTierFlags {
+  tier1Issues: HardRuleIssue[];
+  sensitiveTopics: SensitiveTopicFlag[];
+  calibrationFlags: ModerationCalibrationFlag[];
+  behaviorFlags: AdminModerationBehaviorFlags;
+}
+
+/**
+ * Tóm tắt hàng đợi từ `GET /admin/moderation/queue` (không chứa toàn văn hay tọa độ gốc).
+ * Dùng để hiển thị danh sách `/admin/queue` mà không gây fan-out 50 request `GET /jobs/:id` (TECH-P0-15).
+ */
+export interface AdminModerationQueueSummary {
   jobId: string;
   storyId: string;
   jobStatus: "QUEUED" | "LEASED" | "SCORED" | "FAILED";
   title: string;
-  fullBodyContent: string;
   provinceName: string;
   wardDisplayName: string;
-  placeLabel: string;
   locationType: LocationType;
   originDeclaration: OriginDeclaration;
   category: StoryCategory;
-  sourceNote: string | null;
   wordCount: number;
   aiModel: string | null;
   aiVerdict: "APPROVE" | "REVIEW" | "REVISE" | "REJECT" | null;
   systemDecision: "APPROVE" | "REVIEW" | "REVISE" | "REJECT" | null;
-  aiScores: ModerationAiOutput | null;
   maxSimilarity: number | null;
+  tierFlags: AdminModerationTierFlags;
+  createdAt: string;
+}
+
+/**
+ * Chi tiết 1 bài duy nhất từ `GET /admin/moderation/jobs/:id` (chỉ tải lười khi Admin chọn).
+ */
+export interface AdminModerationQueueItem extends AdminModerationQueueSummary {
+  fullBodyContent: string;
+  placeLabel: string;
+  sourceNote: string | null;
+  aiScores: ModerationAiOutput | null;
   rawLocation: { lat: number; lng: number } | null;
   displayLocation: { lat: number; lng: number; unlockRadiusM: number; appliedOffsetM: number };
-  tierFlags: {
-    tier1Issues: HardRuleIssue[];
-    sensitiveTopics: SensitiveTopicFlag[];
-    behaviorFlags: {
-      highPaste: boolean;
-      posts24h: number;
-      provinces24h: number;
-      multiProvinceBurst: boolean;
-    };
-  };
   similarStories: Array<{ storyId: string; title: string; similarity: number }>;
-  createdAt: string;
 }
 
 /**
@@ -65,6 +109,7 @@ export function buildSampleModerationQueue(): AdminModerationQueueItem[] {
   const mkFlags = (title: string, body: string, locationType: LocationType, pasteHigh = false) => ({
     tier1Issues: checkTier1HardRules({ title, body, locationType }),
     sensitiveTopics: detectSensitiveTopics({ title, body }),
+    calibrationFlags: [] as ModerationCalibrationFlag[],
     behaviorFlags: {
       highPaste: pasteHigh,
       posts24h: pasteHigh ? 3 : 1,
@@ -102,7 +147,8 @@ export function buildSampleModerationQueue(): AdminModerationQueueItem[] {
         suggested_origin_declaration: "REAL_HISTORICAL",
         verdict: "APPROVE",
         reason_for_author: "Câu chuyện giàu chi tiết biển đảo, có nguồn rõ ràng.",
-        note_for_moderator: "Có nhắc Trường Sa đúng chủ quyền và tên một cá nhân; nên kiểm tra xem có cần ẩn tên không.",
+        note_for_moderator:
+          "Có nhắc Trường Sa đúng chủ quyền và tên một cá nhân; nên kiểm tra xem có cần ẩn tên không.",
       },
       rawLocation: { lat: 11.4335, lng: 114.3315 },
       displayLocation: { lat: 11.4335, lng: 114.3315, unlockRadiusM: 300, appliedOffsetM: 0 },
@@ -144,7 +190,9 @@ export function buildSampleModerationQueue(): AdminModerationQueueItem[] {
       rawLocation: { lat: 21.0381, lng: 105.8495 },
       displayLocation: { lat: 21.0392, lng: 105.8501, unlockRadiusM: 300, appliedOffsetM: 138 },
       tierFlags: mkFlags(sample2Title, sample2Body, "FUZZY_ZONE", true),
-      similarStories: [{ storyId: "seed-hn-004", title: "Chuyện đêm quanh chợ Đồng Xuân", similarity: 0.21 }],
+      similarStories: [
+        { storyId: "seed-hn-004", title: "Chuyện đêm quanh chợ Đồng Xuân", similarity: 0.21 },
+      ],
       createdAt: "2026-11-23T07:40:00.000Z",
     },
     {
@@ -186,19 +234,64 @@ export function buildSampleModerationQueue(): AdminModerationQueueItem[] {
   ];
 }
 
+/**
+ * Bán kính vùng mờ tối thiểu an toàn theo PRD mục 7 (`BUSINESS_RULES`):
+ * `max(FUZZY_RADIUS_MIN_M, ceil(appliedOffsetM + FUZZY_SAFETY_MARGIN_M))` (chặn tràn quá `FUZZY_RADIUS_MAX_M`).
+ */
 export function minimumSafeFuzzyRadiusM(appliedOffsetM: number): number {
-  return Math.max(200, Math.ceil(appliedOffsetM + 50));
+  const safeOffset = Number.isFinite(appliedOffsetM) && appliedOffsetM > 0 ? appliedOffsetM : 0;
+  return Math.min(
+    BUSINESS_RULES.FUZZY_RADIUS_MAX_M,
+    Math.max(
+      BUSINESS_RULES.FUZZY_RADIUS_MIN_M,
+      Math.ceil(safeOffset + BUSINESS_RULES.FUZZY_SAFETY_MARGIN_M),
+    ),
+  );
+}
+
+/**
+ * Kiểm tra ràng buộc biên vùng mờ `adjustedRadiusM >= appliedOffsetM + FUZZY_SAFETY_MARGIN_M` (TECH-P0-08 / TECH-P0-15).
+ */
+export function isValidAdjustedFuzzyRadius(radiusM: number, appliedOffsetM: number): boolean {
+  if (!Number.isFinite(radiusM)) return false;
+  const minSafe = minimumSafeFuzzyRadiusM(appliedOffsetM);
+  return radiusM >= minSafe && radiusM <= BUSINESS_RULES.FUZZY_RADIUS_MAX_M;
 }
 
 interface ApiTierFlags {
   tier1_issues?: HardRuleIssue[];
   sensitive_topics?: SensitiveTopicFlag[];
+  calibration_flags?: unknown[];
+  worker_tier_flags?: unknown[];
+  flags?: unknown[];
+  calibration_uncertain?: boolean;
+  fallback_uncalibrated?: boolean;
+  is_fallback?: boolean;
   behavior_flags?: {
     high_paste?: boolean;
     posts_24h?: number;
     provinces_24h?: number;
     multi_province_burst?: boolean;
   };
+}
+
+interface ApiQueueSummaryResponse {
+  job_id: string;
+  story_id?: string;
+  job_status?: "QUEUED" | "LEASED" | "SCORED" | "FAILED";
+  title?: string;
+  province_name?: string;
+  ward_display_name?: string;
+  location_type?: LocationType;
+  origin_declaration?: OriginDeclaration;
+  category?: StoryCategory;
+  word_count?: number;
+  ai_model?: string | null;
+  ai_verdict?: "APPROVE" | "REVIEW" | "REVISE" | "REJECT" | null;
+  system_decision?: "APPROVE" | "REVIEW" | "REVISE" | "REJECT" | null;
+  max_similarity?: number | null;
+  tier_flags?: ApiTierFlags;
+  created_at?: string;
 }
 
 interface ApiJobDetailResponse {
@@ -221,14 +314,138 @@ interface ApiJobDetailResponse {
   ai_scores: ModerationAiOutput | null;
   max_similarity: number | null;
   raw_location: { lat: number; lng: number } | null;
-  display_location: { lat: number; lng: number; unlock_radius_m: number };
+  applied_offset_m?: number | null;
+  display_location: {
+    lat: number;
+    lng: number;
+    unlock_radius_m: number;
+    applied_offset_m?: number | null;
+  };
   tier_flags: ApiTierFlags;
   similar_stories: Array<{ story_id: string; title: string; similarity: number }>;
   created_at: string;
 }
 
+function haversineMeters(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const earthRadiusM = 6_371_000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
+  return Math.round(2 * earthRadiusM * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+
+function resolveAppliedOffsetM(raw: ApiJobDetailResponse): number {
+  const fromDisplay = raw.display_location?.applied_offset_m;
+  if (typeof fromDisplay === "number" && Number.isFinite(fromDisplay) && fromDisplay >= 0) {
+    return Math.round(fromDisplay);
+  }
+  const fromTopLevel = raw.applied_offset_m;
+  if (typeof fromTopLevel === "number" && Number.isFinite(fromTopLevel) && fromTopLevel >= 0) {
+    return Math.round(fromTopLevel);
+  }
+  if (raw.location_type === "FUZZY_ZONE" && raw.raw_location && raw.display_location) {
+    return haversineMeters(raw.raw_location, raw.display_location);
+  }
+  return 0;
+}
+
+function extractCalibrationFlags(tierFlags?: ApiTierFlags | unknown[]): ModerationCalibrationFlag[] {
+  const found = new Set<ModerationCalibrationFlag>();
+  const collectFromList = (list: unknown) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (item === "calibration_uncertain" || item === "fallback_uncalibrated") {
+        found.add(item);
+      }
+    }
+  };
+
+  if (Array.isArray(tierFlags)) {
+    collectFromList(tierFlags);
+    return Array.from(found);
+  }
+
+  if (!tierFlags || typeof tierFlags !== "object") {
+    return [];
+  }
+
+  for (const val of Object.values(tierFlags)) {
+    collectFromList(val);
+  }
+
+  if (tierFlags.calibration_uncertain === true) {
+    found.add("calibration_uncertain");
+  }
+  if (tierFlags.fallback_uncalibrated === true || tierFlags.is_fallback === true) {
+    found.add("fallback_uncalibrated");
+  }
+  return Array.from(found);
+}
+
+function mapTierFlags(tierFlags?: ApiTierFlags): AdminModerationTierFlags {
+  const obj = tierFlags && !Array.isArray(tierFlags) ? tierFlags : undefined;
+  const b = obj?.behavior_flags;
+  return {
+    tier1Issues: obj?.tier1_issues ?? [],
+    sensitiveTopics: obj?.sensitive_topics ?? [],
+    calibrationFlags: extractCalibrationFlags(tierFlags),
+    behaviorFlags: {
+      highPaste: Boolean(b?.high_paste),
+      posts24h: b?.posts_24h ?? 1,
+      provinces24h: b?.provinces_24h ?? 1,
+      multiProvinceBurst: Boolean(b?.multi_province_burst),
+    },
+  };
+}
+
+/**
+ * Gợi ý mã vi phạm chuẩn (`P1..Q5`) đầu tiên từ luật cứng Tầng 1 hoặc `aiScores.detected_issues`.
+ */
+export function suggestViolationCode(
+  item: Pick<AdminModerationQueueItem, "tierFlags" | "aiScores"> | null | undefined,
+): ViolationCode | "" {
+  if (!item) return "";
+  for (const issue of item.tierFlags.tier1Issues) {
+    const parsed = ViolationCodeSchema.safeParse(issue.code);
+    if (parsed.success) return parsed.data;
+  }
+  for (const code of item.aiScores?.detected_issues ?? []) {
+    const parsed = ViolationCodeSchema.safeParse(code);
+    if (parsed.success) return parsed.data;
+  }
+  return "";
+}
+
+function mapApiQueueSummary(raw: ApiQueueSummaryResponse): AdminModerationQueueSummary {
+  return {
+    jobId: raw.job_id,
+    storyId: raw.story_id ?? raw.job_id,
+    jobStatus: raw.job_status ?? "QUEUED",
+    title: raw.title ?? `Việc kiểm duyệt ${raw.job_id.slice(0, 8)}`,
+    provinceName: raw.province_name ?? "Chưa rõ tỉnh/thành",
+    wardDisplayName: raw.ward_display_name ?? "",
+    locationType: raw.location_type ?? "FUZZY_ZONE",
+    originDeclaration: raw.origin_declaration ?? "ORAL_FOLKLORE",
+    category: raw.category ?? "CULTURE_HISTORY",
+    wordCount: raw.word_count ?? BUSINESS_RULES.STORY_MIN_WORDS,
+    aiModel: raw.ai_model ?? null,
+    aiVerdict: raw.ai_verdict ?? null,
+    systemDecision: raw.system_decision ?? null,
+    maxSimilarity: raw.max_similarity ?? null,
+    tierFlags: mapTierFlags(raw.tier_flags),
+    createdAt: raw.created_at ?? new Date().toISOString(),
+  };
+}
+
 function mapApiJobToItem(raw: ApiJobDetailResponse): AdminModerationQueueItem {
-  const b = raw.tier_flags?.behavior_flags;
   return {
     jobId: raw.job_id,
     storyId: raw.story_id,
@@ -253,18 +470,9 @@ function mapApiJobToItem(raw: ApiJobDetailResponse): AdminModerationQueueItem {
       lat: raw.display_location.lat,
       lng: raw.display_location.lng,
       unlockRadiusM: raw.display_location.unlock_radius_m,
-      appliedOffsetM: 0,
+      appliedOffsetM: resolveAppliedOffsetM(raw),
     },
-    tierFlags: {
-      tier1Issues: raw.tier_flags?.tier1_issues ?? [],
-      sensitiveTopics: raw.tier_flags?.sensitive_topics ?? [],
-      behaviorFlags: {
-        highPaste: Boolean(b?.high_paste),
-        posts24h: b?.posts_24h ?? 1,
-        provinces24h: b?.provinces_24h ?? 1,
-        multiProvinceBurst: Boolean(b?.multi_province_burst),
-      },
-    },
+    tierFlags: mapTierFlags(raw.tier_flags),
     similarStories: (raw.similar_stories ?? []).map((s) => ({
       storyId: s.story_id,
       title: s.title,
@@ -284,14 +492,13 @@ function buildModerationEndpoint(apiBaseUrl: string, subpath: string): string {
 }
 
 /**
- * Nạp hàng duyệt thật từ API (`/admin/moderation/queue` + `/admin/moderation/jobs/:id`,
- * hoặc proxy cùng origin `/api/admin/moderation/*`).
- * Không âm thầm rơi về dữ liệu mẫu khi API thật lỗi — trả lỗi tường minh để quản trị viên biết.
+ * Nạp CHỈ danh sách tóm tắt hàng duyệt (`GET /admin/moderation/queue`) — đúng 1 request duy nhất.
+ * Tuyệt đối KHÔNG gọi `GET /admin/moderation/jobs/:id` hàng loạt để tránh lộ 50 tọa độ gốc & xả audit log (TECH-P0-15).
  */
 export async function fetchLiveAdminModerationQueue(
   apiBaseUrl: string,
-  options: { fetchImpl?: typeof fetch; headers?: Record<string, string> } = {},
-): Promise<AdminModerationQueueItem[]> {
+  options: { fetchImpl?: typeof fetch; headers?: Record<string, string>; signal?: AbortSignal } = {},
+): Promise<AdminModerationQueueSummary[]> {
   const doFetch = options.fetchImpl ?? fetch;
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
 
@@ -300,30 +507,41 @@ export async function fetchLiveAdminModerationQueue(
     headers,
     credentials: "include",
     cache: "no-store",
+    signal: options.signal,
   });
   if (!listRes.ok) {
     throw new Error(`Không tải được hàng duyệt từ API (HTTP ${listRes.status}).`);
   }
-  const listBody = (await listRes.json()) as { items?: Array<{ job_id: string }> };
-  const summaries = listBody.items ?? [];
-  const detailed = await Promise.all(
-    summaries.map(async (s) => {
-      const detailRes = await doFetch(
-        buildModerationEndpoint(apiBaseUrl, `jobs/${encodeURIComponent(s.job_id)}`),
-        {
-          method: "GET",
-          headers,
-          credentials: "include",
-          cache: "no-store",
-        },
-      );
-      if (!detailRes.ok) {
-        throw new Error(`Không tải được chi tiết việc ${s.job_id} (HTTP ${detailRes.status}).`);
-      }
-      return mapApiJobToItem((await detailRes.json()) as ApiJobDetailResponse);
-    }),
+  const listBody = (await listRes.json()) as { items?: ApiQueueSummaryResponse[] };
+  return (listBody.items ?? []).map(mapApiQueueSummary);
+}
+
+/**
+ * Tải lười (lazy-load) chi tiết 1 bài kiểm duyệt duy nhất (`GET /admin/moderation/jobs/:id`)
+ * kèm `AbortSignal` để hủy ngay yêu cầu cũ khi Admin chuyển bài nhanh (TECH-P0-15).
+ */
+export async function fetchLiveAdminModerationJobDetail(
+  apiBaseUrl: string,
+  jobId: string,
+  options: { fetchImpl?: typeof fetch; headers?: Record<string, string>; signal?: AbortSignal } = {},
+): Promise<AdminModerationQueueItem> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
+
+  const detailRes = await doFetch(
+    buildModerationEndpoint(apiBaseUrl, `jobs/${encodeURIComponent(jobId)}`),
+    {
+      method: "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      signal: options.signal,
+    },
   );
-  return detailed;
+  if (!detailRes.ok) {
+    throw new Error(`Không tải được chi tiết việc ${jobId} (HTTP ${detailRes.status}).`);
+  }
+  return mapApiJobToItem((await detailRes.json()) as ApiJobDetailResponse);
 }
 
 /** Gửi quyết định duyệt tay thật tới `POST /admin/moderation/jobs/:id/decision` (hoặc proxy cùng origin). */
@@ -332,11 +550,38 @@ export async function submitLiveAdminDecision(
   params: {
     jobId: string;
     verdict: "APPROVE" | "REVISE" | "REJECT";
+    reasonCode?: ViolationCode;
     note?: string;
     adjustedRadiusM?: number;
+    appliedOffsetM?: number;
   },
   options: { fetchImpl?: typeof fetch; headers?: Record<string, string> } = {},
 ): Promise<{ job_id: string; story_id: string; story_status: string; ai_agreed: boolean | null }> {
+  let validatedReasonCode: ViolationCode | undefined;
+  if (params.verdict === "REVISE" || params.verdict === "REJECT") {
+    const parsedCode = ViolationCodeSchema.safeParse(params.reasonCode);
+    if (!parsedCode.success) {
+      throw new Error("Bắt buộc chọn mã lý do chuẩn (P1..Q5) khi trả về sửa hoặc từ chối truyện.");
+    }
+    validatedReasonCode = parsedCode.data;
+  } else if (params.reasonCode !== undefined) {
+    const parsedCode = ViolationCodeSchema.safeParse(params.reasonCode);
+    if (parsedCode.success) {
+      validatedReasonCode = parsedCode.data;
+    }
+  }
+
+  if (
+    params.adjustedRadiusM !== undefined &&
+    params.appliedOffsetM !== undefined &&
+    !isValidAdjustedFuzzyRadius(params.adjustedRadiusM, params.appliedOffsetM)
+  ) {
+    const minSafe = minimumSafeFuzzyRadiusM(params.appliedOffsetM);
+    throw new Error(
+      `Bán kính vùng mờ phải nằm trong [${minSafe} m, ${BUSINESS_RULES.FUZZY_RADIUS_MAX_M} m] (độ lệch ${params.appliedOffsetM} m + biên an toàn ${BUSINESS_RULES.FUZZY_SAFETY_MARGIN_M} m).`,
+    );
+  }
+
   const doFetch = options.fetchImpl ?? fetch;
   const res = await doFetch(
     buildModerationEndpoint(apiBaseUrl, `jobs/${encodeURIComponent(params.jobId)}/decision`),
@@ -346,6 +591,7 @@ export async function submitLiveAdminDecision(
       credentials: "include",
       body: JSON.stringify({
         verdict: params.verdict,
+        reason_code: validatedReasonCode,
         note: params.note?.trim() || undefined,
         adjusted_radius_m: params.adjustedRadiusM,
       }),

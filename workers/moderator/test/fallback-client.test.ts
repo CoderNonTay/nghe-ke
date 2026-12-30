@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MODERATION_OUTPUT_FIELD_ORDER, orderModerationOutput, type ModerationInputPayload } from "@nghe-ke/shared";
+import {
+  MODERATION_OUTPUT_FIELD_ORDER,
+  evaluateModerationDecision,
+  orderModerationOutput,
+  type ModerationInputPayload,
+} from "@nghe-ke/shared";
 import { extractRawKeyOrder, isKeyOrderPreserved, scoreStoryViaOpenAiCompat } from "../src/fallback-client.js";
 
 const SAMPLE_INPUT: ModerationInputPayload = {
@@ -50,6 +55,9 @@ describe("fallback-client — đường dự phòng cloud tương thích OpenAI 
     expect(res.output.verdict).toBe("APPROVE");
     expect(res.keyOrderPreserved).toBe(true);
     expect(res.rawKeyOrder).toEqual([...MODERATION_OUTPUT_FIELD_ORDER]);
+    expect(res.hasLogprobs).toBe(false);
+    expect(res.fallbackUncalibrated).toBe(true);
+    expect(res.tierFlags).toEqual(["fallback_uncalibrated"]);
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://api.example.test/v1/chat/completions");
@@ -96,5 +104,45 @@ describe("fallback-client — đường dự phòng cloud tương thích OpenAI 
     await expect(
       scoreStoryViaOpenAiCompat(SAMPLE_INPUT, { baseUrl: "https://api.example.test/v1", model: "m" }),
     ).rejects.toThrow(/finish_reason = length/);
+  });
+
+  it("gắn cờ fallback_uncalibrated khi cloud fallback không trả logprobs và fail-safe APPROVE → REVIEW (docs/10 mục 6)", async () => {
+    const orderedJson = JSON.stringify(orderModerationOutput(VALID_OUTPUT));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: orderedJson }, finish_reason: "stop", logprobs: null }],
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const res = await scoreStoryViaOpenAiCompat(SAMPLE_INPUT, {
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "qwen/qwen3-8b",
+    });
+
+    expect(res.hasLogprobs).toBe(false);
+    expect(res.fallbackUncalibrated).toBe(true);
+    expect(res.tierFlags).toEqual(["fallback_uncalibrated"]);
+
+    // Đưa cờ fallbackUncalibrated vào bảng quyết định: bài xanh bị fail-safe đẩy về REVIEW (không tự APPROVE).
+    const decision = evaluateModerationDecision({
+      scores: res.output,
+      maxSimilarity: SAMPLE_INPUT.maxSimilarity,
+      pasteRatio: SAMPLE_INPUT.pasteRatio,
+      authorTrustLevel: 2,
+      hasTier2Flags: false,
+      mode: "LOW_RISK_AUTO",
+      locationType: SAMPLE_INPUT.locationType,
+      originDeclaration: SAMPLE_INPUT.originDeclaration,
+      category: SAMPLE_INPUT.category,
+      sensitiveTopics: [],
+      fallbackUncalibrated: res.fallbackUncalibrated,
+    });
+    expect(decision).toBe("REVIEW");
   });
 });

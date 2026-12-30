@@ -37,6 +37,30 @@ const GOOD_OUTPUT = {
   note_for_moderator: "",
 };
 
+const CLEAN_LOGPROBS = [
+  {
+    token: "A",
+    logprob: Math.log(0.95),
+    top_logprobs: [
+      { token: "A", logprob: Math.log(0.95) },
+      { token: "B", logprob: Math.log(0.04) },
+      { token: "C", logprob: Math.log(0.01) },
+    ],
+  },
+];
+
+const UNCERTAIN_LOGPROBS = [
+  {
+    token: "B",
+    logprob: Math.log(0.85),
+    top_logprobs: [
+      { token: "B", logprob: Math.log(0.85) },
+      { token: "A", logprob: Math.log(0.1) },
+      { token: "C", logprob: Math.log(0.05) },
+    ],
+  },
+];
+
 function mockOllama(body: unknown) {
   // Mỗi lời gọi một Response mới: thân Response chỉ đọc được một lần.
   const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status: 200 }));
@@ -46,18 +70,83 @@ function mockOllama(body: unknown) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("@nghe-ke/moderator — gọi Ollama chấm rubric (docs/11 mục 5, docs/15 S0-04)", () => {
-  it("gửi JSON Schema, temperature 0, num_ctx và prompt dùng chung từ @nghe-ke/shared", async () => {
-    const fetchMock = mockOllama({ message: { content: JSON.stringify(GOOD_OUTPUT) }, prompt_eval_count: 2100 });
-    const { output, promptTokens } = await scoreStoryWithOllama(INPUT, { model: "m", numCtx: 8192 });
+describe("@nghe-ke/moderator — gọi Ollama chấm rubric & Pha 2B Jev (docs/11 mục 5, docs/15 S0-04/S4-04)", () => {
+  it("gửi JSON Schema, temperature 0, num_ctx và prompt dùng chung ở Pha 2A, rồi tự chạy Pha 2B khi D1=APPROVE", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: { content: JSON.stringify(GOOD_OUTPUT) }, prompt_eval_count: 2100 }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: { content: "A" }, prompt_eval_count: 620, logprobs: CLEAN_LOGPROBS }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
 
-    expect(output.verdict).toBe("APPROVE");
-    expect(promptTokens).toBe(2100);
-    const sent = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(sent.options).toEqual({ temperature: 0, num_ctx: 8192 });
-    expect(sent.format.required).toHaveLength(10);
-    expect(sent.messages[0].role).toBe("system");
-    expect(sent.messages.at(-1).content).toContain("<tieu_de>Tiếng đàn khuya cuối ngõ nhỏ</tieu_de>");
+    const res = await scoreStoryWithOllama(INPUT, { model: "m", numCtx: 8192 });
+
+    expect(res.output.verdict).toBe("APPROVE");
+    expect(res.promptTokens).toBe(2100);
+    expect(res.preliminaryDecision).toBe("APPROVE");
+    expect(res.calibrationUncertain).toBe(false);
+    expect(res.calibration?.pRiskCal).toBeLessThan(0.65595);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Pha 2A: có JSON Schema `format`
+    const sent2A = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    expect(sent2A.options).toEqual({ temperature: 0, num_ctx: 8192 });
+    expect(sent2A.format.required).toHaveLength(10);
+    expect(sent2A.messages[0].role).toBe("system");
+    expect(sent2A.messages.at(-1).content).toContain("<tieu_de>Tiếng đàn khuya cuối ngõ nhỏ</tieu_de>");
+
+    // Pha 2B: top-level logprobs: true, top_logprobs: 20, think: false, num_predict: 1, KHÔNG có `format`
+    const sent2B = JSON.parse(fetchMock.mock.calls[1]![1].body as string);
+    expect(sent2B.logprobs).toBe(true);
+    expect(sent2B.top_logprobs).toBe(20);
+    expect(sent2B.think).toBe(false);
+    expect(sent2B.format).toBeUndefined();
+    expect(sent2B.options).toEqual({ temperature: 0, num_ctx: 8192, num_predict: 1 });
+    expect(sent2B.messages).toHaveLength(2);
+  });
+
+  it("gắn calibrationUncertain=true khi Pha 2B vượt τ* hoặc thiếu logprobs; BỎ QUA Pha 2B khi D1 != APPROVE hoặc enableCalibration=false", async () => {
+    // 1. Pha 2B trả pRiskCal >= τ* → calibrationUncertain = true
+    const uncertainMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: { content: JSON.stringify(GOOD_OUTPUT) }, prompt_eval_count: 1800 }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: { content: "B" }, prompt_eval_count: 500, logprobs: UNCERTAIN_LOGPROBS }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", uncertainMock);
+    const uncertainRes = await scoreStoryWithOllama(INPUT, { model: "m" });
+    expect(uncertainRes.calibrationUncertain).toBe(true);
+    expect(uncertainRes.calibration?.pRiskCal).toBeGreaterThanOrEqual(0.65595);
+
+    // 2. D1 === REJECT (mã nặng L2) → KHÔNG gọi Pha 2B (chỉ 1 lần fetch)
+    const rejectOutput = { ...GOOD_OUTPUT, detected_issues: ["L2"], safety_legal_score: 15, verdict: "REJECT" };
+    const rejectMock = mockOllama({ message: { content: JSON.stringify(rejectOutput) }, prompt_eval_count: 1500 });
+    const rejectRes = await scoreStoryWithOllama(INPUT, { model: "m" });
+    expect(rejectRes.preliminaryDecision).toBe("REJECT");
+    expect(rejectRes.calibration).toBeUndefined();
+    expect(rejectRes.calibrationUncertain).toBe(false);
+    expect(rejectMock).toHaveBeenCalledTimes(1);
+
+    // 3. enableCalibration = false → KHÔNG gọi Pha 2B ngay cả khi D1 === APPROVE
+    const disabledMock = mockOllama({ message: { content: JSON.stringify(GOOD_OUTPUT) }, prompt_eval_count: 1500 });
+    const disabledRes = await scoreStoryWithOllama(INPUT, { model: "m", enableCalibration: false });
+    expect(disabledRes.preliminaryDecision).toBe("APPROVE");
+    expect(disabledRes.calibration).toBeUndefined();
+    expect(disabledRes.calibrationUncertain).toBe(false);
+    expect(disabledMock).toHaveBeenCalledTimes(1);
   });
 
   it("coi là hỏng khi prompt chạm sát num_ctx (Ollama cắt ngữ cảnh âm thầm)", async () => {
@@ -74,12 +163,18 @@ describe("@nghe-ke/moderator — gọi Ollama chấm rubric (docs/11 mục 5, do
 /** Các nhánh an toàn thêm sau review chéo 22/11/2026: lỗi phải ném ra để việc quay lại hàng đợi, không bao giờ ra APPROVE. */
 describe("@nghe-ke/moderator — xử lý lỗi khi chạy thật", () => {
   const longStory = { ...INPUT, fullBodyContent: Array.from({ length: 1900 }, () => "chữ").join(" ") };
-  const ok = (extra: object = {}) => ({ message: { content: JSON.stringify(GOOD_OUTPUT) }, prompt_eval_count: 2100, ...extra });
+  const ok = (extra: object = {}) => ({
+    message: { content: JSON.stringify(GOOD_OUTPUT) },
+    prompt_eval_count: 2100,
+    logprobs: CLEAN_LOGPROBS,
+    ...extra,
+  });
 
-  it("bài dài hơn 1.800 từ tự nâng num_ctx lên 12288 (docs/15 S4-04); bài ngắn giữ 8192", async () => {
+  it("bài dài hơn 1.800 từ tự nâng num_ctx lên 12288 cho cả Pha 2A & 2B (docs/15 S4-04); bài ngắn giữ 8192", async () => {
     const fetchMock = mockOllama(ok());
     await scoreStoryWithOllama(longStory);
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string).options.num_ctx).toBe(12288);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string).options.num_ctx).toBe(12288);
     expect(chooseNumCtx(INPUT)).toBe(8192);
   });
 
@@ -108,13 +203,13 @@ describe("@nghe-ke/moderator — xử lý lỗi khi chạy thật", () => {
       .mockResolvedValueOnce(new Response('{"error":"model does not support think"}', { status: 400 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ok()), { status: 200 }));
     vi.stubGlobal("fetch", thinkError);
-    await scoreStoryWithOllama(INPUT);
+    await scoreStoryWithOllama(INPUT, { enableCalibration: false });
     expect(thinkError).toHaveBeenCalledTimes(2);
     expect(JSON.parse(thinkError.mock.calls[1]![1].body as string)).not.toHaveProperty("think");
 
     const otherError = vi.fn().mockResolvedValue(new Response('{"error":"model not found"}', { status: 400 }));
     vi.stubGlobal("fetch", otherError);
-    await expect(scoreStoryWithOllama(INPUT)).rejects.toThrow(/model not found/);
+    await expect(scoreStoryWithOllama(INPUT, { enableCalibration: false })).rejects.toThrow(/model not found/);
     expect(otherError).toHaveBeenCalledTimes(1);
   });
 

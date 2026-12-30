@@ -1,0 +1,705 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2680" height="1080" viewBox="0 0 2680 1080" fill="none">
+  <defs>
+    <!-- Global Gradients -->
+    <linearGradient id="boardBg" x1="0" y1="0" x2="2680" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#07090D"/>
+      <stop offset="50%" stop-color="#0C1016"/>
+      <stop offset="100%" stop-color="#091114"/>
+    </linearGradient>
+    <linearGradient id="skyMistNight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A1117"/>
+      <stop offset="42%" stop-color="#111A22"/>
+      <stop offset="100%" stop-color="#14191F"/>
+    </linearGradient>
+    <radialGradient id="lakeGlow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#2E6B62"/>
+      <stop offset="55%" stop-color="#1D443F"/>
+      <stop offset="100%" stop-color="#112928"/>
+    </radialGradient>
+    <radialGradient id="amberHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#D9933B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="chamHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8CBAB2" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#4B7F78" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#2A5C55" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="crimsonHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C84437" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#A83429" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#A83429" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="seaNight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#091218"/>
+      <stop offset="55%" stop-color="#0D1E24"/>
+      <stop offset="100%" stop-color="#071016"/>
+    </linearGradient>
+    <linearGradient id="sheetFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#12161C" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#12161C" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0D1116" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#F59E0B" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#8CBAB2" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="cardGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B212A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#12161C" stop-opacity="0.97"/>
+    </linearGradient>
+    <linearGradient id="dayPaper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7F3E8"/>
+      <stop offset="100%" stop-color="#ECE4D4"/>
+    </linearGradient>
+    <clipPath id="phoneClip1"><rect x="0" y="0" width="390" height="844" rx="40"/></clipPath>
+    <clipPath id="phoneClip2"><rect x="0" y="0" width="390" height="844" rx="40"/></clipPath>
+    <clipPath id="phoneClip3"><rect x="0" y="0" width="390" height="844" rx="40"/></clipPath>
+    <clipPath id="phoneClip4"><rect x="0" y="0" width="390" height="844" rx="40"/></clipPath>
+  </defs>
+
+  <!-- Canvas Backdrop -->
+  <rect width="2680" height="1080" fill="url(#boardBg)"/>
+
+  <!-- Header Banner -->
+  <g id="Board_Header" transform="translate(64, 36)">
+    <rect x="0" y="0" width="2552" height="84" rx="16" fill="#12161D" stroke="#28313D" stroke-width="1"/>
+    <circle cx="34" cy="42" r="14" fill="#2A5C55"/>
+    <circle cx="34" cy="42" r="6" fill="#F59E0B"/>
+    <text x="64" y="36" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="24" font-weight="700">NGHE KỂ — BẢN PHÁC THẢO KIẾN TRÚC BẢN ĐỒ 3D &amp; MODEL BLENDER (v2.0)</text>
+    <text x="64" y="61" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="500">Phong cách Đêm Sơn Mài / Giấy Dó / Chàm  ·  Tạm bỏ AR  ·  MapLibre GL 60° + Three.js GLB (Blender)  ·  34 Tỉnh/Thành &amp; Hoàng Sa – Trường Sa</text>
+    <rect x="2180" y="22" width="344" height="40" rx="20" fill="#192329" stroke="#2A5C55" stroke-width="1"/>
+    <circle cx="2202" cy="42" r="5" fill="#F59E0B"/>
+    <text x="2216" y="47" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">KÉO THẢ FILE .SVG NÀY VÀO FIGMA ĐỂ SỬA LAYER</text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- ARTBOARD 01: BẢN ĐỒ 3D TOÀN MÀN HÌNH (HỒ GƯƠM / PHỐ CỔ - ĐÊM SƠN MÀI)     -->
+  <!-- ========================================================================= -->
+  <g id="Screen_01_Map3D_Home_Night" transform="translate(64, 152)">
+    <text x="0" y="-12" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">01 · BẢN ĐỒ 3D PHỐ CỔ (DEFAULT HOME — 92% VIEWPORT)</text>
+    <rect x="-2" y="-2" width="394" height="848" rx="42" fill="#0A0D12" stroke="#2F3845" stroke-width="2"/>
+
+    <g clip-path="url(#phoneClip1)">
+      <!-- 3D Map Sky + Horizon Mist -->
+      <rect x="0" y="0" width="390" height="844" fill="url(#skyMistNight)"/>
+
+      <!-- Subtle Perspective Street Grid (60 deg oblique) -->
+      <g id="Map3D_StreetGrid" opacity="0.45" stroke="#2D3A46" stroke-width="1.2">
+        <path d="M-40 240 L430 190"/>
+        <path d="M-40 315 L430 250"/>
+        <path d="M-40 410 L430 335"/>
+        <path d="M-40 530 L430 455"/>
+        <path d="M-40 650 L430 580"/>
+        <path d="M60 140 L-10 740"/>
+        <path d="M145 130 L95 760"/>
+        <path d="M235 125 L235 770"/>
+        <path d="M325 135 L370 760"/>
+      </g>
+
+      <!-- Extruded 3D City Blocks (Isometric Lacquer Architecture) -->
+      <g id="Map3D_Extruded_Buildings">
+        <!-- Upper Old Quarter Cluster -->
+        <g transform="translate(22, 168)">
+          <polygon points="0,28 46,16 84,30 38,42" fill="#212934" stroke="#364354" stroke-width="0.8"/>
+          <polygon points="0,28 38,42 38,84 0,70" fill="#141921"/>
+          <polygon points="38,42 84,30 84,72 38,84" fill="#1A212B"/>
+          <rect x="10" y="44" width="6" height="4" fill="#D9933B" opacity="0.7"/>
+          <rect x="22" y="48" width="6" height="4" fill="#D9933B" opacity="0.5"/>
+          <rect x="48" y="46" width="7" height="4" fill="#F59E0B" opacity="0.65"/>
+        </g>
+        <g transform="translate(118, 150)">
+          <polygon points="0,24 54,14 96,26 42,38" fill="#242D39" stroke="#3A475A" stroke-width="0.8"/>
+          <polygon points="0,24 42,38 42,88 0,74" fill="#131820"/>
+          <polygon points="42,38 96,26 96,76 42,88" fill="#1A212C"/>
+          <rect x="52" y="46" width="8" height="4" fill="#F59E0B" opacity="0.7"/>
+          <rect x="68" y="42" width="8" height="4" fill="#D9933B" opacity="0.5"/>
+          <rect x="52" y="60" width="8" height="4" fill="#D9933B" opacity="0.4"/>
+        </g>
+        <g transform="translate(262, 162)">
+          <polygon points="0,22 62,10 102,24 40,36" fill="#202833" stroke="#344050" stroke-width="0.8"/>
+          <polygon points="0,22 40,36 40,94 0,80" fill="#12171E"/>
+          <polygon points="40,36 102,24 102,82 40,94" fill="#19202A"/>
+          <rect x="52" y="48" width="6" height="4" fill="#F59E0B" opacity="0.6"/>
+          <rect x="74" y="44" width="6" height="4" fill="#8CBAB2" opacity="0.45"/>
+        </g>
+        <!-- Side French Quarter & Hang Dao Blocks -->
+        <g transform="translate(-14, 340)">
+          <polygon points="0,24 52,14 82,30 30,40" fill="#222B37" stroke="#374456" stroke-width="0.8"/>
+          <polygon points="0,24 30,40 30,96 0,80" fill="#131820"/>
+          <polygon points="30,40 82,30 82,86 30,96" fill="#1B232E"/>
+          <rect x="42" y="52" width="8" height="5" fill="#F59E0B" opacity="0.75"/>
+          <rect x="58" y="48" width="8" height="5" fill="#D9933B" opacity="0.5"/>
+        </g>
+        <g transform="translate(310, 360)">
+          <polygon points="0,20 56,10 92,28 36,38" fill="#222B37" stroke="#374456" stroke-width="0.8"/>
+          <polygon points="0,20 36,38 36,106 0,88" fill="#141A22"/>
+          <polygon points="36,38 92,28 92,96 36,106" fill="#1B232E"/>
+          <rect x="10" y="44" width="7" height="5" fill="#F59E0B" opacity="0.65"/>
+          <rect x="10" y="60" width="7" height="5" fill="#D9933B" opacity="0.45"/>
+        </g>
+        <!-- Foreground Deep Blocks -->
+        <g transform="translate(18, 520)">
+          <polygon points="0,26 60,12 106,30 46,44" fill="#1F2732" stroke="#313D4D" stroke-width="0.8"/>
+          <polygon points="0,26 46,44 46,104 0,86" fill="#11151C"/>
+          <polygon points="46,44 106,30 106,90 46,104" fill="#181F29"/>
+        </g>
+        <g transform="translate(268, 534)">
+          <polygon points="0,22 68,12 114,28 46,40" fill="#1F2732" stroke="#313D4D" stroke-width="0.8"/>
+          <polygon points="0,22 46,40 46,102 0,84" fill="#11151C"/>
+          <polygon points="46,40 114,28 114,90 46,102" fill="#181F29"/>
+        </g>
+      </g>
+
+      <!-- Hoan Kiem Lake (Reflective Cham Indigo Water) -->
+      <g id="Map3D_HoanKiem_Lake">
+        <path d="M126 296 C158 262, 232 256, 266 286 C294 314, 298 398, 272 454 C248 504, 178 518, 134 486 C94 456, 94 334, 126 296 Z" fill="url(#lakeGlow)" stroke="#4B7F78" stroke-width="1.6"/>
+        <!-- Water ripple reflections -->
+        <ellipse cx="195" cy="398" rx="68" ry="34" stroke="#8CBAB2" stroke-opacity="0.22" stroke-width="1"/>
+        <ellipse cx="195" cy="398" rx="44" ry="20" stroke="#F59E0B" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="6 6"/>
+        <!-- The Huc Vermilion Bridge -->
+        <path d="M232 308 Q254 294 272 316" stroke="#C84437" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M232 308 Q254 294 272 316" stroke="#F59E0B" stroke-width="1" stroke-dasharray="2 5" opacity="0.85"/>
+        <!-- Ngoc Son Islet -->
+        <ellipse cx="222" cy="316" rx="18" ry="11" fill="#1E3F39" stroke="#4B7F78" stroke-width="1"/>
+      </g>
+
+      <!-- HERO 3D MODEL: THAP RUA (Blender GLB Target Silhouette) -->
+      <g id="HeroModel_ThapRua_3D" transform="translate(195, 396)">
+        <!-- Warm lantern uplight pool on water -->
+        <ellipse cx="0" cy="14" rx="52" ry="26" fill="url(#amberHalo)"/>
+        <!-- Mossy stone islet plinth -->
+        <ellipse cx="0" cy="10" rx="34" ry="16" fill="#21463E" stroke="#4B7F78" stroke-width="1.2"/>
+        <ellipse cx="0" cy="6" rx="28" ry="12" fill="#2A544B"/>
+        <!-- Tier 1 Base -->
+        <polygon points="-18,4 18,4 16,-14 -16,-14" fill="#A68B62" stroke="#D7BE92" stroke-width="0.7"/>
+        <!-- 3 Arched Windows Tier 1 -->
+        <rect x="-12" y="-10" width="5" height="10" rx="2.5" fill="#F59E0B"/>
+        <rect x="-2.5" y="-11" width="5" height="11" rx="2.5" fill="#FDE68A"/>
+        <rect x="7" y="-10" width="5" height="10" rx="2.5" fill="#F59E0B"/>
+        <!-- Curved Roof 1 -->
+        <polygon points="-24,-13 24,-13 18,-20 -18,-20" fill="#7D3226" stroke="#C86D1F" stroke-width="0.7"/>
+        <!-- Tier 2 -->
+        <polygon points="-13,-20 13,-20 11,-34 -11,-34" fill="#B5996F" stroke="#E2CCA2" stroke-width="0.7"/>
+        <rect x="-7" y="-31" width="4" height="8" rx="2" fill="#F59E0B"/>
+        <rect x="3" y="-31" width="4" height="8" rx="2" fill="#F59E0B"/>
+        <!-- Curved Roof 2 -->
+        <polygon points="-18,-33 18,-33 13,-40 -13,-40" fill="#8E382A" stroke="#F59E0B" stroke-width="0.7"/>
+        <!-- Tier 3 Crest + Pinnacle -->
+        <polygon points="-8,-40 8,-40 6,-50 -6,-50" fill="#C4A87E"/>
+        <polygon points="-12,-50 12,-50 0,-60" fill="#A83429" stroke="#F59E0B" stroke-width="0.8"/>
+        <circle cx="0" cy="-62" r="2.2" fill="#FDE68A"/>
+        <!-- 3D Model Callout Badge -->
+        <rect x="-46" y="-86" width="92" height="20" rx="10" fill="#141A22" fill-opacity="0.92" stroke="#F59E0B" stroke-width="0.9"/>
+        <text x="0" y="-73" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Tháp Rùa · 3D</text>
+      </g>
+
+      <!-- Glowing 3D Lantern Trail along Streets -->
+      <path d="M98 258 C134 282, 168 352, 195 396 C225 446, 286 462, 314 432" stroke="url(#goldLine)" stroke-width="2.5" stroke-dasharray="5 5" fill="none"/>
+
+      <!-- Floating 3D Story Lantern Pins -->
+      <g id="StoryLantern_01" transform="translate(98, 252)">
+        <circle cx="0" cy="0" r="22" fill="url(#amberHalo)"/>
+        <polygon points="0,-12 8,-6 8,5 0,11 -8,5 -8,-6" fill="#F59E0B" stroke="#FEF08A" stroke-width="1"/>
+        <circle cx="0" cy="0" r="3" fill="#FFFBEB"/>
+      </g>
+      <g id="StoryLantern_02" transform="translate(314, 426)">
+        <circle cx="0" cy="0" r="24" fill="url(#crimsonHalo)"/>
+        <polygon points="0,-13 9,-6 9,5 0,12 -9,5 -9,-6" fill="#C84437" stroke="#F59E0B" stroke-width="1"/>
+        <circle cx="0" cy="0" r="3.2" fill="#FEF08A"/>
+      </g>
+      <g id="User_GPS_Beacon" transform="translate(154, 482)">
+        <circle cx="0" cy="0" r="24" fill="url(#chamHalo)"/>
+        <circle cx="0" cy="0" r="10" fill="#2A5C55" stroke="#8CBAB2" stroke-width="2"/>
+        <circle cx="0" cy="0" r="4" fill="#EAE6DF"/>
+      </g>
+
+      <!-- Status Bar -->
+      <text x="26" y="28" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">22:15</text>
+      <rect x="148" y="14" width="94" height="22" rx="11" fill="#05070A"/>
+      <text x="336" y="28" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="600">GPS ✓</text>
+
+      <!-- MINIMAL FLOATING TOP BAR (Zero Google-Maps Clutter) -->
+      <g id="UI_TopBar_Minimal" transform="translate(16, 48)">
+        <rect x="0" y="0" width="358" height="46" rx="23" fill="#131820" fill-opacity="0.88" stroke="#2D3744" stroke-width="1"/>
+        <circle cx="22" cy="23" r="6" fill="#F59E0B"/>
+        <text x="36" y="21" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="600">Phố Cổ Hà Nội</text>
+        <text x="36" y="35" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Canh Hai · 14 truyện gần bạn</text>
+        <!-- Compact Icons: Search + Day/Night + 3D/Overview -->
+        <circle cx="268" cy="23" r="14" fill="#1C232D" stroke="#303B4A" stroke-width="0.8"/>
+        <circle cx="267" cy="22" r="4.5" stroke="#EAE6DF" stroke-width="1.4"/>
+        <line x1="270.5" y1="25.5" x2="273.5" y2="28.5" stroke="#EAE6DF" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="302" cy="23" r="14" fill="#1C232D" stroke="#303B4A" stroke-width="0.8"/>
+        <text x="302" y="27" text-anchor="middle" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">☾</text>
+        <rect x="322" y="9" width="28" height="28" rx="14" fill="#2A5C55"/>
+        <text x="336" y="27" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">3D</text>
+      </g>
+
+      <!-- Right Floating 3D Controls (Compass + GPS + Scale Switch) -->
+      <g id="UI_RightControls_3D" transform="translate(332, 114)">
+        <rect x="0" y="0" width="42" height="128" rx="21" fill="#131820" fill-opacity="0.88" stroke="#2D3744" stroke-width="1"/>
+        <!-- 3D Compass -->
+        <circle cx="21" cy="22" r="12" fill="#1C232D" stroke="#364252" stroke-width="1"/>
+        <polygon points="21,13 24,22 21,20 18,22" fill="#C84437"/>
+        <polygon points="21,31 24,22 21,24 18,22" fill="#8CBAB2"/>
+        <!-- National Overview Button -->
+        <line x1="10" y1="44" x2="32" y2="44" stroke="#28313D" stroke-width="1"/>
+        <text x="21" y="65" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">VN</text>
+        <text x="21" y="76" text-anchor="middle" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="8">34 tỉnh</text>
+        <!-- GPS Recenter -->
+        <line x1="10" y1="86" x2="32" y2="86" stroke="#28313D" stroke-width="1"/>
+        <circle cx="21" cy="107" r="7" stroke="#8CBAB2" stroke-width="1.6"/>
+        <circle cx="21" cy="107" r="2.5" fill="#8CBAB2"/>
+      </g>
+
+      <!-- Bottom Gradient Scrim -->
+      <rect x="0" y="590" width="390" height="254" fill="url(#sheetFade)"/>
+
+      <!-- COMPACT FLOATING STORY RAIL (Replaces heavy collapsed sheet!) -->
+      <g id="UI_FloatingStoryRail" transform="translate(16, 628)">
+        <text x="2" y="-8" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">CHẠM ĐỂ BAY CAMERA 3D TỚI ĐỊA DANH</text>
+        <!-- Active Card -->
+        <rect x="0" y="2" width="246" height="106" rx="18" fill="url(#cardGlass)" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.2"/>
+        <rect x="12" y="14" width="3" height="36" rx="1.5" fill="#F59E0B"/>
+        <text x="24" y="26" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">VĂN HÓA · CÁCH 120M</text>
+        <text x="24" y="45" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="15" font-weight="700">Đêm sương bên Tháp Rùa</text>
+        <text x="24" y="65" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Lời truyền miệng về ánh đèn dầu</text>
+        <text x="24" y="80" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">phản chiếu mặt hồ canh ba...</text>
+        <rect x="24" y="87" width="110" height="16" rx="8" fill="#2A5C55" fill-opacity="0.45"/>
+        <text x="79" y="98" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9" font-weight="600">Mở miễn phí (GPS)</text>
+        <!-- Peek Next Card -->
+        <rect x="256" y="2" width="118" height="106" rx="18" fill="#151A22" fill-opacity="0.9" stroke="#2A3340" stroke-width="1"/>
+        <rect x="268" y="14" width="3" height="36" rx="1.5" fill="#C84437"/>
+        <text x="278" y="26" fill="#E69486" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">BÍ ẨN · 340M</text>
+        <text x="278" y="45" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="14" font-weight="700">Ngõ Phất Lộc</text>
+        <text x="278" y="65" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Tiếng rao khuya...</text>
+      </g>
+
+      <!-- FLOATING 4-TAB LACQUER DOCK (Cleaner, focused, NO AR!) -->
+      <g id="UI_BottomDock_4Tabs" transform="translate(16, 756)">
+        <rect x="0" y="0" width="358" height="62" rx="31" fill="#131820" fill-opacity="0.96" stroke="#2B3442" stroke-width="1"/>
+        <!-- Tab 1 Active -->
+        <rect x="8" y="7" width="96" height="48" rx="24" fill="#2A5C55" fill-opacity="0.35" stroke="#4B7F78" stroke-width="0.9"/>
+        <text x="56" y="29" text-anchor="middle" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="700">◈</text>
+        <text x="56" y="45" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">Bản Đồ 3D</text>
+        <!-- Tab 2 -->
+        <text x="148" y="29" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">☰</text>
+        <text x="148" y="45" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Dòng Chảy</text>
+        <!-- Tab 3 -->
+        <text x="228" y="29" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">✦</text>
+        <text x="228" y="45" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Kể Chuyện</text>
+        <!-- Tab 4 -->
+        <text x="308" y="29" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">⬡</text>
+        <text x="308" y="45" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Hành Trình</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- ARTBOARD 02: LANDMARK 3D ORBIT FOCUS + ĐỌC THỬ 20% & PHÁ ẤN MỞ KHÓA       -->
+  <!-- ========================================================================= -->
+  <g id="Screen_02_Landmark_3D_Focus" transform="translate(500, 152)">
+    <text x="0" y="-12" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">02 · CHẠM ĐỊA DANH 3D → ORBIT 360° &amp; ĐỌC THỬ 20%</text>
+    <rect x="-2" y="-2" width="394" height="848" rx="42" fill="#0A0D12" stroke="#2F3845" stroke-width="2"/>
+
+    <g clip-path="url(#phoneClip2)">
+      <!-- Background Deepened Scene -->
+      <rect x="0" y="0" width="390" height="844" fill="#0D1319"/>
+      <!-- Soft Vignette Spotlight around Hero 3D Model -->
+      <ellipse cx="195" cy="215" rx="180" ry="135" fill="url(#lakeGlow)" opacity="0.65"/>
+      <ellipse cx="195" cy="235" rx="115" ry="52" fill="url(#amberHalo)" opacity="0.75"/>
+
+      <!-- Close-Up Orbiting Blender Model: Tháp Rùa 3D -->
+      <g id="CloseUp_ThapRua_3D" transform="translate(195, 245) scale(1.65)">
+        <ellipse cx="0" cy="14" rx="46" ry="20" fill="#183631" stroke="#4B7F78" stroke-width="1"/>
+        <ellipse cx="0" cy="9" rx="34" ry="14" fill="#234941"/>
+        <!-- Orbit Ring Indicator -->
+        <ellipse cx="0" cy="18" rx="64" ry="26" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="0.9" stroke-dasharray="4 4"/>
+        <!-- Sculpted Multi-tier Tower -->
+        <polygon points="-20,6 20,6 18,-14 -18,-14" fill="#A68B62" stroke="#DFC79C" stroke-width="0.6"/>
+        <rect x="-13" y="-10" width="5" height="11" rx="2.5" fill="#F59E0B"/>
+        <rect x="-2.5" y="-11" width="5" height="12" rx="2.5" fill="#FEF08A"/>
+        <rect x="8" y="-10" width="5" height="11" rx="2.5" fill="#F59E0B"/>
+        <polygon points="-26,-13 26,-13 20,-21 -20,-21" fill="#813226" stroke="#D9933B" stroke-width="0.6"/>
+        <polygon points="-14,-21 14,-21 12,-36 -12,-36" fill="#B79B70" stroke="#E8D4AE" stroke-width="0.6"/>
+        <rect x="-8" y="-33" width="4.5" height="9" rx="2" fill="#F59E0B"/>
+        <rect x="3.5" y="-33" width="4.5" height="9" rx="2" fill="#F59E0B"/>
+        <polygon points="-20,-35 20,-35 14,-43 -14,-43" fill="#923A2B" stroke="#F59E0B" stroke-width="0.6"/>
+        <polygon points="-9,-43 9,-43 7,-53 -7,-53" fill="#C9AD82"/>
+        <polygon points="-13,-53 13,-53 0,-64" fill="#A83429" stroke="#FDE68A" stroke-width="0.7"/>
+        <circle cx="0" cy="-66" r="2.2" fill="#FEF08A"/>
+      </g>
+
+      <!-- Top Back + Orbit Hint -->
+      <rect x="16" y="48" width="42" height="42" rx="21" fill="#141A22" fill-opacity="0.9" stroke="#2D3744" stroke-width="1"/>
+      <text x="37" y="74" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="16">←</text>
+      <rect x="118" y="54" width="154" height="30" rx="15" fill="#141A22" fill-opacity="0.88" stroke="#4B7F78" stroke-width="0.9"/>
+      <text x="195" y="73" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="600">↻ Kéo xoay 360° quanh mô hình</text>
+
+      <!-- Editorial Story Peek & Unlock Sheet (NO AI Stickers, Clean Typography) -->
+      <rect x="0" y="346" width="390" height="498" rx="30" fill="#131820" stroke="#2C3542" stroke-width="1"/>
+      <rect x="172" y="358" width="46" height="4" rx="2" fill="#3B4554"/>
+
+      <!-- Location & Distance Metadata -->
+      <g transform="translate(24, 382)">
+        <rect x="0" y="0" width="96" height="24" rx="12" fill="#2A5C55" fill-opacity="0.35" stroke="#4B7F78" stroke-width="0.8"/>
+        <text x="48" y="16" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">TRONG VÙNG GPS</text>
+        <text x="108" y="16" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Phường Hoàn Kiếm · Hà Nội · 120m</text>
+
+        <text x="0" y="54" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="22" font-weight="700">Đêm sương bên Tháp Rùa</text>
+        <text x="0" y="76" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="600">Dân gian truyền miệng  ·  Kể bởi Minh Thư  ·  Đọc 4 phút</text>
+
+        <!-- Clean Editorial 20% Excerpt with Mist Fade -->
+        <line x1="0" y1="92" x2="342" y2="92" stroke="#262E3A" stroke-width="1"/>
+        <text x="0" y="116" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="14">Mỗi khi gió mùa về ngang mặt hồ, ngọn đèn</text>
+        <text x="0" y="138" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="14">cũ trên gò Rùa lại hắt xuống làn nước một vệt</text>
+        <text x="0" y="160" fill="#CFCAC0" font-family="Lora, Georgia, serif" font-size="14">vàng trầm như màu sơn mài. Người bán nước</text>
+        <text x="0" y="182" fill="#8B929E" font-family="Lora, Georgia, serif" font-size="14">già đầu phố Hàng Khay vẫn hay kể rằng năm...</text>
+        <text x="0" y="204" fill="#4E5663" font-family="Lora, Georgia, serif" font-size="14">chuyện bắt đầu từ chiếc thuyền nan lạc bến...</text>
+
+        <!-- 20% Boundary Pill -->
+        <rect x="64" y="220" width="214" height="24" rx="12" fill="#1C232D" stroke="#343E4D" stroke-width="1"/>
+        <text x="171" y="236" text-anchor="middle" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Hết đoạn đọc thử 20% · Phá ấn để đọc tiếp</text>
+
+        <!-- Primary CTA: Free GPS Unlock (Zero AR, Zero Paid Currency!) -->
+        <rect x="0" y="260" width="342" height="54" rx="16" fill="#2A5C55" stroke="#8CBAB2" stroke-width="1"/>
+        <text x="171" y="284" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">Mở khóa miễn phí bằng GPS (0 Đốm Lửa)</text>
+        <text x="171" y="302" text-anchor="middle" fill="#B5D8D2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Giữ ấn triện sáp 1 giây · Cộng +1 dấu Hộ chiếu Hà Nội</text>
+
+        <!-- Secondary CTA: Remote Dom Lua -->
+        <rect x="0" y="326" width="342" height="44" rx="14" fill="#1A2029" stroke="#D9933B" stroke-opacity="0.5" stroke-width="1"/>
+        <text x="171" y="352" text-anchor="middle" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">Mở từ xa bằng 10 Đốm Lửa (Bạn có 45 Đốm Lửa)</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- ARTBOARD 03: SA BÀN ĐỊA HÌNH 3D VIỆT NAM (34 TỈNH + HOÀNG SA, TRƯỜNG SA)  -->
+  <!-- ========================================================================= -->
+  <g id="Screen_03_Vietnam_3D_Overview" transform="translate(936, 152)">
+    <text x="0" y="-12" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">03 · SA BÀN 3D TOÀN QUỐC (34 TỈNH + HOÀNG SA &amp; TRƯỜNG SA)</text>
+    <rect x="-2" y="-2" width="394" height="848" rx="42" fill="#0A0D12" stroke="#2F3845" stroke-width="2"/>
+
+    <g clip-path="url(#phoneClip3)">
+      <!-- East Sea Deep Indigo -->
+      <rect x="0" y="0" width="390" height="844" fill="url(#seaNight)"/>
+
+      <!-- Bathymetric Contour Rings in East Sea -->
+      <ellipse cx="265" cy="440" rx="185" ry="270" stroke="#2A5C55" stroke-opacity="0.22" stroke-width="1"/>
+      <ellipse cx="265" cy="440" rx="135" ry="205" stroke="#2A5C55" stroke-opacity="0.18" stroke-width="1"/>
+
+      <!-- 3D Extruded Relief Slab of Vietnam (S-Shape Diorama) -->
+      <g id="Vietnam_3D_Relief_Landmass" transform="translate(8, 20)">
+        <!-- Deep 3D Slab Shadow / Extrusion Wall -->
+        <path d="M98 136 L146 122 L182 152 L166 196 L154 244 L178 308 L216 376 L236 456 L228 532 L188 594 L144 636 L124 662 L106 646 L122 598 L152 548 L178 492 L176 420 L146 352 L116 286 L104 218 L74 178 Z" fill="#060A0E" transform="translate(8, 16)"/>
+        <!-- Mid Relief Side Bevel -->
+        <path d="M98 136 L146 122 L182 152 L166 196 L154 244 L178 308 L216 376 L236 456 L228 532 L188 594 L144 636 L124 662 L106 646 L122 598 L152 548 L178 492 L176 420 L146 352 L116 286 L104 218 L74 178 Z" fill="#1C2930" transform="translate(4, 8)"/>
+        <!-- Top Sculpted Lacquer Terrain Surface -->
+        <path d="M98 136 L146 122 L182 152 L166 196 L154 244 L178 308 L216 376 L236 456 L228 532 L188 594 L144 636 L124 662 L106 646 L122 598 L152 548 L178 492 L176 420 L146 352 L116 286 L104 218 L74 178 Z" fill="#1A262E" stroke="#4B7F78" stroke-width="1.4"/>
+
+        <!-- Mountain Ridge Relief Lines (Hoàng Liên Sơn & Trường Sơn) -->
+        <path d="M88 164 L118 148 L142 162" stroke="#D9933B" stroke-opacity="0.45" stroke-width="1.5" fill="none"/>
+        <path d="M132 288 L156 346 L186 414 L194 476" stroke="#D9933B" stroke-opacity="0.38" stroke-width="1.5" fill="none"/>
+
+        <!-- Fog-of-War Illuminated Regions (Explored vs Mist) -->
+        <circle cx="144" cy="182" r="36" fill="url(#amberHalo)"/>
+        <circle cx="192" cy="364" r="32" fill="url(#amberHalo)"/>
+        <circle cx="176" cy="560" r="38" fill="url(#amberHalo)"/>
+
+        <!-- 3D Curved Golden Lantern Trail Connecting Regions -->
+        <path d="M144 182 C176 250, 212 304, 192 364 C236 436, 224 504, 176 560" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="4 4" fill="none"/>
+
+        <!-- Mini 3D Landmark Pins on National Map -->
+        <g transform="translate(144, 182)">
+          <circle cx="0" cy="0" r="6" fill="#F59E0B" stroke="#FEF08A" stroke-width="1.2"/>
+          <text x="-48" y="4" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">Hà Nội</text>
+        </g>
+        <g transform="translate(192, 364)">
+          <circle cx="0" cy="0" r="5.5" fill="#F59E0B" stroke="#FEF08A" stroke-width="1.2"/>
+          <text x="-78" y="4" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">Huế · Đà Nẵng</text>
+        </g>
+        <g transform="translate(176, 560)">
+          <circle cx="0" cy="0" r="6" fill="#F59E0B" stroke="#FEF08A" stroke-width="1.2"/>
+          <text x="-52" y="4" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">TP.HCM</text>
+        </g>
+
+        <!-- SOVEREIGNTY ARCHIPELAGOS (MANDATORY RULE 8: ALWAYS VISIBLE & CLEAR) -->
+        <g id="HoangSa_3D_Beacon" transform="translate(292, 336)">
+          <circle cx="0" cy="0" r="24" fill="url(#amberHalo)"/>
+          <circle cx="0" cy="0" r="14" fill="#173234" stroke="#F59E0B" stroke-width="1" stroke-dasharray="3 3"/>
+          <circle cx="-4" cy="-2" r="2.2" fill="#D9933B"/>
+          <circle cx="4" cy="3" r="2.2" fill="#D9933B"/>
+          <!-- Mini Lighthouse -->
+          <rect x="-1.8" y="-12" width="3.6" height="10" fill="#EAE6DF"/>
+          <circle cx="0" cy="-13" r="2.6" fill="#FEF08A"/>
+          <rect x="-66" y="18" width="132" height="32" rx="8" fill="#131922" fill-opacity="0.94" stroke="#D9933B" stroke-opacity="0.7" stroke-width="0.9"/>
+          <text x="0" y="32" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9.5" font-weight="700">Quần đảo Hoàng Sa</text>
+          <text x="0" y="44" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="8.5">(Việt Nam · TP. Đà Nẵng)</text>
+        </g>
+
+        <g id="TruongSa_3D_Beacon" transform="translate(302, 548)">
+          <circle cx="0" cy="0" r="26" fill="url(#amberHalo)"/>
+          <circle cx="0" cy="0" r="16" fill="#173234" stroke="#F59E0B" stroke-width="1" stroke-dasharray="3 3"/>
+          <circle cx="-5" cy="-3" r="2.2" fill="#D9933B"/>
+          <circle cx="5" cy="2" r="2.2" fill="#D9933B"/>
+          <circle cx="1" cy="7" r="2" fill="#D9933B"/>
+          <!-- Mini Lighthouse -->
+          <rect x="-1.8" y="-12" width="3.6" height="10" fill="#EAE6DF"/>
+          <circle cx="0" cy="-13" r="2.6" fill="#FEF08A"/>
+          <rect x="-74" y="20" width="140" height="32" rx="8" fill="#131922" fill-opacity="0.94" stroke="#D9933B" stroke-opacity="0.7" stroke-width="0.9"/>
+          <text x="-4" y="34" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9.5" font-weight="700">Quần đảo Trường Sa</text>
+          <text x="-4" y="46" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="8.5">(Việt Nam · Khánh Hòa)</text>
+        </g>
+      </g>
+
+      <!-- Top Bar Overview Mode -->
+      <g transform="translate(16, 48)">
+        <rect x="0" y="0" width="358" height="46" rx="23" fill="#131820" fill-opacity="0.9" stroke="#2D3744" stroke-width="1"/>
+        <text x="20" y="21" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">Sa bàn Việt Nam · 34 Tỉnh/Thành</text>
+        <text x="20" y="35" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Đã thắp sáng 6/34 tỉnh · 400 truyện địa điểm</text>
+        <rect x="274" y="9" width="74" height="28" rx="14" fill="#2A5C55"/>
+        <text x="311" y="27" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">Về phố 3D</text>
+      </g>
+
+      <!-- Bottom Quick Jump Chips + Lantern Trail Banner -->
+      <g transform="translate(16, 650)">
+        <rect x="0" y="0" width="358" height="84" rx="18" fill="#131820" fill-opacity="0.94" stroke="#2E3847" stroke-width="1"/>
+        <text x="16" y="22" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="700">CUNG ĐƯỜNG ĐÈN LỒNG ĐANG ĐI</text>
+        <text x="16" y="43" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="15" font-weight="700">Dọc Phố Cổ đến Cố Đô (2/5 chặng)</text>
+        <!-- Progress Bar -->
+        <rect x="16" y="56" width="232" height="6" rx="3" fill="#222A35"/>
+        <rect x="16" y="56" width="96" height="6" rx="3" fill="#F59E0B"/>
+        <text x="260" y="63" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Chặng kế: Huế →</text>
+      </g>
+
+      <!-- Bottom 4-Tab Dock -->
+      <g transform="translate(16, 756)">
+        <rect x="0" y="0" width="358" height="62" rx="31" fill="#131820" fill-opacity="0.96" stroke="#2B3442" stroke-width="1"/>
+        <rect x="8" y="7" width="96" height="48" rx="24" fill="#2A5C55" fill-opacity="0.35" stroke="#4B7F78" stroke-width="0.9"/>
+        <text x="56" y="38" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5" font-weight="700">Bản Đồ 3D</text>
+        <text x="148" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Dòng Chảy</text>
+        <text x="228" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Kể Chuyện</text>
+        <text x="308" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Hành Trình</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- ARTBOARD 04: TRUNG TÂM HÀNH TRÌNH (TỦ CỔ VẬT 3D + HỘ CHIẾU 34 TỈNH)      -->
+  <!-- ========================================================================= -->
+  <g id="Screen_04_Journey_Cabinet_3D" transform="translate(1372, 152)">
+    <text x="0" y="-12" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">04 · HÀNH TRÌNH: TỦ CỔ VẬT 3D &amp; HỘ CHIẾU 34 TỈNH</text>
+    <rect x="-2" y="-2" width="394" height="848" rx="42" fill="#0A0D12" stroke="#2F3845" stroke-width="2"/>
+
+    <g clip-path="url(#phoneClip4)">
+      <rect x="0" y="0" width="390" height="844" fill="#10141A"/>
+
+      <!-- Header -->
+      <text x="22" y="72" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700" letter-spacing="1">HÀNH TRÌNH KÝ ỨC</text>
+      <text x="22" y="100" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="24" font-weight="700">Tủ Cổ Vật &amp; Hộ Chiếu</text>
+
+      <!-- Sub-tabs: Cổ Vật 3D | Hộ Chiếu 34 | Túi Ký Ức -->
+      <g transform="translate(20, 118)">
+        <rect x="0" y="0" width="350" height="38" rx="19" fill="#171D26" stroke="#293240" stroke-width="1"/>
+        <rect x="4" y="4" width="114" height="30" rx="15" fill="#2A5C55"/>
+        <text x="61" y="23" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">Cổ Vật 3D</text>
+        <text x="175" y="23" text-anchor="middle" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Hộ Chiếu (6/34)</text>
+        <text x="291" y="23" text-anchor="middle" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Túi Ký Ức</text>
+      </g>
+
+      <!-- Hero 3D Inspect Stage (Blender Turntable Model) -->
+      <g transform="translate(20, 172)">
+        <rect x="0" y="0" width="350" height="250" rx="22" fill="#141B23" stroke="#2F3B4B" stroke-width="1"/>
+        <ellipse cx="175" cy="148" rx="95" ry="38" fill="url(#amberHalo)" opacity="0.55"/>
+        <ellipse cx="175" cy="158" rx="74" ry="22" fill="#1B282E" stroke="#4B7F78" stroke-width="1.2"/>
+        <!-- Ornate 3D Vietnamese Silk Lantern Artifact -->
+        <g transform="translate(175, 110)">
+          <line x1="0" y1="-64" x2="0" y2="-40" stroke="#D9933B" stroke-width="2"/>
+          <polygon points="-24,-40 24,-40 34,-26 -34,-26" fill="#8E382A" stroke="#F59E0B" stroke-width="1"/>
+          <polygon points="-34,-26 34,-26 28,24 -28,24" fill="#D9933B" fill-opacity="0.88" stroke="#FEF08A" stroke-width="1.2"/>
+          <line x1="-12" y1="-26" x2="-9" y2="24" stroke="#8E382A" stroke-width="1.4"/>
+          <line x1="12" y1="-26" x2="9" y2="24" stroke="#8E382A" stroke-width="1.4"/>
+          <circle cx="0" cy="-2" r="10" fill="#FEF08A" opacity="0.85"/>
+          <polygon points="-28,24 28,24 18,34 -18,34" fill="#8E382A" stroke="#F59E0B" stroke-width="1"/>
+          <line x1="0" y1="34" x2="0" y2="54" stroke="#C84437" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <rect x="16" y="16" width="110" height="24" rx="12" fill="#1B242F" stroke="#4B7F78" stroke-width="0.8"/>
+        <text x="71" y="32" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">↻ Xoay 360° GLB</text>
+        <text x="175" y="212" text-anchor="middle" fill="#EAE6DF" font-family="Lora, Georgia, serif" font-size="17" font-weight="700">Đèn Lồng Hội An Cổ</text>
+        <text x="175" y="232" text-anchor="middle" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11">Mở khi hoàn thành 3 truyện phố cổ · Đã sưu tầm</text>
+      </g>
+
+      <!-- 3x2 Artifact Showcase Grid (Unlocked vs Silhouette Mist) -->
+      <g transform="translate(20, 440)">
+        <text x="2" y="12" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.8">BỘ SƯU TẬP 6 CỔ VẬT &amp; ĐỊA DANH 3D (3/6)</text>
+        <!-- Row 1 -->
+        <rect x="0" y="24" width="108" height="106" rx="16" fill="#182029" stroke="#F59E0B" stroke-width="1.2"/>
+        <circle cx="54" cy="60" r="22" fill="#2A5C55" fill-opacity="0.4"/>
+        <text x="54" y="65" text-anchor="middle" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="18">🏮</text>
+        <text x="54" y="102" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Đèn Hội An</text>
+        <text x="54" y="116" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9">Đà Nẵng</text>
+
+        <rect x="121" y="24" width="108" height="106" rx="16" fill="#182029" stroke="#2D3846" stroke-width="1"/>
+        <circle cx="175" cy="60" r="22" fill="#2A5C55" fill-opacity="0.35"/>
+        <text x="175" y="65" text-anchor="middle" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="16" font-weight="700">⛩</text>
+        <text x="175" y="102" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Ấn Tháp Rùa</text>
+        <text x="175" y="116" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9">Hà Nội</text>
+
+        <rect x="242" y="24" width="108" height="106" rx="16" fill="#182029" stroke="#2D3846" stroke-width="1"/>
+        <circle cx="296" cy="60" r="22" fill="#2A5C55" fill-opacity="0.35"/>
+        <text x="296" y="65" text-anchor="middle" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="16" font-weight="700">✦</text>
+        <text x="296" y="102" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10" font-weight="600">Hải Đăng Đảo</text>
+        <text x="296" y="116" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="9">Biển Đông</text>
+
+        <!-- Row 2 (Locked Mist Silhouettes) -->
+        <rect x="0" y="142" width="108" height="106" rx="16" fill="#131820" stroke="#232B36" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="54" y="190" text-anchor="middle" fill="#4B5563" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="20">?</text>
+        <text x="54" y="224" text-anchor="middle" fill="#6B7280" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Ngọ Môn Huế</text>
+
+        <rect x="121" y="142" width="108" height="106" rx="16" fill="#131820" stroke="#232B36" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="175" y="190" text-anchor="middle" fill="#4B5563" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="20">?</text>
+        <text x="175" y="224" text-anchor="middle" fill="#6B7280" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Cầu Rồng 3D</text>
+
+        <rect x="242" y="142" width="108" height="106" rx="16" fill="#131820" stroke="#232B36" stroke-width="1" stroke-dasharray="4 4"/>
+        <text x="296" y="190" text-anchor="middle" fill="#4B5563" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="20">?</text>
+        <text x="296" y="224" text-anchor="middle" fill="#6B7280" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10">Bến Nhà Rồng</text>
+      </g>
+
+      <!-- Day Mode Mini Swatch Preview -->
+      <g transform="translate(20, 704)">
+        <rect x="0" y="0" width="350" height="38" rx="12" fill="url(#dayPaper)" stroke="#D5CCB8" stroke-width="1"/>
+        <circle cx="20" cy="19" r="7" fill="#2A5C55"/>
+        <circle cx="38" cy="19" r="7" fill="#C86D1F"/>
+        <circle cx="56" cy="19" r="7" fill="#9A2D22"/>
+        <text x="74" y="23" fill="#1F2328" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5" font-weight="600">Hỗ trợ đồng bộ chế độ Ngày (Giấy Dó #F7F3E8 + Chàm)</text>
+      </g>
+
+      <!-- Bottom 4-Tab Dock -->
+      <g transform="translate(16, 756)">
+        <rect x="0" y="0" width="358" height="62" rx="31" fill="#131820" fill-opacity="0.96" stroke="#2B3442" stroke-width="1"/>
+        <text x="56" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Bản Đồ 3D</text>
+        <text x="148" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Dòng Chảy</text>
+        <text x="228" y="38" text-anchor="middle" fill="#8B94A3" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">Kể Chuyện</text>
+        <rect x="260" y="7" width="90" height="48" rx="24" fill="#2A5C55" fill-opacity="0.35" stroke="#4B7F78" stroke-width="0.9"/>
+        <text x="305" y="38" text-anchor="middle" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5" font-weight="700">Hành Trình</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- PANEL 05: KIẾN TRÚC 4 LỚP 3D MAP + QUY CHUẨN BLENDER GLB                  -->
+  <!-- ========================================================================= -->
+  <g id="Panel_05_Architecture_Blender_Spec" transform="translate(1816, 152)">
+    <text x="0" y="-12" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">05 · KIẾN TRÚC ENGINE 3D &amp; QUY CHUẨN DỰNG MODEL BLENDER</text>
+    <rect x="0" y="0" width="800" height="844" rx="24" fill="#11161D" stroke="#283340" stroke-width="1.5"/>
+
+    <!-- Section A: 4-Layer 3D Map Architecture -->
+    <g transform="translate(28, 28)">
+      <text x="0" y="18" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">A. KIẾN TRÚC 4 LỚP BẢN ĐỒ 3D (DÙNG CHUNG MOBILE WEBVIEW + WEB /DEMO)</text>
+
+      <!-- Layer 4 -->
+      <rect x="0" y="34" width="744" height="68" rx="14" fill="#18202B" stroke="#F59E0B" stroke-opacity="0.5" stroke-width="1"/>
+      <rect x="14" y="48" width="40" height="40" rx="10" fill="#F59E0B" fill-opacity="0.18"/>
+      <text x="34" y="73" text-anchor="middle" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">L4</text>
+      <text x="68" y="61" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">Three.js CustomLayer · Hero GLB Models &amp; Đốm Lửa 3D</text>
+      <text x="68" y="83" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">Nạp trực tiếp file .glb dựng từ Blender (Tháp Rùa, Ngọ Môn, Cầu Rồng, Chùa Cầu, Hải Đăng, Đèn Lồng)</text>
+
+      <!-- Layer 3 -->
+      <rect x="0" y="114" width="744" height="68" rx="14" fill="#161E28" stroke="#4B7F78" stroke-opacity="0.6" stroke-width="1"/>
+      <rect x="14" y="128" width="40" height="40" rx="10" fill="#2A5C55" fill-opacity="0.4"/>
+      <text x="34" y="153" text-anchor="middle" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">L3</text>
+      <text x="68" y="141" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">Khối Nhà 3D (OSM Fill-Extrusion) &amp; Mặt Nước Phản Chiếu</text>
+      <text x="68" y="163" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">Phố Cổ Hà Nội, Huế, Hội An, Đà Lạt, TP.HCM, Cần Thơ có khối nhà 3D thật, đường phố &amp; hồ ánh Chàm</text>
+
+      <!-- Layer 2 -->
+      <rect x="0" y="194" width="744" height="68" rx="14" fill="#141B24" stroke="#313D4D" stroke-width="1"/>
+      <rect x="14" y="208" width="40" height="40" rx="10" fill="#242E3B"/>
+      <text x="34" y="233" text-anchor="middle" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">L2</text>
+      <text x="68" y="221" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">Sa Bàn Địa Hình 3D Toàn Quốc &amp; Sương Mù Dư Địa Chí</text>
+      <text x="68" y="243" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">Chuyển mượt khi zoom &lt; 8: địa hình núi nổi khối, 34 tỉnh sáng dần khi mở khóa, cung đường đèn lồng 3D</text>
+
+      <!-- Layer 1 -->
+      <rect x="0" y="274" width="744" height="68" rx="14" fill="#121820" stroke="#A83429" stroke-opacity="0.55" stroke-width="1"/>
+      <rect x="14" y="288" width="40" height="40" rx="10" fill="#A83429" fill-opacity="0.24"/>
+      <text x="34" y="313" text-anchor="middle" fill="#E69486" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">L1</text>
+      <text x="68" y="301" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="14" font-weight="700">Lớp Chủ Quyền Cứng + Bầu Trời Theo Canh Giờ Việt Nam</text>
+      <text x="68" y="323" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">Hoàng Sa &amp; Trường Sa luôn hiện (zoom 4–18), bầu trời sương đêm/hoàng hôn + vá triệt để lỗi bundle Three.js</text>
+    </g>
+
+    <!-- Section B: Blender Asset Production Table -->
+    <g transform="translate(28, 396)">
+      <text x="0" y="18" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">B. DANH MỤC 8 MODEL 3D DỰNG TRONG BLENDER (.GLB + DRACO)</text>
+
+      <rect x="0" y="32" width="744" height="236" rx="14" fill="#151B24" stroke="#283240" stroke-width="1"/>
+      <!-- Table Header -->
+      <rect x="0" y="32" width="744" height="34" rx="14" fill="#1C2430"/>
+      <text x="18" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">MÔ HÌNH (.GLB)</text>
+      <text x="236" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">CHI TIẾT KIẾN TRÚC &amp; VẬT LIỆU</text>
+      <text x="556" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">ĐA GIÁC</text>
+      <text x="646" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">MỤC TIÊU</text>
+
+      <!-- Rows -->
+      <text x="18" y="88" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="700">1. Tháp Rùa (Mẫu 1 ★)</text>
+      <text x="236" y="88" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">3 tầng vòm cuốn, mái ngói cong, đế đá rêu, đèn ấm</text>
+      <text x="556" y="88" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~5.500 tris</text>
+      <text x="646" y="88" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 280 KB</text>
+
+      <line x1="16" y1="100" x2="728" y2="100" stroke="#222B37" stroke-width="1"/>
+      <text x="18" y="120" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="700">2. Đèn Lồng Truyện ★</text>
+      <text x="236" y="120" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Lục giác khung đồng, lụa phát sáng, tua rua lắc nhẹ</text>
+      <text x="556" y="120" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~2.800 tris</text>
+      <text x="646" y="120" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 150 KB</text>
+
+      <line x1="16" y1="132" x2="728" y2="132" stroke="#222B37" stroke-width="1"/>
+      <text x="18" y="152" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">3. Ngọ Môn (Huế)</text>
+      <text x="236" y="152" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Đế thành 5 cửa vòm + Lầu Ngũ Phụng sơn son vàng</text>
+      <text x="556" y="152" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~7.500 tris</text>
+      <text x="646" y="152" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 360 KB</text>
+
+      <line x1="16" y1="164" x2="728" y2="164" stroke="#222B37" stroke-width="1"/>
+      <text x="18" y="184" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">4. Cầu Rồng &amp; Chùa Cầu</text>
+      <text x="236" y="184" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Thân rồng uốn đồng cổ · Mái cầu gỗ đỏ đèn Hội An</text>
+      <text x="556" y="184" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~6.000 tris</text>
+      <text x="646" y="184" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 320 KB</text>
+
+      <line x1="16" y1="196" x2="728" y2="196" stroke="#222B37" stroke-width="1"/>
+      <text x="18" y="216" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">5. Bến Nhà Rồng &amp; Ga ĐL</text>
+      <text x="236" y="216" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Mái lưỡng long vòm Pháp · 3 chóp núi Langbiang</text>
+      <text x="556" y="216" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~6.500 tris</text>
+      <text x="646" y="216" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 340 KB</text>
+
+      <line x1="16" y1="228" x2="728" y2="228" stroke="#222B37" stroke-width="1"/>
+      <text x="18" y="248" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12" font-weight="600">6. Hải Đăng Biển Đông</text>
+      <text x="236" y="248" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Trụ đá sơn đỏ-trắng + chùm sáng xoay ở Hoàng Sa/TS</text>
+      <text x="556" y="248" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">~3.200 tris</text>
+      <text x="646" y="248" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">&lt; 180 KB</text>
+    </g>
+
+    <!-- Section C: Verification & Delivery Gates -->
+    <g transform="translate(28, 686)">
+      <text x="0" y="18" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="13" font-weight="700">C. QUY TRÌNH KIỂM DUYỆT CHẶT (TUYỆT ĐỐI KHÔNG ĐÓNG APK MÙ)</text>
+      <rect x="0" y="30" width="236" height="96" rx="14" fill="#172226" stroke="#4B7F78" stroke-width="1"/>
+      <text x="16" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">CHẶNG 1 · DUYỆT PHÁC THẢO</text>
+      <text x="16" y="74" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Founder duyệt bố cục 4 tab,</text>
+      <text x="16" y="92" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">góc 60° &amp; phong cách model 3D</text>
+      <text x="16" y="110" fill="#F59E0B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5" font-weight="600">→ Đang ở bước này (0% GPU)</text>
+
+      <rect x="254" y="30" width="236" height="96" rx="14" fill="#161C25" stroke="#2D3846" stroke-width="1"/>
+      <text x="270" y="54" fill="#D9933B" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">CHẶNG 2 · MẪU HỒ GƯƠM 3D</text>
+      <text x="270" y="74" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Dựng Tháp Rùa + Đèn Lồng</text>
+      <text x="270" y="92" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">bằng Blender + OSM khối nhà 3D</text>
+      <text x="270" y="110" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">→ Chụp &amp; quay video WebGL thật</text>
+
+      <rect x="508" y="30" width="236" height="96" rx="14" fill="#161C25" stroke="#2D3846" stroke-width="1"/>
+      <text x="524" y="54" fill="#8CBAB2" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11" font-weight="700">CHẶNG 3 · NHÂN RỘNG &amp; APK</text>
+      <text x="524" y="74" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Đủ 8 model GLB + Sa bàn 34 tỉnh</text>
+      <text x="524" y="92" fill="#EAE6DF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="11.5">Test WebView xanh 100% WebGL</text>
+      <text x="524" y="110" fill="#9CA3AF" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="10.5">→ Duyệt clip xong mới build APK</text>
+    </g>
+  </g>
+
+  <!-- Footer Signature -->
+  <text x="64" y="1044" fill="#6B7280" font-family="Be Vietnam Pro, Segoe UI, sans-serif" font-size="12">Nghe Kể · Bảng thiết kế tổng thể 3D Map &amp; Blender Asset Pipeline · Bảng màu chuẩn: Đêm Sơn Mài (#121417) · Giấy Dó (#F7F3E8) · Chàm (#2A5C55 / #8CBAB2) · Đèn Dầu (#F59E0B) · Son Đỏ (#A83429)</text>
+</svg>

@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { ConflictException, Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from "@nestjs/common";
 import type { SqlExecutor } from "@nghe-ke/db";
 import {
   BUSINESS_RULES,
@@ -15,6 +23,7 @@ import {
 } from "@nghe-ke/shared";
 import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
 import { CLOCK_TOKEN, FALLBACK_LLM_CLIENT, SQL_EXECUTOR } from "../../common/db.tokens.js";
+import { parsePendingRevision } from "../stories/story-write.service.js";
 import {
   type AppliedModerationOutcome,
   ModerationDecisionService,
@@ -23,6 +32,11 @@ import {
 const FALLBACK_BATCH_LIMIT = 3;
 const FALLBACK_REQUEST_TIMEOUT_MS = 60_000;
 const FALLBACK_LEASE_MINUTES = 10; // 10 phút > 3 job × 60s = 3 phút, tránh hết lease giữa chừng
+export const FALLBACK_MODERATION_INTERVAL_MS = 5 * 60 * 1000;
+
+function isTestRuntime(): boolean {
+  return process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+}
 
 export interface FallbackLlmClient {
   isConfigured?(): boolean;
@@ -113,10 +127,12 @@ export class OpenAiCompatFallbackLlmClient implements FallbackLlmClient {
  *   không bao giờ tự APPROVE khi chưa có embedding, và không bao giờ ghi đè quyết định duyệt tay của Admin.
  */
 @Injectable()
-export class FallbackModerationJob {
+export class FallbackModerationJob implements OnModuleInit, OnModuleDestroy {
   private readonly llmClient: FallbackLlmClient;
   private readonly clock: Clock;
   private readonly logger = new Logger(FallbackModerationJob.name);
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private inFlight = false;
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
@@ -126,6 +142,50 @@ export class FallbackModerationJob {
   ) {
     this.llmClient = llmClient ?? new OpenAiCompatFallbackLlmClient();
     this.clock = clock ?? SYSTEM_CLOCK;
+  }
+
+  onModuleInit(): void {
+    if (isTestRuntime()) return;
+    this.startScheduler();
+  }
+
+  onModuleDestroy(): void {
+    this.stopScheduler();
+  }
+
+  startScheduler(intervalMs: number = FALLBACK_MODERATION_INTERVAL_MS): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => {
+      void this.runScheduledOnce().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`Tác vụ FallbackModerationJob định kỳ gặp lỗi: ${msg}`);
+      });
+    }, intervalMs);
+    this.timer.unref?.();
+  }
+
+  stopScheduler(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  isSchedulerRunning(): boolean {
+    return this.timer !== null;
+  }
+
+  async runScheduledOnce(options?: {
+    fallbackAfterMinutes?: number;
+    mode?: ModerationMode;
+  }): Promise<{ processed: AppliedModerationOutcome[]; failedJobIds: string[] } | null> {
+    if (this.inFlight) return null;
+    this.inFlight = true;
+    try {
+      return await this.runOnce(options);
+    } finally {
+      this.inFlight = false;
+    }
   }
 
   async runOnce(options?: {
@@ -153,9 +213,14 @@ export class FallbackModerationJob {
               SELECT j.id
                 FROM moderation_jobs j
                 JOIN stories s ON s.id = j.story_id
+                JOIN story_bodies b ON b.story_id = s.id
                WHERE j.ai_scores_json IS NULL
                  AND j.human_final_verdict IS NULL
-                 AND s.status = 'PENDING_MODERATION'
+                 AND (
+                       s.status = 'PENDING_MODERATION'
+                    OR (s.status = 'PUBLISHED' AND b.pending_revision_json IS NOT NULL)
+                 )
+                 AND j.attempts < $6::int
                  AND j.created_at < $3::timestamptz
                  AND (j.job_status = 'QUEUED' OR (j.job_status = 'LEASED' AND j.lease_until < $4::timestamptz))
                ORDER BY j.created_at
@@ -163,7 +228,14 @@ export class FallbackModerationJob {
                FOR UPDATE OF j SKIP LOCKED
         )
        RETURNING id, attempts`,
-      [leaseOwner, leaseUntil.toISOString(), cutoff.toISOString(), now.toISOString(), FALLBACK_BATCH_LIMIT],
+      [
+        leaseOwner,
+        leaseUntil.toISOString(),
+        cutoff.toISOString(),
+        now.toISOString(),
+        FALLBACK_BATCH_LIMIT,
+        BUSINESS_RULES.MODERATION_MAX_ATTEMPTS,
+      ],
     );
 
     const processed: AppliedModerationOutcome[] = [];
@@ -193,6 +265,7 @@ export class FallbackModerationJob {
           mode: options?.mode,
           isFallback: true,
           expectedLeasedBy: leaseOwner,
+          workerTierFlags: ["fallback_uncalibrated"],
         });
         processed.push(outcome);
       } catch (err) {
@@ -220,6 +293,7 @@ export class FallbackModerationJob {
   private async loadSanitizedPayload(jobId: string): Promise<ModerationInputPayload> {
     const res = await this.db.query<{
       story_id: string;
+      story_status: string;
       province_name: string;
       ward_display_name: string;
       location_type: LocationType;
@@ -228,9 +302,11 @@ export class FallbackModerationJob {
       source_note: string | null;
       title: string;
       full_body_content: string;
+      pending_revision_json: unknown;
       editor_telemetry: Record<string, unknown> | null;
     }>(
       `SELECT s.id AS story_id,
+              s.status AS story_status,
               p.name AS province_name,
               s.ward_display_name,
               s.location_type,
@@ -239,6 +315,7 @@ export class FallbackModerationJob {
               s.source_note,
               s.title,
               b.full_body_content,
+              b.pending_revision_json,
               lp.editor_telemetry
          FROM moderation_jobs j
          JOIN stories s ON s.id = j.story_id
@@ -251,6 +328,9 @@ export class FallbackModerationJob {
     );
     const row = res.rows[0];
     if (!row) throw new Error(`Không tìm thấy dữ liệu truyện cho việc kiểm duyệt ${jobId}.`);
+
+    const pending =
+      row.story_status === "PUBLISHED" ? parsePendingRevision(row.pending_revision_json) : null;
 
     const burstRes = await this.db.query<{ posts_24h: number; provinces_24h: number }>(
       `SELECT count(*)::int AS posts_24h, count(DISTINCT s2.province_code)::int AS provinces_24h
@@ -269,18 +349,18 @@ export class FallbackModerationJob {
     // Tuyệt đối chỉ trích các trường cho phép trong docs/11 mục 3.4 — KHÔNG trả author_id, username, SĐT, tọa độ gốc.
     return {
       provinceName: row.province_name,
-      wardDisplayName: row.ward_display_name,
+      wardDisplayName: pending?.ward_display_name ?? row.ward_display_name,
       locationType: row.location_type,
-      originDeclaration: row.origin_declaration,
-      category: row.category,
-      sourceNote: row.source_note,
+      originDeclaration: pending?.origin_declaration ?? row.origin_declaration,
+      category: pending?.category ?? row.category,
+      sourceNote: pending ? pending.source_note : row.source_note,
       pasteRatio,
       composeMinutes: Math.max(0, Math.round(composeSeconds / 60)),
       posts24h: Math.max(1, burstRes.rows[0]?.posts_24h ?? 0),
       provinces24h: Math.max(1, burstRes.rows[0]?.provinces_24h ?? 0),
       maxSimilarity: 0,
-      title: row.title,
-      fullBodyContent: row.full_body_content,
+      title: pending?.title ?? row.title,
+      fullBodyContent: pending?.body_content ?? row.full_body_content,
     };
   }
 }

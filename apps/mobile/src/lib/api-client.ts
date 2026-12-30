@@ -11,11 +11,12 @@ import {
   type MeProfile,
   parseMeProfile,
 } from "./auth-store";
-import { getEnv } from "./env";
+import { getEffectiveApiBaseUrl, isNonProdRuntime } from "./runtime-api-config";
 import {
   secureStorage as defaultSecureStorage,
   type SecureTokenStorage,
 } from "./secure-storage";
+import { handleSandboxRequest, SandboxApiError } from "./staging-sandbox";
 
 export type ApiErrorCode = ErrorCode | "NETWORK_ERROR" | "UNKNOWN_ERROR";
 
@@ -106,12 +107,14 @@ export interface ApiRequestOptions<T = unknown> {
 }
 
 export interface CreateApiClientOptions {
-  readonly baseUrl: string;
+  readonly baseUrl: string | (() => string);
   readonly authStore: AuthStore;
   readonly secureStorage: SecureTokenStorage;
   readonly fetchImpl?: typeof fetch;
   /** Gọi khi `/auth/refresh` trả 401 và phiên đã bị xóa (thường mở `SignInSheet`). */
   readonly onAuthExpired?: () => void;
+  /** Khi bật ở non-prod, request đọc công khai ở chế độ khách bị lỗi mạng sẽ tự dùng dữ liệu sandbox cục bộ. */
+  readonly allowGuestOfflineFallback?: boolean;
 }
 
 export interface ApiClient {
@@ -119,7 +122,10 @@ export interface ApiClient {
   getConfig(): Promise<AppPublicConfig>;
   signInWithGoogle(payload: GoogleSignInPayload): Promise<AuthResultResponse>;
   signInWithApple(payload: AppleSignInPayload): Promise<AuthResultResponse>;
-  signInReviewer(payload: ReviewerSignInPayload): Promise<AuthResultResponse>;
+  signInReviewer(
+    payload: ReviewerSignInPayload,
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<AuthResultResponse>;
   logoutRemote(refreshToken: string): Promise<{ readonly ok: true }>;
   getMe(): Promise<MeProfile>;
   updateMe(payload: UpdateMePayload): Promise<MeProfile>;
@@ -137,6 +143,23 @@ function joinUrl(baseUrl: string, path: string): string {
   const normalizedBase = baseUrl.replace(TRAILING_SLASHES, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${normalizedBase}${normalizedPath}`;
+}
+
+function isPublicOfflineFallbackRoute(method: HttpMethod, path: string): boolean {
+  if (method !== "GET") return false;
+  const [rawPathname, rawQuery = ""] = path.split("?");
+  const pathname = (rawPathname ?? "/").startsWith("/") ? (rawPathname ?? "/") : `/${rawPathname}`;
+  if (pathname === "/config" || pathname === "/map/clusters" || pathname === "/feed") {
+    return true;
+  }
+  if (/^\/stories\/[^/]+\/preview$/.test(pathname)) {
+    return true;
+  }
+  if (/^\/stories\/[^/]+\/comments$/.test(pathname)) {
+    const query = new URLSearchParams(rawQuery);
+    return query.get("zone") !== "spoiler";
+  }
+  return false;
 }
 
 function parseRefreshResponse(data: unknown): RefreshTokensResponse {
@@ -245,6 +268,25 @@ function toNetworkError(cause: unknown): ApiClientError {
   });
 }
 
+function normalizeSandboxError(error: unknown): ApiClientError {
+  if (error instanceof ApiClientError) return error;
+  if (error instanceof SandboxApiError) {
+    return new ApiClientError({
+      code: error.code,
+      httpStatus: error.httpStatus,
+      userMessage: error.userMessage,
+      details: error.details,
+      cause: error,
+    });
+  }
+  return new ApiClientError({
+    code: "UNKNOWN_ERROR",
+    httpStatus: 500,
+    userMessage: UNKNOWN_ERROR_MESSAGE,
+    cause: error,
+  });
+}
+
 /**
  * Tạo HTTP client chuẩn của app mobile (docs/15 S1-06):
  * - Tự gắn `Authorization: Bearer <accessToken>` và `Idempotency-Key`.
@@ -252,13 +294,25 @@ function toNetworkError(cause: unknown): ApiClientError {
  * - Chỉ xóa phiên và gọi `onAuthExpired` khi `/auth/refresh` trả `401` (hoặc không còn refresh token).
  * - Lỗi mạng lúc làm mới KHÔNG xóa phiên.
  * - Mỗi request chỉ phát lại tối đa 1 lần sau khi làm mới để chống vòng lặp vô hạn.
+ * - Khi `authStore.getSessionMode() === "sandbox"` (hoặc offline fallback ở non-prod guest),
+ *   điều hướng sạch qua `staging-sandbox` mà vẫn chạy đầy đủ hàm `parse` & mã lỗi chuẩn.
  */
 export function createApiClient(options: CreateApiClientOptions): ApiClient {
-  const { baseUrl, authStore, secureStorage, onAuthExpired } = options;
+  const {
+    baseUrl,
+    authStore,
+    secureStorage,
+    onAuthExpired,
+    allowGuestOfflineFallback = false,
+  } = options;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function");
+  }
+
+  function resolveBaseUrl(): string {
+    return typeof baseUrl === "function" ? baseUrl() : baseUrl;
   }
 
   let inFlightRefresh: Promise<string> | null = null;
@@ -288,6 +342,44 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     throw error;
   }
 
+  async function executeViaSandbox<T>(
+    path: string,
+    reqOptions: ApiRequestOptions<T>,
+  ): Promise<T> {
+    const method = reqOptions.method ?? "GET";
+    let result: unknown;
+    try {
+      result = await handleSandboxRequest({
+        method,
+        path,
+        body: reqOptions.body,
+        idempotencyKey: reqOptions.idempotencyKey,
+        onUserChanged: (updatedUser) => {
+          if (authStore.getSessionMode() === "sandbox") {
+            authStore.setUser(updatedUser);
+          }
+        },
+      });
+    } catch (error) {
+      throw normalizeSandboxError(error);
+    }
+
+    if (reqOptions.parse !== undefined) {
+      try {
+        return reqOptions.parse(result);
+      } catch (error) {
+        throw new ApiClientError({
+          code: "UNKNOWN_ERROR",
+          httpStatus: 200,
+          userMessage: UNKNOWN_ERROR_MESSAGE,
+          cause: error,
+        });
+      }
+    }
+
+    return result as T;
+  }
+
   async function performRefresh(): Promise<string> {
     const epochAtStart = authStore.getSessionEpoch();
     const currentRefreshToken = await secureStorage.getRefreshToken();
@@ -300,7 +392,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
 
     let response: Response;
     try {
-      response = await fetchImpl(joinUrl(baseUrl, "/auth/refresh"), {
+      response = await fetchImpl(joinUrl(resolveBaseUrl(), "/auth/refresh"), {
         method: "POST",
         headers: {
           Accept: "application/json",
@@ -381,6 +473,11 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     hasRetried: boolean,
   ): Promise<T> {
     const method = reqOptions.method ?? "GET";
+
+    if (authStore.getSessionMode() === "sandbox") {
+      return executeViaSandbox(path, reqOptions);
+    }
+
     const useAuth = reqOptions.auth ?? true;
     const isRefreshEndpoint = path === "/auth/refresh" || path.endsWith("/auth/refresh");
 
@@ -405,13 +502,21 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
 
     let response: Response;
     try {
-      response = await fetchImpl(joinUrl(baseUrl, path), {
+      response = await fetchImpl(joinUrl(resolveBaseUrl(), path), {
         method,
         headers,
         body: reqOptions.body !== undefined ? JSON.stringify(reqOptions.body) : undefined,
         signal: reqOptions.signal,
       });
     } catch (error) {
+      if (
+        allowGuestOfflineFallback &&
+        authStore.getSessionMode() === "guest" &&
+        !reqOptions.signal?.aborted &&
+        isPublicOfflineFallbackRoute(method, path)
+      ) {
+        return executeViaSandbox(path, reqOptions);
+      }
       throw toNetworkError(error);
     }
 
@@ -479,10 +584,19 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
       );
     },
 
-    signInReviewer(payload: ReviewerSignInPayload): Promise<AuthResultResponse> {
+    signInReviewer(
+      payload: ReviewerSignInPayload,
+      reqOpts?: { readonly signal?: AbortSignal },
+    ): Promise<AuthResultResponse> {
       return sendOnce(
         "/auth/reviewer-login",
-        { method: "POST", auth: false, body: payload, parse: parseAuthResultResponse },
+        {
+          method: "POST",
+          auth: false,
+          body: payload,
+          signal: reqOpts?.signal,
+          parse: parseAuthResultResponse,
+        },
         false,
       );
     },
@@ -513,8 +627,18 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     },
 
     async hydrateSession(): Promise<MeProfile | null> {
+      if (authStore.getSessionMode() === "sandbox") {
+        return authStore.getState().user;
+      }
+
       const existingRefresh = await secureStorage.getRefreshToken();
       if (existingRefresh === null) {
+        if (isNonProdRuntime()) {
+          const restoredSandbox = await authStore.restoreSandboxSession();
+          if (restoredSandbox !== null) {
+            return restoredSandbox;
+          }
+        }
         authStore.setGuest();
         return null;
       }
@@ -539,6 +663,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
         await authStore.setSession({
           accessToken: freshAccessToken,
           user: me,
+          sessionMode: "api",
         });
         return me;
       } catch {
@@ -557,15 +682,16 @@ let sharedApiClientInstance: ApiClient | null = null;
 
 /**
  * Singleton `ApiClient` dùng chung toàn ứng dụng di động (docs/15 S1-06):
- * Khởi tạo đúng 1 lần từ `getEnv().apiUrl`, `authStore` và `defaultSecureStorage`
- * để mọi màn hình dùng chung một hàng đợi `inFlightRefresh` single-flight duy nhất.
+ * Đọc động `getEffectiveApiBaseUrl()` cho mỗi request để đổi địa chỉ LAN ở UI có hiệu lực ngay,
+ * đồng thời giữ chung một hàng đợi `inFlightRefresh` single-flight duy nhất.
  */
 export function getSharedApiClient(): ApiClient {
   if (sharedApiClientInstance === null) {
     sharedApiClientInstance = createApiClient({
-      baseUrl: getEnv().apiUrl,
+      baseUrl: () => getEffectiveApiBaseUrl(),
       authStore: defaultAuthStore,
       secureStorage: defaultSecureStorage,
+      allowGuestOfflineFallback: isNonProdRuntime(),
       onAuthExpired: () => {
         defaultAuthStore.openSignInPrompt();
       },
@@ -590,8 +716,8 @@ export const appApiClient: ApiClient = {
   signInWithApple(payload) {
     return getSharedApiClient().signInWithApple(payload);
   },
-  signInReviewer(payload) {
-    return getSharedApiClient().signInReviewer(payload);
+  signInReviewer(payload, options) {
+    return getSharedApiClient().signInReviewer(payload, options);
   },
   logoutRemote(refreshToken) {
     return getSharedApiClient().logoutRemote(refreshToken);

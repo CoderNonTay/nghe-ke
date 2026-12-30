@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VALID_PROVINCE_CODES } from "../provinces.js";
 
 /**
  * Danh mục cố định 20 tên sự kiện đo lường nội bộ Phase 1A (đúng 100% docs/13 mục 6 & docs/15 S6-04).
@@ -56,12 +57,22 @@ export const FORBIDDEN_ANALYTICS_PROP_KEYS = [
   "coords",
   "coordinate",
   "coordinates",
+  "h3_res9",
+  "geohash",
+  "gps",
+  "raw_location",
   "phone",
   "phone_number",
   "mobile",
   "email",
+  "cccd",
+  "cmnd",
+  "citizen_id",
+  "bank_account",
   "raw_submitted_geog",
   "full_body_content",
+  "full_body",
+  "story_body",
   "address",
   "token",
   "authorization",
@@ -70,6 +81,11 @@ export const FORBIDDEN_ANALYTICS_PROP_KEYS = [
   "password",
   "ip",
   "ip_address",
+  "imei",
+  "idfa",
+  "gaid",
+  "bssid",
+  "ssid",
 ] as const;
 
 const FORBIDDEN_ANALYTICS_PROP_KEY_SET: ReadonlySet<string> = new Set(
@@ -87,9 +103,15 @@ const FORBIDDEN_KEY_TOKENS = new Set([
   "coordinate",
   "coordinates",
   "geog",
+  "geohash",
+  "gps",
   "phone",
   "mobile",
   "email",
+  "cccd",
+  "cmnd",
+  "citizen",
+  "bank",
   "address",
   "token",
   "authorization",
@@ -97,9 +119,19 @@ const FORBIDDEN_KEY_TOKENS = new Set([
   "secret",
   "password",
   "ip",
+  "imei",
+  "idfa",
+  "gaid",
+  "bssid",
+  "ssid",
 ]);
 
+const UUID_EXACT_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WKT_POINT_IN_TEXT_REGEX = /\bPOINT\s*(?:Z|M|ZM)?\s*\([^)]+\)/gi;
+const COORD_PAIR_IN_TEXT_REGEX =
+  /(?<![\d.])-?\d{1,3}\.\d{4,}\s*[,;\s]\s*-?\d{1,3}\.\d{4,}(?![\d.])/g;
 const EMAIL_IN_TEXT_REGEX = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+const VN_CCCD_12_IN_TEXT_REGEX = /(?<!\d)0\d{11}(?!\d)/g;
 const VN_PHONE_IN_TEXT_REGEX = /(?<!\d)(?:\+?84|0)[35789](?:[\s.-]?\d){8}(?!\d)/g;
 
 export const ANALYTICS_MAX_BATCH_SIZE = 50;
@@ -114,18 +146,34 @@ function isForbiddenAnalyticsKey(rawKey: string): boolean {
   const lower = trimmed.toLowerCase();
   if (DANGEROUS_OBJECT_KEYS.has(lower)) return true;
   if (FORBIDDEN_ANALYTICS_PROP_KEY_SET.has(lower)) return true;
+  if (lower.includes("h3_res9") || lower.includes("h3res9")) return true;
   const tokens = trimmed
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+  if (tokens.includes("h3") && tokens.includes("res9")) return true;
+  const joined = tokens.join("_");
+  if (
+    joined.includes("raw_location") ||
+    joined.includes("full_body") ||
+    joined.includes("story_body")
+  ) {
+    return true;
+  }
   return tokens.some((tok) => FORBIDDEN_KEY_TOKENS.has(tok));
 }
 
 function scrubAnalyticsString(value: string): string {
   const truncated = value.length > MAX_STRING_LENGTH ? value.slice(0, MAX_STRING_LENGTH) : value;
+  if (UUID_EXACT_REGEX.test(truncated.trim())) {
+    return truncated;
+  }
   return truncated
+    .replace(WKT_POINT_IN_TEXT_REGEX, "[REDACTED]")
+    .replace(COORD_PAIR_IN_TEXT_REGEX, "[REDACTED]")
     .replace(EMAIL_IN_TEXT_REGEX, "[REDACTED]")
+    .replace(VN_CCCD_12_IN_TEXT_REGEX, "[REDACTED]")
     .replace(VN_PHONE_IN_TEXT_REGEX, "[REDACTED]");
 }
 
@@ -186,6 +234,17 @@ function sanitizeRecord(
       if (typeof rawVal === "string" && ALLOWED_DISTANCE_BUCKET_SET.has(rawVal)) {
         out[rawKey] = rawVal;
         keyCount += 1;
+      }
+      continue;
+    }
+
+    if (normalizedKey === "province_code") {
+      if (typeof rawVal === "string") {
+        const code = rawVal.trim();
+        if (VALID_PROVINCE_CODES.has(code)) {
+          out[rawKey] = code;
+          keyCount += 1;
+        }
       }
       continue;
     }

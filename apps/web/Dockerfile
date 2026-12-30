@@ -29,10 +29,12 @@ COPY apps/web/next-env.d.ts ./apps/web/next-env.d.ts
 COPY apps/web/src ./apps/web/src
 COPY docs/phap-ly ./docs/phap-ly
 
+ENV NEXT_BUILD_STANDALONE=1
 RUN pnpm --filter @nghe-ke/shared build \
     && pnpm --filter @nghe-ke/web build
 
-# 2. Cài riêng dependency production cho runtime
+# 2. Giai đoạn tương thích kiểm tra workspace prod-deps (tools/check-infra-config.mjs);
+# Docker BuildKit tự bỏ qua stage không được tham chiếu khi build runner từ .next/standalone.
 FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/package.json
@@ -45,33 +47,25 @@ COPY tools/seed-import/package.json ./tools/seed-import/package.json
 
 RUN pnpm install --frozen-lockfile --prod --filter @nghe-ke/web...
 
-# 3. Runtime tối giản, chạy bằng người dùng non-root
+# 3. Runtime tối giản dùng Next.js standalone (TECH-P0-14), khóa heap cho container 512 MB, non-root
 FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV NODE_OPTIONS="--max-old-space-size=320" UV_THREADPOOL_SIZE=4
 
 RUN addgroup -g 1001 -S ngheke \
     && adduser -u 1001 -S -G ngheke ngheke
 
-COPY --from=prod-deps --chown=ngheke:ngheke /app/package.json ./package.json
-COPY --from=prod-deps --chown=ngheke:ngheke /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=prod-deps --chown=ngheke:ngheke /app/node_modules ./node_modules
-
-COPY --from=prod-deps --chown=ngheke:ngheke /app/packages/shared/package.json ./packages/shared/package.json
-COPY --from=prod-deps --chown=ngheke:ngheke /app/packages/shared/node_modules ./packages/shared/node_modules
-COPY --from=builder --chown=ngheke:ngheke /app/packages/shared/dist ./packages/shared/dist
-
-# Không copy next.config.ts vào runner để next start không yêu cầu gói typescript ở runtime
-COPY --from=prod-deps --chown=ngheke:ngheke /app/apps/web/package.json ./apps/web/package.json
-COPY --from=prod-deps --chown=ngheke:ngheke /app/apps/web/node_modules ./apps/web/node_modules
-COPY --from=builder --chown=ngheke:ngheke /app/apps/web/.next ./apps/web/.next
+# Chỉ copy gói .next/standalone, tài nguyên tĩnh và văn bản pháp lý — không copy next.config.ts hay .env
+COPY --from=builder --chown=ngheke:ngheke /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=ngheke:ngheke /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=ngheke:ngheke /app/docs/phap-ly ./docs/phap-ly
 
 WORKDIR /app/apps/web
 USER ngheke
 EXPOSE 3000
 
-CMD ["node", "./node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+CMD ["node", "server.js"]

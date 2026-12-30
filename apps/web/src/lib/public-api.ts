@@ -8,12 +8,13 @@ import {
   type StoryCategory,
   VIETNAM_PROVINCES,
 } from "@nghe-ke/shared";
+import { cache } from "react";
 
 const FETCH_TIMEOUT_MS = 5000;
 
 export const ADMIN_TOKEN_COOKIE = "ngheke_admin_token";
+export const ADMIN_REFRESH_COOKIE = "ngheke_admin_refresh";
 export const ADMIN_SESSION_COOKIE = "ngheke_admin_session";
-export const ADMIN_TOTP_COOKIE = "ngheke_admin_totp";
 
 export interface PublicAuthorCard {
   id: string;
@@ -226,7 +227,6 @@ export function parseSafeEmail(raw: string | undefined): string | null {
 export function buildAdminAuthHeaders(cookiesLike: {
   token?: string | null;
   session?: string | null;
-  totp?: string | null;
 }): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = cookiesLike.token?.trim();
@@ -236,10 +236,6 @@ export function buildAdminAuthHeaders(cookiesLike: {
   const session = cookiesLike.session?.trim();
   if (session) {
     headers["x-admin-session"] = session;
-  }
-  const totp = cookiesLike.totp?.trim();
-  if (totp) {
-    headers["x-admin-totp"] = totp;
   }
   return headers;
 }
@@ -631,6 +627,39 @@ function sanitizeStoryPreview(raw: Record<string, unknown>): PublicStoryPreview 
   };
 }
 
+const fetchPublicStoryPreviewCached = cache(
+  async (
+    trimmedSlug: string,
+    baseUrl: string | null,
+    doFetch: typeof fetch,
+  ): Promise<PublicStoryPreview | null> => {
+    if (!baseUrl) {
+      if (isProductionEnv()) {
+        return null;
+      }
+      return (
+        SAMPLE_PUBLIC_STORIES.find((s) => s.slug === trimmedSlug || s.id === trimmedSlug) ?? null
+      );
+    }
+
+    try {
+      const res = await doFetch(`${baseUrl}/stories/${encodeURIComponent(trimmedSlug)}/preview`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (res.status === 404 || !res.ok) {
+        return null;
+      }
+      const json = (await res.json()) as Record<string, unknown>;
+      return sanitizeStoryPreview(json);
+    } catch {
+      return null;
+    }
+  },
+);
+
 export async function fetchPublicStoryPreview(
   slug: string,
   options: { apiBaseUrl?: string | null; fetchImpl?: typeof fetch } = {},
@@ -639,133 +668,38 @@ export async function fetchPublicStoryPreview(
   if (!trimmed) return null;
 
   const baseUrl = options.apiBaseUrl !== undefined ? options.apiBaseUrl : getApiBaseUrl();
-  if (!baseUrl) {
-    if (isProductionEnv()) {
-      return null;
-    }
-    return SAMPLE_PUBLIC_STORIES.find((s) => s.slug === trimmed || s.id === trimmed) ?? null;
-  }
-
-  const doFetch = options.fetchImpl ?? fetch;
-  try {
-    const res = await doFetch(`${baseUrl}/stories/${encodeURIComponent(trimmed)}/preview`, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (res.status === 404 || !res.ok) {
-      return null;
-    }
-    const json = (await res.json()) as Record<string, unknown>;
-    return sanitizeStoryPreview(json);
-  } catch {
-    return null;
-  }
+  const doFetch = options.fetchImpl ?? globalThis.fetch;
+  return fetchPublicStoryPreviewCached(trimmed, baseUrl, doFetch);
 }
 
-export async function fetchPlaceStories(
-  provinceCode: string,
-  options: {
-    wardCode?: string | null;
-    cursor?: string;
-    limit?: number;
-    apiBaseUrl?: string | null;
-    fetchImpl?: typeof fetch;
-  } = {},
-): Promise<PublicPlaceStoriesPage> {
-  const province = PROVINCE_BY_CODE.get(provinceCode);
-  const provinceName = province?.name ?? provinceCode;
-  const wardCode = options.wardCode?.trim() || null;
+const fetchPlaceStoriesCached = cache(
+  async (
+    provinceCode: string,
+    wardCode: string | null,
+    cursor: string,
+    limit: number,
+    baseUrl: string | null,
+    doFetch: typeof fetch,
+  ): Promise<PublicPlaceStoriesPage> => {
+    const province = PROVINCE_BY_CODE.get(provinceCode);
+    const provinceName = province?.name ?? provinceCode;
 
-  const baseUrl = options.apiBaseUrl !== undefined ? options.apiBaseUrl : getApiBaseUrl();
-  if (!baseUrl) {
-    if (isProductionEnv()) {
-      return {
-        province_code: provinceCode,
-        province_name: provinceName,
-        ward_code: wardCode,
-        items: [],
-        next_cursor: null,
-        is_sample: false,
-        error: "Thiếu cấu hình API_INTERNAL_BASE_URL trên môi trường production.",
-      };
-    }
+    if (!baseUrl) {
+      if (isProductionEnv()) {
+        return {
+          province_code: provinceCode,
+          province_name: provinceName,
+          ward_code: wardCode,
+          items: [],
+          next_cursor: null,
+          is_sample: false,
+          error: "Thiếu cấu hình API_INTERNAL_BASE_URL trên môi trường production.",
+        };
+      }
 
-    const filtered = SAMPLE_PUBLIC_STORIES.filter(
-      (s) => s.province_code === provinceCode && (!wardCode || s.ward_code === wardCode),
-    ).map<PublicPlaceStoryCard>((s) => ({
-      id: s.id,
-      slug: s.slug,
-      title: s.title,
-      category: s.category,
-      origin_declaration: s.origin_declaration,
-      location_type: s.location_type,
-      lat: s.lat,
-      lng: s.lng,
-      unlock_radius_m: s.unlock_radius_m,
-      province_code: s.province_code,
-      province_name: s.province_name,
-      ward_code: s.ward_code,
-      ward_display_name: s.ward_display_name,
-      place_label: s.place_label,
-      hook_preview: s.hook_preview,
-      word_count: s.word_count,
-      reading_time_sec: s.reading_time_sec,
-      cover_image_url: s.cover_image_url,
-      author: s.author,
-      reaction_count: s.reaction_count,
-      comment_count: s.comment_count,
-      published_at: s.published_at ?? "2026-11-15T12:00:00.000Z",
-    }));
-    return {
-      province_code: provinceCode,
-      province_name: provinceName,
-      ward_code: wardCode,
-      items: filtered,
-      next_cursor: null,
-      is_sample: true,
-      error: null,
-    };
-  }
-
-  const doFetch = options.fetchImpl ?? fetch;
-  const query = new URLSearchParams();
-  if (wardCode) query.set("ward_code", wardCode);
-  if (options.cursor) query.set("cursor", options.cursor);
-  if (options.limit) query.set("limit", String(options.limit));
-  const qs = query.toString();
-  const url = `${baseUrl}/places/${encodeURIComponent(provinceCode)}/stories${qs ? `?${qs}` : ""}`;
-
-  try {
-    const res = await doFetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      return {
-        province_code: provinceCode,
-        province_name: provinceName,
-        ward_code: wardCode,
-        items: [],
-        next_cursor: null,
-        is_sample: false,
-        error: `Không tải được danh sách truyện địa phương từ API (HTTP ${res.status}).`,
-      };
-    }
-    const json = (await res.json()) as {
-      province_code?: string;
-      province_name?: string;
-      ward_code?: string | null;
-      items?: Array<Record<string, unknown>>;
-      next_cursor?: string | null;
-    };
-    const items = (json.items ?? [])
-      .map((item) => sanitizeStoryPreview(item))
-      .filter((item): item is PublicStoryPreview => item !== null)
-      .map<PublicPlaceStoryCard>((s) => ({
+      const filtered = SAMPLE_PUBLIC_STORIES.filter(
+        (s) => s.province_code === provinceCode && (!wardCode || s.ward_code === wardCode),
+      ).map<PublicPlaceStoryCard>((s) => ({
         id: s.id,
         slug: s.slug,
         title: s.title,
@@ -789,27 +723,120 @@ export async function fetchPlaceStories(
         comment_count: s.comment_count,
         published_at: s.published_at ?? "2026-11-15T12:00:00.000Z",
       }));
+      return {
+        province_code: provinceCode,
+        province_name: provinceName,
+        ward_code: wardCode,
+        items: filtered,
+        next_cursor: null,
+        is_sample: true,
+        error: null,
+      };
+    }
 
-    return {
-      province_code: json.province_code ?? provinceCode,
-      province_name: json.province_name ?? provinceName,
-      ward_code: json.ward_code ?? wardCode,
-      items,
-      next_cursor: json.next_cursor ?? null,
-      is_sample: false,
-      error: null,
-    };
-  } catch {
-    return {
-      province_code: provinceCode,
-      province_name: provinceName,
-      ward_code: wardCode,
-      items: [],
-      next_cursor: null,
-      is_sample: false,
-      error: "Không kết nối được API để tải danh sách truyện địa phương.",
-    };
-  }
+    const query = new URLSearchParams();
+    if (wardCode) query.set("ward_code", wardCode);
+    if (cursor) query.set("cursor", cursor);
+    if (limit > 0) query.set("limit", String(limit));
+    const qs = query.toString();
+    const url = `${baseUrl}/places/${encodeURIComponent(provinceCode)}/stories${qs ? `?${qs}` : ""}`;
+
+    try {
+      const res = await doFetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        return {
+          province_code: provinceCode,
+          province_name: provinceName,
+          ward_code: wardCode,
+          items: [],
+          next_cursor: null,
+          is_sample: false,
+          error: `Không tải được danh sách truyện địa phương từ API (HTTP ${res.status}).`,
+        };
+      }
+      const json = (await res.json()) as {
+        province_code?: string;
+        province_name?: string;
+        ward_code?: string | null;
+        items?: Array<Record<string, unknown>>;
+        next_cursor?: string | null;
+      };
+      const items = (json.items ?? [])
+        .map((item) => sanitizeStoryPreview(item))
+        .filter((item): item is PublicStoryPreview => item !== null)
+        .map<PublicPlaceStoryCard>((s) => ({
+          id: s.id,
+          slug: s.slug,
+          title: s.title,
+          category: s.category,
+          origin_declaration: s.origin_declaration,
+          location_type: s.location_type,
+          lat: s.lat,
+          lng: s.lng,
+          unlock_radius_m: s.unlock_radius_m,
+          province_code: s.province_code,
+          province_name: s.province_name,
+          ward_code: s.ward_code,
+          ward_display_name: s.ward_display_name,
+          place_label: s.place_label,
+          hook_preview: s.hook_preview,
+          word_count: s.word_count,
+          reading_time_sec: s.reading_time_sec,
+          cover_image_url: s.cover_image_url,
+          author: s.author,
+          reaction_count: s.reaction_count,
+          comment_count: s.comment_count,
+          published_at: s.published_at ?? "2026-11-15T12:00:00.000Z",
+        }));
+
+      return {
+        province_code: json.province_code ?? provinceCode,
+        province_name: json.province_name ?? provinceName,
+        ward_code: json.ward_code ?? wardCode,
+        items,
+        next_cursor: json.next_cursor ?? null,
+        is_sample: false,
+        error: null,
+      };
+    } catch {
+      return {
+        province_code: provinceCode,
+        province_name: provinceName,
+        ward_code: wardCode,
+        items: [],
+        next_cursor: null,
+        is_sample: false,
+        error: "Không kết nối được API để tải danh sách truyện địa phương.",
+      };
+    }
+  },
+);
+
+export async function fetchPlaceStories(
+  provinceCode: string,
+  options: {
+    wardCode?: string | null;
+    cursor?: string;
+    limit?: number;
+    apiBaseUrl?: string | null;
+    fetchImpl?: typeof fetch;
+  } = {},
+): Promise<PublicPlaceStoriesPage> {
+  const wardCode = options.wardCode?.trim() || null;
+  const cursor = options.cursor?.trim() || "";
+  const limit =
+    typeof options.limit === "number" && Number.isFinite(options.limit) && options.limit > 0
+      ? Math.trunc(options.limit)
+      : 0;
+  const baseUrl = options.apiBaseUrl !== undefined ? options.apiBaseUrl : getApiBaseUrl();
+  const doFetch = options.fetchImpl ?? globalThis.fetch;
+
+  return fetchPlaceStoriesCached(provinceCode, wardCode, cursor, limit, baseUrl, doFetch);
 }
 
 export function sortAdminReportsByPriority(items: readonly AdminReportItem[]): AdminReportItem[] {

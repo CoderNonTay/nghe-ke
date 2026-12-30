@@ -1,11 +1,43 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Optional,
+} from "@nestjs/common";
 import type { SqlExecutor } from "@nghe-ke/db";
 import { BUSINESS_RULES } from "@nghe-ke/shared";
-import { type Clock, SYSTEM_CLOCK } from "../../common/clock.js";
+import { type Clock, SYSTEM_CLOCK, vnDateOf } from "../../common/clock.js";
 import { CLOCK_TOKEN, SQL_EXECUTOR } from "../../common/db.tokens.js";
 
 const SECURITY_LOG_BATCH_LIMIT = 5000;
 const REFRESH_TOKEN_PURGE_GRACE_DAYS = 7;
+
+export const PURGE_POLL_INTERVAL_MS = 60_000;
+export const PURGE_SCHEDULE_HOUR_VN = 3;
+export const PURGE_SCHEDULE_MINUTE_VN = 15;
+
+const VN_TIME_PARTS_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: BUSINESS_RULES.TIMEZONE_VN,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function getVnHourMinute(date: Date): { hour: number; minute: number } {
+  let hour = 0;
+  let minute = 0;
+  for (const part of VN_TIME_PARTS_FMT.formatToParts(date)) {
+    if (part.type === "hour") hour = Number(part.value);
+    else if (part.type === "minute") minute = Number(part.value);
+  }
+  return { hour, minute };
+}
+
+function isTestRuntime(): boolean {
+  return process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+}
 
 export interface PurgeStats {
   userLastCheckinsDeleted: number;
@@ -19,19 +51,82 @@ export interface PurgeStats {
 }
 
 /**
- * Tác vụ dọn dữ liệu định kỳ hằng đêm thực thi chính sách "Thu ít, Giữ ngắn" (docs/15 S6-03).
+ * Tác vụ dọn dữ liệu định kỳ hằng đêm thực thi chính sách "Thu ít, Giữ ngắn" (docs/15 S6-03 & TECH-P0-01).
+ * Lập lịch kiểm tra mỗi phút theo giờ `Asia/Ho_Chi_Minh`, chạy đúng 1 lần/ngày trong khung 03:15–03:59 VN.
  * Tệp này được cấp phép trong `tools/check-restricted-tables.mjs` để xóa `editor_telemetry`
  * quá 180 ngày và xóa dòng `story_locations_private` của truyện đã gỡ quá 24 tháng.
  */
 @Injectable()
-export class PurgeJob {
+export class PurgeJob implements OnModuleInit, OnModuleDestroy {
   private readonly clock: Clock;
+  private readonly logger = new Logger(PurgeJob.name);
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private inFlight = false;
+  private lastRunVnDate: string | null = null;
 
   constructor(
     @Inject(SQL_EXECUTOR) private readonly db: SqlExecutor,
     @Optional() @Inject(CLOCK_TOKEN) clock?: Clock,
   ) {
     this.clock = clock ?? SYSTEM_CLOCK;
+  }
+
+  onModuleInit(): void {
+    if (isTestRuntime()) return;
+    this.startScheduler();
+  }
+
+  onModuleDestroy(): void {
+    this.stopScheduler();
+  }
+
+  startScheduler(intervalMs: number = PURGE_POLL_INTERVAL_MS): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => {
+      void this.runScheduledTick().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`Tác vụ PurgeJob định kỳ gặp lỗi: ${msg}`);
+      });
+    }, intervalMs);
+    this.timer.unref?.();
+  }
+
+  stopScheduler(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  isSchedulerRunning(): boolean {
+    return this.timer !== null;
+  }
+
+  /**
+   * Kiểm tra khung giờ 03:15 `Asia/Ho_Chi_Minh` (chạy tối đa 1 lần/ngày VN) kèm khóa `inFlight` chống chồng lấn.
+   */
+  async runScheduledTick(overrideNow?: Date): Promise<PurgeStats | null> {
+    if (this.inFlight) return null;
+
+    const now = overrideNow ?? this.clock.now();
+    const { hour, minute } = getVnHourMinute(now);
+    if (hour !== PURGE_SCHEDULE_HOUR_VN || minute < PURGE_SCHEDULE_MINUTE_VN) {
+      return null;
+    }
+
+    const vnDate = vnDateOf(now);
+    if (this.lastRunVnDate === vnDate) {
+      return null;
+    }
+
+    this.inFlight = true;
+    try {
+      const stats = await this.runPurge(now);
+      this.lastRunVnDate = vnDate;
+      return stats;
+    } finally {
+      this.inFlight = false;
+    }
   }
 
   async runPurge(now?: Date): Promise<PurgeStats> {

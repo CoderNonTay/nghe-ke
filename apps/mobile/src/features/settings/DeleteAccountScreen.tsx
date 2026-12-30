@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import { authStore } from "../../lib/auth-store";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -124,7 +124,7 @@ export function DeleteAccountScreen({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Quay lại cài đặt quyền riêng tư"
               accessibilityRole="button"
               disabled={submitting}
@@ -134,7 +134,7 @@ export function DeleteAccountScreen({
               <Text style={[typography.label, { color: colors.primaryAccessible }]}>
                 ← Quay lại
               </Text>
-            </Pressable>
+            </TactilePressable>
             <Text style={[typography.heading, { color: colors.alertMystery }]}>
               Xóa tài khoản vĩnh viễn
             </Text>
@@ -167,7 +167,7 @@ export function DeleteAccountScreen({
               1. Chọn cách xử lý câu chuyện bạn đã đăng
             </Text>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Gỡ bỏ truyện của tôi"
               accessibilityRole="radio"
               accessibilityState={{
@@ -221,9 +221,9 @@ export function DeleteAccountScreen({
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Gỡ sạch bản nháp, bài chờ duyệt và các truyện đã đăng chưa có độc giả mở khóa trả điểm. Riêng truyện đã có người khác mở khóa bằng Đốm Lửa sẽ tự động giữ lại dưới tên “Người kể ẩn danh” để đảm bảo quyền đọc của họ.
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Giữ lại truyện dưới tên Người kể ẩn danh"
               accessibilityRole="radio"
               accessibilityState={{
@@ -277,7 +277,7 @@ export function DeleteAccountScreen({
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Truyện đã xuất bản (kể cả truyện đã có người mở khóa trả điểm) tiếp tục ở lại bản đồ dưới tên “Người kể ẩn danh”, hoàn toàn tách khỏi tài khoản của bạn. Bản nháp và bài chưa xuất bản vẫn bị gỡ sạch.
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
 
           <View style={styles.section}>
@@ -333,7 +333,7 @@ export function DeleteAccountScreen({
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Giữ lại tài khoản"
               accessibilityRole="button"
               disabled={submitting}
@@ -346,9 +346,9 @@ export function DeleteAccountScreen({
               <Text style={[typography.button, { color: colors.textPrimary }]}>
                 Hủy
               </Text>
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               accessibilityLabel="Xác nhận xóa tài khoản vĩnh viễn"
               accessibilityRole="button"
               accessibilityState={{ disabled: !canDelete, busy: submitting }}
@@ -373,7 +373,7 @@ export function DeleteAccountScreen({
                   Xóa tài khoản
                 </Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -124,7 +124,7 @@ Một người không thể kiểm thử tay mọi thứ sau mỗi thay đổi, 
 | Vùng mờ | Đơn vị + thuộc tính | Tâm hiển thị lệch 80–200 m; điểm gốc luôn nằm trong vòng tròn; phản hồi API không chứa tọa độ gốc |
 | Kiểm tra bán kính và vận tốc | Tích hợp | Trong/ngoài bán kính ± sai số; nhảy liên tỉnh trong 5 phút bị từ chối; cách nhau 3 giờ bay được chấp nhận |
 | Quyền đọc nội dung | Tích hợp API | `GET /stories/:id/full` trả 403 khi chưa mở khóa; bình luận vùng spoiler bị ẩn |
-| Quyết định kiểm duyệt | Đơn vị | Bảng ngưỡng ở tài liệu `11` mục 3 |
+| Quyết định kiểm duyệt | Đơn vị | Bảng ngưỡng ở tài liệu `11` mục 3; bổ sung 4 nhóm test bắt buộc cho cổng System-1 Jev: (a) gộp logprob biến thể BPE (`"A"`/`"[A"`) + fail-safe `M_O < 0,50 → calibration_uncertain`, (b) hàm Temperature Scaling $T^*$ và ngưỡng $\tau^*$, (c) `evaluateModerationDecision` leo thang 1 chiều `APPROVE → REVIEW` khi có `calibration_uncertain` hoặc `fallback_uncalibrated` (không hạ bậc `REJECT`/`REVISE`), (d) bảo toàn `pureModelVerdict` độc lập (`pass-013` & `21/21` model thuần) và đường dự phòng cloud thiếu `logprobs` gắn `fallback_uncalibrated` |
 | Luồng chính trên app | Thử tay theo checklist tài liệu `08` | Cuối mỗi Sprint, trên điện thoại thật |
 
 CI (GitHub Actions) chạy lint, kiểm tra kiểu và toàn bộ test ở mỗi lần đẩy code.
