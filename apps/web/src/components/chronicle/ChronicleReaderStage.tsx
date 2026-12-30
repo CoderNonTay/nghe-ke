@@ -37,7 +37,8 @@ import {
   ltPrefersReducedMotion,
 } from "../demo/motion/lt-motion";
 import { animateSpring, rubberband } from "../demo/motion/lt-spring";
-import { StoryRadioPlayerCard } from "../demo/RadioAudioPlayer";
+import { StoryRadioPlayerCard, type ActiveTrackState } from "../demo/RadioAudioPlayer";
+import { MorphReactionIcon } from "./MorphIcon";
 import { extractBestPostcardQuote } from "./data/postcard-renderer";
 import { RegionalSealGlyph } from "./data/RegionalSealGlyphs";
 import { resolveStoryArtwork } from "./data/story-artwork";
@@ -286,6 +287,8 @@ function UnveilBlock({
 type ReaderStageExtendedProps = ChronicleReaderStageProps & {
   readonly selectedVoiceId?: NarratorVoiceId;
   readonly onChangeVoice?: (voiceId: NarratorVoiceId) => void;
+  readonly onAudioActivate?: (track: ActiveTrackState, playing: boolean, currentTimeSec?: number) => void;
+  readonly onProgressTime?: (currentTimeSec: number) => void;
 };
 
 export function ChronicleReaderStage({
@@ -312,6 +315,8 @@ export function ChronicleReaderStage({
   postingComment,
   selectedVoiceId,
   onChangeVoice,
+  onAudioActivate,
+  onProgressTime,
   onClose,
   onChangeCommentZone,
   onUnlockRemote,
@@ -964,6 +969,8 @@ export function ChronicleReaderStage({
                       onChangeVoice={handleVoiceChange}
                       isRegionalCompanion={!isUnlocked || !storyAudioMatch.isExactMatch}
                       accessMode={isUnlocked ? "full" : "companion_preview"}
+                      onAudioActivate={onAudioActivate}
+                      onProgressTime={onProgressTime}
                     />
                   </div>
                 )}
@@ -1106,7 +1113,8 @@ export function ChronicleReaderStage({
                                   disabled={!isAuthenticated}
                                   onClick={() => onReact(preview.id, type)}
                                 >
-                                  {REACTION_META[type].label}
+                                  <MorphReactionIcon type={type} active={active} size={15} />
+                                  <span>{REACTION_META[type].label}</span>
                                 </button>
                               );
                             })}

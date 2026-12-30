@@ -11,7 +11,9 @@ import {
   Text,
   View,
 } from "react-native";
+import { Circle, Defs, RadialGradient, Stop, Svg } from "react-native-svg";
 import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
+import { DoPaperGrainOverlay } from "../../components/DoPaperGrainOverlay";
 import { TactilePressable } from "../../components/TactilePressable";
 import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -237,8 +239,9 @@ export function PreviewSheet({
             </View>
           </View>
 
-          {/* Khối 3: 3–4 dòng đọc thử 20% với lớp mờ hòa nền sheet */}
+          {/* Khối 3: 3–4 dòng đọc thử 20% với lớp mờ hòa nền sheet & vân giấy dó + ánh đèn lồng quanh dấu sáp */}
           <View style={styles.excerptBlock}>
+            {!isUnlocked ? <DoPaperGrainOverlay isDark={isDark} /> : null}
             <Text
               numberOfLines={4}
               style={[typography.storyBody, { color: colors.textPrimary }]}
@@ -250,6 +253,32 @@ export function PreviewSheet({
 
           {/* Khối 4: Thanh hành động đáy */}
           <View style={[styles.actionsBlock, { borderTopColor: colors.border }]}>
+            {!isUnlocked ? (
+              <View style={styles.previewWaxRow}>
+                <View style={styles.previewWaxSealStage}>
+                  <Svg height={46} style={styles.previewLanternGlow} viewBox="0 0 46 46" width={46}>
+                    <Defs>
+                      <RadialGradient cx="50%" cy="50%" id="nk-preview-seal-glow" r="50%">
+                        <Stop
+                          offset="0%"
+                          stopColor={isDark ? "#C98A3A" : "#9E3B28"}
+                          stopOpacity={0.28}
+                        />
+                        <Stop offset="55%" stopColor="#C98A3A" stopOpacity={0.14} />
+                        <Stop offset="100%" stopColor="#C98A3A" stopOpacity={0} />
+                      </RadialGradient>
+                    </Defs>
+                    <Circle cx="23" cy="23" fill="url(#nk-preview-seal-glow)" r="22" />
+                  </Svg>
+                  <View style={styles.previewWaxSealBadge}>
+                    <Text style={[typography.caption, styles.previewWaxSealText]}>NGHE KỂ</Text>
+                  </View>
+                </View>
+                <Text numberOfLines={1} style={[typography.caption, { color: colors.textMuted }]}>
+                  Đọc thử 20% · Mở trọn vẹn tại thực địa hoặc từ xa
+                </Text>
+              </View>
+            ) : null}
             <TactilePressable
               accessibilityLabel={
                 !isUnlocked && isWithinGps
@@ -385,6 +414,31 @@ const styles = StyleSheet.create({
     borderTopWidth: HAIRLINE_WIDTH,
     paddingTop: 14,
     gap: 10,
+  },
+  previewWaxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  previewWaxSealStage: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewLanternGlow: {
+    position: "absolute",
+  },
+  previewWaxSealBadge: {
+    backgroundColor: "#9E3B28",
+    borderRadius: RADII.badge,
+    borderCurve: "continuous",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  previewWaxSealText: {
+    color: "#FDFBF7",
+    fontSize: 10,
+    letterSpacing: 0.5,
   },
   primaryActionButton: {
     minHeight: 48,

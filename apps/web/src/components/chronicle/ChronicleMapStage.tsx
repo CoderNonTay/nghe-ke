@@ -681,6 +681,8 @@ type ExtendedMapStageProps = ChronicleMapStageProps & {
   onChangeMapArtStyle?: (next: AntiqueMapArtStyle) => void;
   onOpenRadio?: () => void;
   onOpenOracle?: () => void;
+  mapHintDismissed?: boolean;
+  onDismissMapHint?: () => void;
 };
 
 export function ChronicleMapStage({
@@ -724,6 +726,8 @@ export function ChronicleMapStage({
   onChangeMapLayers,
   onOpenGazetteer,
   onInspectArtifact,
+  mapHintDismissed,
+  onDismissMapHint,
 }: ExtendedMapStageProps) {
   const [internalMapLayers, setInternalMapLayers] = useState<MapLayerVisibility>(
     DEFAULT_MAP_LAYER_VISIBILITY,
@@ -740,7 +744,14 @@ export function ChronicleMapStage({
     [onChangeMapLayers],
   );
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
-  const [showFirstHint, setShowFirstHint] = useState(true);
+  const [internalHintDismissed, setInternalHintDismissed] = useState(false);
+  const showFirstHint = !(mapHintDismissed ?? internalHintDismissed);
+  const dismissMapHint = useCallback(() => {
+    setInternalHintDismissed(true);
+    onDismissMapHint?.();
+  }, [onDismissMapHint]);
+  const dismissMapHintRef = useRef(dismissMapHint);
+  dismissMapHintRef.current = dismissMapHint;
   const [bearingDeg, setBearingDeg] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1142,114 +1153,22 @@ export function ChronicleMapStage({
         }
       }
 
-      for (const rec of cityMarkersRef.current) {
-        try {
-          const pt = map.project([rec.lng, rec.lat]);
-          const labelPt = { x: pt.x, y: pt.y + 18 };
-          let collided = z >= CHRONICLE_LANDMARK_MIN_ZOOM;
-          if (!collided) {
-            for (const obs of cityObstacles) {
-              if (Math.hypot(labelPt.x - obs.x, labelPt.y - obs.y) <= CHRONICLE_LABEL_COLLISION_PX) {
-                collided = true;
-                break;
-              }
-            }
-          }
-          if (!collided && storyLabelObstacles.length > 0) {
-            for (const sp of storyLabelObstacles) {
-              if (Math.abs(labelPt.x - sp.x) < 46 && Math.abs(labelPt.y - sp.y) < 16) {
-                collided = true;
-                break;
-              }
-            }
-          }
-          if (!collided && trailPts.length > 0) {
-            for (const tp of trailPts) {
-              if (Math.abs(labelPt.x - tp.x) < 62 && Math.abs(labelPt.y - tp.y) < 28) {
-                collided = true;
-                break;
-              }
-            }
-          }
-          if (!collided) {
-            for (const sov of sovObstacles) {
-              if (
-                Math.abs(labelPt.x - sov.x) <= CHRONICLE_SOV_COLLISION_HALF_W_PX &&
-                Math.abs(labelPt.y - sov.y) <= CHRONICLE_SOV_COLLISION_HALF_H_PX
-              ) {
-                collided = true;
-                break;
-              }
-            }
-          }
-          rec.el.dataset.collided = collided ? "true" : "false";
-        } catch {
-          // Ignore
-        }
-      }
-
-      const placedLandmarks: Array<{ x: number; y: number }> = [];
-      for (const rec of landmarkMarkersRef.current) {
-        try {
-          const requiredZoom = Math.max(CHRONICLE_LANDMARK_MIN_ZOOM, rec.minZoom);
-          if (z < requiredZoom) {
-            rec.el.dataset.visible = "false";
-            continue;
-          }
-          const pt = map.project([rec.lng, rec.lat]);
-          let hidden = false;
-
-          if (trailPts.length > 0) {
-            const measuredHalfW =
-              rec.el.offsetWidth > 0 ? rec.el.offsetWidth / 2 : rec.halfWidthPx;
-            const dxLimit = Math.max(58, Math.ceil(measuredHalfW + 22));
-            for (const tp of trailPts) {
-              if (Math.abs(pt.x - tp.x) < dxLimit && Math.abs(pt.y - tp.y) < 28) {
-                hidden = true;
-                break;
-              }
-            }
-          }
-
-          if (!hidden && rec.kind !== "water") {
-            if (Math.hypot(pt.x - beaconPt.x, pt.y - beaconPt.y) <= 14) {
-              hidden = true;
-            }
-            if (!hidden && activeStoryPt && Math.hypot(pt.x - activeStoryPt.x, pt.y - activeStoryPt.y) <= 22) {
-              hidden = true;
-            }
-          }
-
-          if (!hidden) {
-            for (const prev of placedLandmarks) {
-              if (Math.abs(pt.x - prev.x) < 100 && Math.abs(pt.y - prev.y) < 24) {
-                hidden = true;
-                break;
-              }
-            }
-          }
-          rec.el.dataset.visible = hidden ? "false" : "true";
-          if (!hidden) {
-            placedLandmarks.push(pt);
-          }
-        } catch {
-          rec.el.dataset.visible = "false";
-        }
-      }
-
-      const syncViewportVignettes = (targetMap: MapLibreMapInstance) => {
+      const syncViewportVignettes = (
+        targetMap: MapLibreMapInstance,
+      ): Array<{ x: number; y: number; isBeacon: boolean }> => {
+        const hitboxes: Array<{ x: number; y: number; isBeacon: boolean }> = [];
         const win =
           typeof window !== "undefined"
             ? (window as unknown as { maplibregl?: MapLibreGlobal })
             : null;
         const maplibregl = win?.maplibregl;
-        if (!maplibregl) return;
+        if (!maplibregl) return hitboxes;
 
         let bounds: ReturnType<MapLibreMapInstance["getBounds"]>;
         try {
           bounds = targetMap.getBounds();
         } catch {
-          return;
+          return hitboxes;
         }
 
         const currentZoom = targetMap.getZoom();
@@ -1293,6 +1212,17 @@ export function ChronicleMapStage({
         const svgCache = vignetteSvgCacheRef.current;
 
         for (const spec of selectedSpecs) {
+          try {
+            const proj = targetMap.project([spec.lng, spec.lat]);
+            hitboxes.push({
+              x: proj.x,
+              y: proj.y,
+              isBeacon: Boolean(spec.isSovereigntyBeacon),
+            });
+          } catch {
+            // Ignore projection failure
+          }
+
           const drawingId = getAntiqueLandmarkDrawingId(spec.id);
           const drawingKey = `${drawingId}:${artStyle}:${mode}`;
           let svgHtml = svgCache.get(drawingKey);
@@ -1333,6 +1263,7 @@ export function ChronicleMapStage({
 
           btn.addEventListener("click", (ev) => {
             ev.stopPropagation();
+            dismissMapHintRef.current();
             if (spec.isSovereigntyBeacon) {
               onSelectSovereigntyRef.current(spec.id, spec.provinceCode, spec.lat, spec.lng);
             } else {
@@ -1360,9 +1291,173 @@ export function ChronicleMapStage({
             drawingKey,
           });
         }
+        return hitboxes;
       };
 
-      syncViewportVignettes(map);
+      const vignetteHitboxes = syncViewportVignettes(map);
+
+      // R2.3: Hạ opacity nhãn bản đồ nền OpenMapTiles (<= 0.22) ở mức zoom hiển thị tiểu họa 2D
+      if (typeof map.setPaintProperty === "function") {
+        const shouldDimBaseLabels =
+          z >= 10 &&
+          z <= 15.5 &&
+          mapLayersRef.current.landmarks3d &&
+          vignetteHitboxes.some((v) => !v.isBeacon);
+        const majorOpacity = shouldDimBaseLabels ? 0.22 : 0.88;
+        const minorOpacity = shouldDimBaseLabels ? 0.18 : 0.24;
+        const majorLayers = [
+          "ofm-road-label-major",
+          "ofm-waterway-label",
+          "ofm-mountain-peak-label",
+        ] as const;
+        const minorLayers = [
+          "ofm-road-label-minor",
+          "ofm-park-label",
+          "ofm-housenumber-label",
+        ] as const;
+        for (const layerId of majorLayers) {
+          try {
+            if (map.getLayer(layerId)) {
+              map.setPaintProperty(layerId, "text-opacity", majorOpacity);
+            }
+          } catch {
+            // Style may be reloading
+          }
+        }
+        for (const layerId of minorLayers) {
+          try {
+            if (map.getLayer(layerId)) {
+              map.setPaintProperty(layerId, "text-opacity", minorOpacity);
+            }
+          } catch {
+            // Style may be reloading
+          }
+        }
+      }
+
+      for (const rec of cityMarkersRef.current) {
+        try {
+          const pt = map.project([rec.lng, rec.lat]);
+          const labelPt = { x: pt.x, y: pt.y + 18 };
+          let collided = z >= CHRONICLE_LANDMARK_MIN_ZOOM;
+          if (!collided) {
+            for (const obs of cityObstacles) {
+              if (Math.hypot(labelPt.x - obs.x, labelPt.y - obs.y) <= CHRONICLE_LABEL_COLLISION_PX) {
+                collided = true;
+                break;
+              }
+            }
+          }
+          if (!collided && storyLabelObstacles.length > 0) {
+            for (const sp of storyLabelObstacles) {
+              if (Math.abs(labelPt.x - sp.x) < 46 && Math.abs(labelPt.y - sp.y) < 16) {
+                collided = true;
+                break;
+              }
+            }
+          }
+          if (!collided && trailPts.length > 0) {
+            for (const tp of trailPts) {
+              if (Math.abs(labelPt.x - tp.x) < 62 && Math.abs(labelPt.y - tp.y) < 28) {
+                collided = true;
+                break;
+              }
+            }
+          }
+          if (!collided) {
+            for (const sov of sovObstacles) {
+              if (
+                Math.abs(labelPt.x - sov.x) <= CHRONICLE_SOV_COLLISION_HALF_W_PX &&
+                Math.abs(labelPt.y - sov.y) <= CHRONICLE_SOV_COLLISION_HALF_H_PX
+              ) {
+                collided = true;
+                break;
+              }
+            }
+          }
+          if (!collided && vignetteHitboxes.length > 0) {
+            for (const vh of vignetteHitboxes) {
+              if (
+                Math.abs(labelPt.x - vh.x) <= 72 &&
+                labelPt.y >= vh.y - 60 &&
+                labelPt.y <= vh.y + 26
+              ) {
+                collided = true;
+                break;
+              }
+            }
+          }
+          rec.el.dataset.collided = collided ? "true" : "false";
+        } catch {
+          // Ignore
+        }
+      }
+
+      const placedLandmarks: Array<{ x: number; y: number }> = [];
+      for (const rec of landmarkMarkersRef.current) {
+        try {
+          const requiredZoom = Math.max(CHRONICLE_LANDMARK_MIN_ZOOM, rec.minZoom);
+          if (z < requiredZoom) {
+            rec.el.dataset.visible = "false";
+            continue;
+          }
+          const pt = map.project([rec.lng, rec.lat]);
+          let hidden = false;
+
+          if (vignetteHitboxes.length > 0) {
+            const measuredHalfW =
+              rec.el.offsetWidth > 0 ? rec.el.offsetWidth / 2 : rec.halfWidthPx;
+            const dxLimit = Math.max(54, Math.ceil(measuredHalfW + 38));
+            for (const vh of vignetteHitboxes) {
+              if (
+                !vh.isBeacon &&
+                Math.abs(pt.x - vh.x) <= dxLimit &&
+                pt.y >= vh.y - 64 &&
+                pt.y <= vh.y + 26
+              ) {
+                hidden = true;
+                break;
+              }
+            }
+          }
+
+          if (!hidden && trailPts.length > 0) {
+            const measuredHalfW =
+              rec.el.offsetWidth > 0 ? rec.el.offsetWidth / 2 : rec.halfWidthPx;
+            const dxLimit = Math.max(58, Math.ceil(measuredHalfW + 22));
+            for (const tp of trailPts) {
+              if (Math.abs(pt.x - tp.x) < dxLimit && Math.abs(pt.y - tp.y) < 28) {
+                hidden = true;
+                break;
+              }
+            }
+          }
+
+          if (!hidden && rec.kind !== "water") {
+            if (Math.hypot(pt.x - beaconPt.x, pt.y - beaconPt.y) <= 14) {
+              hidden = true;
+            }
+            if (!hidden && activeStoryPt && Math.hypot(pt.x - activeStoryPt.x, pt.y - activeStoryPt.y) <= 22) {
+              hidden = true;
+            }
+          }
+
+          if (!hidden) {
+            for (const prev of placedLandmarks) {
+              if (Math.abs(pt.x - prev.x) < 100 && Math.abs(pt.y - prev.y) < 24) {
+                hidden = true;
+                break;
+              }
+            }
+          }
+          rec.el.dataset.visible = hidden ? "false" : "true";
+          if (!hidden) {
+            placedLandmarks.push(pt);
+          }
+        } catch {
+          rec.el.dataset.visible = "false";
+        }
+      }
     } catch {
       // Ignore
     }
@@ -2812,7 +2907,7 @@ export function ChronicleMapStage({
       data-zoom-ge-11-4={zoomGe114 ? "true" : "false"}
       aria-label="Bản đồ Dư Địa Chí 34 tỉnh/thành Việt Nam"
       onPointerDown={() => {
-        if (showFirstHint) setShowFirstHint(false);
+        if (showFirstHint) dismissMapHint();
       }}
     >
       <div
@@ -2841,7 +2936,7 @@ export function ChronicleMapStage({
         </div>
       )}
 
-      {/* Biển Báo Chủ Quyền (luôn hiển thị rõ, chạm bay thẳng tới Hoàng Sa / Trường Sa) */}
+      {/* Biển Báo Chủ Quyền (Desktop) / Thủy ấn 1 dòng gọn không che Hà Nội (Mobile) */}
       <section
         className={`chr-sovereignty-plaque${isMobileLayout ? " is-mobile" : ""}`}
         aria-label="Chủ quyền Biển Đảo Việt Nam"
@@ -2849,17 +2944,22 @@ export function ChronicleMapStage({
         <span className="chr-sovereignty-plaque__compass chr-t-micro" aria-hidden="true">
           Biển Đông
         </span>
-        {SOVEREIGNTY_LABELS.map((item) => (
+        {SOVEREIGNTY_LABELS.map((item, idx) => (
           <button
             key={item.id}
             type="button"
             className="chr-sovereignty-plaque__btn chr-t-micro"
+            aria-label={item.nameVi}
             onClick={() => {
-              setShowFirstHint(false);
+              dismissMapHint();
               onSelectSovereignty(item.id, item.provinceCode, item.lat, item.lng);
             }}
           >
-            {item.nameVi}
+            {isMobileLayout
+              ? idx === 0
+                ? "Hoàng Sa ·"
+                : "Trường Sa (Việt Nam)"
+              : item.nameVi}
           </button>
         ))}
       </section>

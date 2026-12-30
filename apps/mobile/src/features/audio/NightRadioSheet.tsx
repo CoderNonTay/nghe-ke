@@ -15,10 +15,10 @@ import {
   Text,
   View,
 } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
 import { AnimatedAudioEqualizer } from "../../components/AnimatedAudioEqualizer";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
 import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
+import { MorphIcon } from "../../components/MorphIcon";
 import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
@@ -36,23 +36,6 @@ export type NightRadioTabKey = "radio" | "horror";
 interface RemoteAudioCatalogPayload {
   readonly episodes?: readonly AudioEpisodeItem[];
   readonly horrorEpisodes?: readonly HorrorAudioEpisodeItem[];
-}
-
-function RadioPlayGlyph({ color }: { readonly color: string }) {
-  return (
-    <Svg height={15} viewBox="0 0 16 16" width={15}>
-      <Path d="M4.5 2.8 L13 8 L4.5 13.2 Z" fill={color} />
-    </Svg>
-  );
-}
-
-function RadioPauseGlyph({ color }: { readonly color: string }) {
-  return (
-    <Svg height={15} viewBox="0 0 16 16" width={15}>
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={3.8} y={3} />
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={9} y={3} />
-    </Svg>
-  );
 }
 
 export interface NightRadioSheetProps {
@@ -262,10 +245,15 @@ export function NightRadioSheet({
               >
                 {player.isLoading ? (
                   <ActivityIndicator color={playGlyphColor} size="small" />
-                ) : player.isPlaying ? (
-                  <RadioPauseGlyph color={playGlyphColor} />
                 ) : (
-                  <RadioPlayGlyph color={playGlyphColor} />
+                  <MorphIcon
+                    active={player.isPlaying}
+                    color={playGlyphColor}
+                    inactiveColor={playGlyphColor}
+                    inactiveName="play"
+                    name="pause"
+                    size={15}
+                  />
                 )}
               </TactilePressable>
 

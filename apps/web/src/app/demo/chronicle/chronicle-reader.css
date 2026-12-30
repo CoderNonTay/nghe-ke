@@ -663,9 +663,37 @@
 }
 
 .chr-seal-stage {
+  position: relative;
   display: flex;
   justify-content: center;
   margin: 8px 0 14px;
+}
+
+.chr-seal-stage::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 176px;
+  height: 176px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(158, 59, 40, 0.22) 0%,
+    rgba(201, 138, 58, 0.14) 45%,
+    transparent 72%
+  );
+}
+
+.chr-reader-stage[data-paper="dem"] .chr-seal-stage::before {
+  background: radial-gradient(
+    circle,
+    rgba(201, 138, 58, 0.24) 0%,
+    rgba(158, 59, 40, 0.14) 46%,
+    transparent 74%
+  );
 }
 
 /* Hold-to-Break Wax Seal Ritual */
@@ -928,6 +956,9 @@
 }
 
 .chr-reader__react-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 12px;
   border-radius: var(--chr-radius-pill);
   border: 1px solid var(--chr-reader-border);
@@ -1315,12 +1346,19 @@
   z-index: 30;
   min-width: 176px;
   padding: 6px;
-  border-radius: var(--chr-radius-md);
-  background: var(--chr-reader-bg, var(--chr-surface));
-  box-shadow: var(--chr-shadow-deep);
+  border-radius: var(--chr-radius-inner);
+  border: 1px solid var(--chr-glass-border);
+  background: var(--chr-glass-bg);
+  box-shadow: inset 0 1px 0 var(--chr-glass-highlight), var(--chr-shadow-high);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.chr-reader-stage[data-paper="dem"] .nk-voice-popover {
+  background: rgba(29, 24, 21, 0.88);
 }
 
 .nk-voice-popover__item {

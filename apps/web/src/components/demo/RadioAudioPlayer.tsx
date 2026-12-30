@@ -2,6 +2,7 @@
 
 // biome-ignore lint/style/useImportType: Vitest dùng classic JSX transform cần React ở runtime
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { MorphPlayPauseIcon } from "../chronicle/MorphIcon";
 import {
   getNarratorVoiceOption,
   type HorrorStoryEpisode,
@@ -123,6 +124,8 @@ interface SingleTrackPlayerProps {
   isRegionalCompanion?: boolean;
   accessMode?: "full" | "companion_preview";
   onOpenVoiceStudio?: () => void;
+  onAudioActivate?: (track: ActiveTrackState, playing: boolean, currentTimeSec?: number) => void;
+  onProgressTime?: (currentTimeSec: number) => void;
 }
 
 /**
@@ -134,6 +137,8 @@ export function StoryRadioPlayerCard({
   onChangeVoice,
   isRegionalCompanion = false,
   accessMode = "full",
+  onAudioActivate,
+  onProgressTime,
 }: SingleTrackPlayerProps) {
   const [internalVoiceId, setInternalVoiceId] = useState<NarratorVoiceId>(
     episode.defaultVoiceId ?? "bac-nam",
@@ -151,6 +156,12 @@ export function StoryRadioPlayerCard({
   const playSeqRef = useRef<number>(0);
   const pendingSeekRatioRef = useRef<number | null>(null);
   const pendingAutoPlayRef = useRef<boolean>(false);
+  const episodeRef = useRef(episode);
+  const activeVoiceIdRef = useRef(activeVoiceId);
+  const onAudioActivateRef = useRef(onAudioActivate);
+  episodeRef.current = episode;
+  activeVoiceIdRef.current = activeVoiceId;
+  onAudioActivateRef.current = onAudioActivate;
 
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -192,6 +203,14 @@ export function StoryRadioPlayerCard({
             if (seq === playSeqRef.current) {
               setPlaying(true);
               setLoading(false);
+              onAudioActivateRef.current?.(
+                episodeToTrack(
+                  { ...episodeRef.current, audioUrl: effectiveAudioUrl },
+                  activeVoiceIdRef.current,
+                ),
+                true,
+                el.currentTime,
+              );
             }
           })
           .catch((err) => {
@@ -238,6 +257,11 @@ export function StoryRadioPlayerCard({
       el.pause();
       setPlaying(false);
       setLoading(false);
+      onAudioActivate?.(
+        episodeToTrack({ ...episode, audioUrl: effectiveAudioUrl }, activeVoiceId),
+        false,
+        el.currentTime,
+      );
       return;
     }
     pauseOtherAudioElements(el);
@@ -253,6 +277,11 @@ export function StoryRadioPlayerCard({
       if (seq === playSeqRef.current) {
         setPlaying(true);
         setLoading(false);
+        onAudioActivate?.(
+          episodeToTrack({ ...episode, audioUrl: effectiveAudioUrl }, activeVoiceId),
+          true,
+          el.currentTime,
+        );
       }
     } catch (err) {
       if (isAbortError(err) || seq !== playSeqRef.current) return;
@@ -309,7 +338,13 @@ export function StoryRadioPlayerCard({
             pendingSeekRatioRef.current = null;
           }
         }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const nextTime = e.currentTarget.currentTime;
+          setCurrentTime(nextTime);
+          if (!e.currentTarget.paused) {
+            onProgressTime?.(nextTime);
+          }
+        }}
         onPause={() => {
           setPlaying(false);
           setLoading(false);
@@ -338,7 +373,7 @@ export function StoryRadioPlayerCard({
           onClick={() => void togglePlay(false)}
           aria-label={playing ? `Tạm dừng ${episode.title}` : `Nghe kể ${episode.title}`}
         >
-          {playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+          <MorphPlayPauseIcon playing={playing} size={13} />
         </button>
 
         <input
@@ -416,7 +451,7 @@ export function StoryRadioPlayerCard({
   );
 }
 
-interface ActiveTrackState {
+export interface ActiveTrackState {
   readonly kind: "horror" | "episode" | "voice" | "ab";
   readonly id: string;
   readonly title: string;
@@ -426,7 +461,7 @@ interface ActiveTrackState {
   readonly voiceStoryKey?: VoiceStoryKey;
 }
 
-function horrorToTrack(
+export function horrorToTrack(
   ep: HorrorStoryEpisode,
   voiceId?: NarratorVoiceId,
 ): ActiveTrackState {
@@ -443,7 +478,7 @@ function horrorToTrack(
   };
 }
 
-function episodeToTrack(ep: RadioEpisode, voiceId?: NarratorVoiceId): ActiveTrackState {
+export function episodeToTrack(ep: RadioEpisode, voiceId?: NarratorVoiceId): ActiveTrackState {
   if (ep.voiceStoryKey && voiceId) {
     const voiceMeta = getNarratorVoiceOption(voiceId);
     return {
@@ -688,8 +723,14 @@ interface RadioPlaylistPanelProps {
   initialTab?: RadioStudioTab;
   initialEpisodeId?: string | null;
   selectedVoiceId?: NarratorVoiceId;
+  externalTrack?: ActiveTrackState | null;
+  initialAutoPlay?: boolean;
+  initialSeekSec?: number;
   onChangeVoice?: (voiceId: NarratorVoiceId) => void;
   onJumpToProvince?: (provinceCode: string) => void;
+  onTrackChange?: (track: ActiveTrackState, playing: boolean, currentTimeSec?: number) => void;
+  onProgressTime?: (currentTimeSec: number) => void;
+  onTabChange?: (tab: RadioStudioTab) => void;
   onClose?: () => void;
 }
 
@@ -700,8 +741,14 @@ export function RadioPlaylistPanel({
   initialTab = "episodes",
   initialEpisodeId = null,
   selectedVoiceId,
+  externalTrack = null,
+  initialAutoPlay = false,
+  initialSeekSec = 0,
   onChangeVoice,
   onJumpToProvince,
+  onTrackChange,
+  onProgressTime,
+  onTabChange,
   onClose,
 }: RadioPlaylistPanelProps) {
   const [tab, setTab] = useState<RadioStudioTab>(initialTab);
@@ -711,18 +758,22 @@ export function RadioPlaylistPanel({
   const initialEp =
     RADIO_MA_EPISODES.find((ep) => ep.id === initialEpisodeId) ??
     (initialTab === "horror" ? undefined : RADIO_MA_EPISODES[1] ?? RADIO_MA_EPISODES[0]);
-  const [track, setTrack] = useState<ActiveTrackState>(() =>
-    initialEp
-      ? episodeToTrack(initialEp, initialEp.voiceStoryKey ? activeVoiceId : undefined)
-      : horrorToTrack(WSP_HORROR_EPISODES[0], activeVoiceId),
+  const [track, setTrack] = useState<ActiveTrackState>(
+    () =>
+      externalTrack ??
+      (initialEp
+        ? episodeToTrack(initialEp, initialEp.voiceStoryKey ? activeVoiceId : undefined)
+        : horrorToTrack(WSP_HORROR_EPISODES[0], activeVoiceId)),
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadedUrlRef = useRef<string>("");
   const playSeqRef = useRef<number>(0);
   const pendingSeekRatioRef = useRef<number | null>(null);
+  const pendingSeekSecRef = useRef<number | null>(initialSeekSec > 0.2 ? initialSeekSec : null);
+  const handoffAppliedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(initialSeekSec > 0.2 ? initialSeekSec : 0);
   const [duration, setDuration] = useState(0);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
@@ -730,6 +781,37 @@ export function RadioPlaylistPanel({
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  // Nối phát tiếp mượt mà tại đúng vị trí khi chuyển từ MiniDock → Radio modal
+  useEffect(() => {
+    if (handoffAppliedRef.current) return;
+    handoffAppliedRef.current = true;
+    const el = audioRef.current;
+    if (!el || !externalTrack) return;
+    if (initialAutoPlay || initialSeekSec > 0.2) {
+      loadedUrlRef.current = externalTrack.audioUrl;
+      el.src = externalTrack.audioUrl;
+      pendingSeekSecRef.current = initialSeekSec > 0.2 ? initialSeekSec : null;
+      if (initialSeekSec > 0.2) {
+        setCurrentTime(initialSeekSec);
+      }
+      if (initialAutoPlay) {
+        pauseOtherAudioElements(el);
+        const seq = ++playSeqRef.current;
+        void el
+          .play()
+          .then(() => {
+            if (seq === playSeqRef.current) {
+              setPlaying(true);
+              setLoading(false);
+            }
+          })
+          .catch(() => {
+            // Bỏ qua nếu trình duyệt chặn autoplay ngoài gesture
+          });
+      }
+    }
+  }, [initialAutoPlay, initialSeekSec, externalTrack]);
 
   // Đồng bộ nhãn giọng đọc & đường dẫn âm thanh khi đổi giọng từ trang đọc truyện bên ngoài
   useEffect(() => {
@@ -759,6 +841,7 @@ export function RadioPlaylistPanel({
           el.pause();
           setPlaying(false);
           setLoading(false);
+          onTrackChange?.(nextTrack, false, el.currentTime);
         } else {
           pauseOtherAudioElements(el);
           setLoading(true);
@@ -768,6 +851,7 @@ export function RadioPlaylistPanel({
             if (seq === playSeqRef.current) {
               setPlaying(true);
               setLoading(false);
+              onTrackChange?.(nextTrack, true, el.currentTime);
             }
           } catch (err) {
             if (isAbortError(err) || seq !== playSeqRef.current) return;
@@ -807,6 +891,7 @@ export function RadioPlaylistPanel({
         if (seq === playSeqRef.current) {
           setPlaying(true);
           setLoading(false);
+          onTrackChange?.(nextTrack, true, 0);
         }
       } catch (err) {
         if (isAbortError(err) || seq !== playSeqRef.current) return;
@@ -815,7 +900,7 @@ export function RadioPlaylistPanel({
         setAudioNotice("Không thể phát tệp âm thanh lúc này.");
       }
     },
-    [track.id],
+    [track.id, onTrackChange],
   );
 
   const handleVoiceSwitch = (nextVoiceId: NarratorVoiceId) => {
@@ -852,7 +937,12 @@ export function RadioPlaylistPanel({
         onCanPlay={(e) => {
           setLoading(false);
           const nextDur = e.currentTarget.duration || 0;
-          if (pendingSeekRatioRef.current !== null && nextDur > 1) {
+          if (pendingSeekSecRef.current !== null && nextDur > 1) {
+            const targetSec = Math.min(nextDur - 0.5, pendingSeekSecRef.current);
+            e.currentTarget.currentTime = Math.max(0, targetSec);
+            setCurrentTime(Math.max(0, targetSec));
+            pendingSeekSecRef.current = null;
+          } else if (pendingSeekRatioRef.current !== null && nextDur > 1) {
             const targetSec = Math.min(nextDur - 0.5, pendingSeekRatioRef.current * nextDur);
             e.currentTarget.currentTime = Math.max(0, targetSec);
             setCurrentTime(Math.max(0, targetSec));
@@ -862,14 +952,25 @@ export function RadioPlaylistPanel({
         onLoadedMetadata={(e) => {
           const nextDur = e.currentTarget.duration || 0;
           setDuration(nextDur);
-          if (pendingSeekRatioRef.current !== null && nextDur > 1) {
+          if (pendingSeekSecRef.current !== null && nextDur > 1) {
+            const targetSec = Math.min(nextDur - 0.5, pendingSeekSecRef.current);
+            e.currentTarget.currentTime = Math.max(0, targetSec);
+            setCurrentTime(Math.max(0, targetSec));
+            pendingSeekSecRef.current = null;
+          } else if (pendingSeekRatioRef.current !== null && nextDur > 1) {
             const targetSec = Math.min(nextDur - 0.5, pendingSeekRatioRef.current * nextDur);
             e.currentTarget.currentTime = Math.max(0, targetSec);
             setCurrentTime(Math.max(0, targetSec));
             pendingSeekRatioRef.current = null;
           }
         }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const nextTime = e.currentTarget.currentTime;
+          setCurrentTime(nextTime);
+          if (!e.currentTarget.paused) {
+            onProgressTime?.(nextTime);
+          }
+        }}
         onPause={() => {
           setPlaying(false);
           setLoading(false);
@@ -920,7 +1021,7 @@ export function RadioPlaylistPanel({
             onClick={() => void playTrack(track)}
             aria-label={playing ? "Tạm dừng" : `Phát ${track.title}`}
           >
-            {playing ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
+            <MorphPlayPauseIcon playing={playing} size={17} />
           </button>
 
           <div className="nk-radio-now-info">
@@ -976,7 +1077,10 @@ export function RadioPlaylistPanel({
           role="tab"
           aria-selected={tab === "horror"}
           className={`nk-seg-tab${tab === "horror" ? " is-active" : ""}`}
-          onClick={() => setTab("horror")}
+          onClick={() => {
+            setTab("horror");
+            onTabChange?.("horror");
+          }}
         >
           Kinh dị 5 miền
         </button>
@@ -985,7 +1089,10 @@ export function RadioPlaylistPanel({
           role="tab"
           aria-selected={tab === "episodes"}
           className={`nk-seg-tab${tab === "episodes" ? " is-active" : ""}`}
-          onClick={() => setTab("episodes")}
+          onClick={() => {
+            setTab("episodes");
+            onTabChange?.("episodes");
+          }}
         >
           8 tập Radio
         </button>
@@ -994,7 +1101,10 @@ export function RadioPlaylistPanel({
           role="tab"
           aria-selected={tab === "voices"}
           className={`nk-seg-tab${tab === "voices" ? " is-active" : ""}`}
-          onClick={() => setTab("voices")}
+          onClick={() => {
+            setTab("voices");
+            onTabChange?.("voices");
+          }}
         >
           12 giọng Việt
         </button>
@@ -1018,14 +1128,20 @@ interface RadioMiniDockProps {
   open: boolean;
   activeTab: RadioStudioTab;
   selectedVoiceId: NarratorVoiceId;
+  controlledTrack?: ActiveTrackState | null;
+  initialAutoPlay?: boolean;
+  initialSeekSec?: number;
   placement?: "desktop" | "mobile-map" | "mobile-view";
   dockCollapsed?: boolean;
   onChangeVoice: (voiceId: NarratorVoiceId) => void;
   onToggleOpen: () => void;
   onChangeTab: (tab: RadioStudioTab) => void;
   onClose: () => void;
+  onDismiss?: () => void;
   onJumpToProvince?: (provinceCode: string) => void;
   onPlayingChange?: (playing: boolean) => void;
+  onTrackChange?: (track: ActiveTrackState) => void;
+  onProgressTime?: (currentTimeSec: number) => void;
 }
 
 /**
@@ -1036,32 +1152,75 @@ export function RadioMiniDock({
   open,
   activeTab,
   selectedVoiceId,
+  controlledTrack = null,
+  initialAutoPlay = false,
+  initialSeekSec = 0,
   placement = "desktop",
   dockCollapsed = false,
   onChangeVoice,
   onToggleOpen,
   onChangeTab,
   onClose,
+  onDismiss,
   onJumpToProvince,
   onPlayingChange,
+  onTrackChange,
+  onProgressTime,
 }: RadioMiniDockProps) {
-  const [track, setTrack] = useState<ActiveTrackState>(() =>
-    horrorToTrack(WSP_HORROR_EPISODES[0], selectedVoiceId),
+  const [track, setTrack] = useState<ActiveTrackState>(
+    () => controlledTrack ?? horrorToTrack(WSP_HORROR_EPISODES[0], selectedVoiceId),
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadedUrlRef = useRef<string>("");
   const playSeqRef = useRef<number>(0);
   const pendingSeekRatioRef = useRef<number | null>(null);
+  const pendingSeekSecRef = useRef<number | null>(initialSeekSec > 0.2 ? initialSeekSec : null);
+  const handoffAppliedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(initialSeekSec > 0.2 ? initialSeekSec : 0);
   const [duration, setDuration] = useState(0);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
-  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
 
   useEffect(() => {
     onPlayingChange?.(playing);
   }, [playing, onPlayingChange]);
+
+  useEffect(() => {
+    if (!controlledTrack) return;
+    setTrack((prev) =>
+      prev.id === controlledTrack.id && prev.audioUrl === controlledTrack.audioUrl
+        ? prev
+        : controlledTrack,
+    );
+  }, [controlledTrack]);
+
+  // Nếu được handoff khi đang phát từ Reader hoặc Radio modal, tự nối phát tiếp mượt mà
+  useEffect(() => {
+    if (handoffAppliedRef.current) return;
+    handoffAppliedRef.current = true;
+    const el = audioRef.current;
+    if (!el || !initialAutoPlay || !controlledTrack) return;
+    loadedUrlRef.current = controlledTrack.audioUrl;
+    el.src = controlledTrack.audioUrl;
+    pendingSeekSecRef.current = initialSeekSec > 0.2 ? initialSeekSec : null;
+    if (initialSeekSec > 0.2) {
+      setCurrentTime(initialSeekSec);
+    }
+    pauseOtherAudioElements(el);
+    const seq = ++playSeqRef.current;
+    void el
+      .play()
+      .then(() => {
+        if (seq === playSeqRef.current) {
+          setPlaying(true);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        // Bỏ qua nếu trình duyệt chặn autoplay ngoài gesture; người dùng vẫn thấy dock sẵn sàng
+      });
+  }, [initialAutoPlay, initialSeekSec, controlledTrack]);
 
   // Đồng bộ nhãn giọng đọc & đường dẫn khi người dùng đổi giọng từ trang đọc truyện
   useEffect(() => {
@@ -1124,6 +1283,7 @@ export function RadioMiniDock({
 
       const seq = ++playSeqRef.current;
       setTrack(nextTrack);
+      onTrackChange?.(nextTrack);
       setCurrentTime(0);
       setDuration(0);
       setLoading(true);
@@ -1147,7 +1307,7 @@ export function RadioMiniDock({
         setAudioNotice("Không thể phát tệp âm thanh lúc này.");
       }
     },
-    [track.id],
+    [track.id, onTrackChange],
   );
 
   const handleVoiceSwitch = (nextVoiceId: NarratorVoiceId) => {
@@ -1170,6 +1330,18 @@ export function RadioMiniDock({
     if (el && Number.isFinite(next)) el.currentTime = next;
   };
 
+  const handleDismiss = () => {
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
+    setPlaying(false);
+    setLoading(false);
+    onPlayingChange?.(false);
+    onDismiss?.();
+  };
+
   const activeVoiceOption = getNarratorVoiceOption(selectedVoiceId);
 
   return (
@@ -1185,7 +1357,12 @@ export function RadioMiniDock({
         onCanPlay={(e) => {
           setLoading(false);
           const nextDur = e.currentTarget.duration || 0;
-          if (pendingSeekRatioRef.current !== null && nextDur > 1) {
+          if (pendingSeekSecRef.current !== null && nextDur > 1) {
+            const targetSec = Math.min(nextDur - 0.5, pendingSeekSecRef.current);
+            e.currentTarget.currentTime = Math.max(0, targetSec);
+            setCurrentTime(Math.max(0, targetSec));
+            pendingSeekSecRef.current = null;
+          } else if (pendingSeekRatioRef.current !== null && nextDur > 1) {
             const targetSec = Math.min(nextDur - 0.5, pendingSeekRatioRef.current * nextDur);
             e.currentTarget.currentTime = Math.max(0, targetSec);
             setCurrentTime(Math.max(0, targetSec));
@@ -1195,14 +1372,25 @@ export function RadioMiniDock({
         onLoadedMetadata={(e) => {
           const nextDur = e.currentTarget.duration || 0;
           setDuration(nextDur);
-          if (pendingSeekRatioRef.current !== null && nextDur > 1) {
+          if (pendingSeekSecRef.current !== null && nextDur > 1) {
+            const targetSec = Math.min(nextDur - 0.5, pendingSeekSecRef.current);
+            e.currentTarget.currentTime = Math.max(0, targetSec);
+            setCurrentTime(Math.max(0, targetSec));
+            pendingSeekSecRef.current = null;
+          } else if (pendingSeekRatioRef.current !== null && nextDur > 1) {
             const targetSec = Math.min(nextDur - 0.5, pendingSeekRatioRef.current * nextDur);
             e.currentTarget.currentTime = Math.max(0, targetSec);
             setCurrentTime(Math.max(0, targetSec));
             pendingSeekRatioRef.current = null;
           }
         }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const nextTime = e.currentTarget.currentTime;
+          setCurrentTime(nextTime);
+          if (!e.currentTarget.paused) {
+            onProgressTime?.(nextTime);
+          }
+        }}
         onPause={() => {
           setPlaying(false);
           setLoading(false);
@@ -1264,7 +1452,7 @@ export function RadioMiniDock({
                   onClick={() => void playOrToggleTrack(track)}
                   aria-label={playing ? "Tạm dừng" : `Phát ${track.title}`}
                 >
-                  {playing ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
+                  <MorphPlayPauseIcon playing={playing} size={17} />
                 </button>
 
                 <div className="nk-radio-now-info">
@@ -1365,19 +1553,22 @@ export function RadioMiniDock({
           type="button"
           className="nk-radio-mini-play"
           onClick={() => void playOrToggleTrack(track)}
-          aria-label={playing ? "Tạm dừng Radio Đêm Khuya" : "Phát Radio Đêm Khuya"}
+          aria-label={playing ? "Tạm dừng Đài Nghe Kể" : "Phát Đài Nghe Kể"}
         >
-          {playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+          <MorphPlayPauseIcon playing={playing} size={13} />
         </button>
 
         <button
           type="button"
           className="nk-radio-mini-open"
-          onClick={onToggleOpen}
+          onClick={() => {
+            onProgressTime?.(audioRef.current?.currentTime ?? currentTime);
+            onToggleOpen();
+          }}
           aria-expanded={open}
         >
           <span className="nk-radio-mini-text">
-            <strong>{playing ? track.title : "Đài Nghe Kể"}</strong>
+            <strong>{track.title || "Đài Nghe Kể"}</strong>
             <span>
               {loading ? "Đang mở bản thu…" : `Giọng ${activeVoiceOption.label}`}
             </span>
@@ -1390,6 +1581,17 @@ export function RadioMiniDock({
             </span>
           </span>
         </button>
+
+        {onDismiss && (
+          <button
+            type="button"
+            className="nk-radio-mini-close"
+            onClick={handleDismiss}
+            aria-label="Đóng trình phát thu nhỏ"
+          >
+            <CloseIcon size={13} />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -283,10 +283,11 @@
   width: 348px;
   max-width: calc(100vw - 36px);
   z-index: 32;
-  border-radius: var(--chr-radius-lg);
+  border-radius: var(--chr-radius-outer);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: inset 0 1px 0 var(--chr-glass-highlight), var(--chr-shadow-high);
 }
 
 .chr-dock__head {
@@ -1237,6 +1238,18 @@
   align-items: flex-start;
   gap: 10px;
   max-width: calc(100vw - 470px);
+  animation: nk-dock-slide-up 240ms var(--chr-ease-spring) both;
+}
+
+@keyframes nk-dock-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .nk-radio-dock.is-dock-collapsed {
@@ -1249,16 +1262,41 @@
   align-items: center;
   gap: 8px;
   min-height: 46px;
-  padding: 5px 12px 5px 6px;
+  padding: 5px 8px 5px 6px;
   border-radius: var(--chr-radius-pill);
   border: 1px solid var(--chr-glass-border);
-  background: var(--chr-surface);
+  background: var(--chr-glass-bg);
   color: var(--chr-ink);
-  box-shadow: var(--chr-shadow-soft);
+  box-shadow: inset 0 1px 0 var(--chr-glass-highlight), var(--chr-shadow-med);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
   max-width: 100%;
   transition:
     border-color var(--chr-dur-fast) var(--chr-ease-out),
     box-shadow var(--chr-dur-fast) var(--chr-ease-out);
+}
+
+.nk-radio-mini-close {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--chr-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--chr-dur-fast) var(--chr-ease-out),
+    color var(--chr-dur-fast) var(--chr-ease-out);
+}
+
+.nk-radio-mini-close:hover {
+  background: var(--chr-gold-soft);
+  color: var(--chr-ink);
 }
 
 .nk-radio-mini-pill.is-playing,
@@ -1291,7 +1329,9 @@
   border: 0;
   background: transparent;
   padding: 0;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -1302,7 +1342,9 @@
 .nk-radio-mini-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .chr-radio-modal {
@@ -1318,16 +1360,26 @@
 }
 
 .nk-radio-mini-text strong {
+  display: block;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--chr-ink);
   white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+  mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent 100%);
 }
 
 .nk-radio-mini-text span {
+  display: block;
   font-size: 0.68rem;
   color: var(--chr-ink-muted);
   white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+  mask-image: linear-gradient(to right, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 80%, transparent 100%);
 }
 
 .nk-radio-mini-right {
@@ -1354,13 +1406,13 @@
 .nk-radio-popover {
   width: min(440px, calc(100vw - 36px));
   max-height: min(68vh, 540px);
-  border-radius: var(--chr-radius-lg);
+  border-radius: var(--chr-radius-card);
   border: 1px solid var(--chr-border-strong);
   background: var(--chr-glass-bg);
   color: var(--chr-ink);
-  box-shadow: var(--chr-shadow-deep);
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: inset 0 1px 0 var(--chr-glass-highlight), var(--chr-shadow-high);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
   padding: 14px;
   display: flex;
   flex-direction: column;

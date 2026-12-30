@@ -34,6 +34,24 @@ const STAND_TIER_LABEL: Readonly<Record<ArtifactUnlockState["artifact"]["standTi
   jade: "Đế Ngọc Chàm",
 };
 
+type HeritageMaterialId = "son-mai" | "dong-hun" | "gom-men-ngoc" | "giay-do";
+
+const HERITAGE_MATERIAL_LABEL: Readonly<Record<HeritageMaterialId, string>> = {
+  "son-mai": "Sơn mài son trầm",
+  "dong-hun": "Đồng hun",
+  "gom-men-ngoc": "Gốm men ngọc",
+  "giay-do": "Giấy Dó ngà",
+};
+
+export function resolveArtifactMaterial(
+  entry: ArtifactUnlockState,
+  index: number,
+): HeritageMaterialId {
+  if (entry.artifact.standTier === "lacquer") return "son-mai";
+  if (entry.artifact.standTier === "bronze") return index % 2 === 0 ? "dong-hun" : "giay-do";
+  return index % 3 === 0 ? "giay-do" : "gom-men-ngoc";
+}
+
 export function ArtifactCabinetWeb({
   theme,
   stories,
@@ -152,24 +170,52 @@ export function ArtifactCabinetWeb({
       </header>
 
       <ul className="chr-artifacts__grid">
-        {visibleStates.map((item) => (
-          <li key={item.artifact.id}>
-            <button
-              type="button"
-              className={`chr-artifact-card${item.unlocked ? " is-unlocked" : ""}`}
-              data-tier={item.artifact.standTier}
-              onClick={() => setActiveId(item.artifact.id)}
+        {visibleStates.map((item, idx) => {
+          const material = resolveArtifactMaterial(item, idx);
+          const isWide = idx % 3 === 0 && visibleStates.length > 2;
+          const handleTiltMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+            if (!item.unlocked || reducedMotion) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+            e.currentTarget.style.setProperty("--chr-rx", `${(-ny * 5).toFixed(2)}deg`);
+            e.currentTarget.style.setProperty("--chr-ry", `${(nx * 5).toFixed(2)}deg`);
+            e.currentTarget.style.setProperty("--chr-mx", `${((nx + 1) * 50).toFixed(1)}%`);
+            e.currentTarget.style.setProperty("--chr-my", `${((ny + 1) * 50).toFixed(1)}%`);
+          };
+          const handleTiltLeave = (e: React.PointerEvent<HTMLButtonElement>) => {
+            e.currentTarget.style.setProperty("--chr-rx", "0deg");
+            e.currentTarget.style.setProperty("--chr-ry", "0deg");
+          };
+          return (
+            <li
+              key={item.artifact.id}
+              className={`chr-artifact-bento-item${isWide ? " is-wide" : ""}`}
             >
-              <span className="chr-artifact-card__icon" aria-hidden="true">
-                <RegionalSealGlyph provinceCode={item.artifact.provinceCode} size={42} />
-              </span>
-              <span className="chr-artifact-card__title">{item.artifact.title}</span>
-              <span className="chr-artifact-card__rule chr-t-micro">
-                {item.unlocked ? "Đã sưu tầm" : item.artifact.unlockRuleLabel}
-              </span>
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                className={`chr-artifact-card${item.unlocked ? " is-unlocked" : ""}`}
+                data-tier={item.artifact.standTier}
+                data-material={material}
+                onPointerMove={handleTiltMove}
+                onPointerLeave={handleTiltLeave}
+                onClick={() => setActiveId(item.artifact.id)}
+              >
+                <span className="chr-artifact-card__material">
+                  {HERITAGE_MATERIAL_LABEL[material]}
+                </span>
+                <span className="chr-artifact-card__icon" aria-hidden="true">
+                  <RegionalSealGlyph provinceCode={item.artifact.provinceCode} size={42} />
+                </span>
+                <span className="chr-artifact-card__title">{item.artifact.title}</span>
+                <span className="chr-artifact-card__rule chr-t-micro">
+                  {item.unlocked ? "Đã sưu tầm" : item.artifact.unlockRuleLabel}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       {activeEntry && inspectorSceneState && (

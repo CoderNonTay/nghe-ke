@@ -283,6 +283,45 @@ describe("TD-60 Antique 2D Cartography Tokens & Vignettes (@nghe-ke/shared)", ()
     }
   });
 
+  it("buildAntiqueOpenMapTilesLayers({ dimBaseLabels: true }) hạ opacity nhãn nền <= 0.25 và giữ nguyên mặc định khi bỏ qua (TD-69 R2.3)", () => {
+    const labelLayerIds = [
+      "ofm-waterway-label",
+      "ofm-park-label",
+      "ofm-mountain-peak-label",
+      "ofm-road-label-major",
+      "ofm-road-label-minor",
+      "ofm-housenumber-label",
+    ] as const;
+
+    const getOpacity = (layers: readonly Record<string, unknown>[], id: string): number => {
+      const layer = layers.find((l) => l.id === id);
+      const paint = (layer?.paint ?? {}) as Record<string, unknown>;
+      return Number(paint["text-opacity"]);
+    };
+
+    for (const style of ["woodblock", "inkwash", "hybrid"] as const) {
+      for (const mode of ["day", "night"] as const) {
+        const defaultLayers = buildAntiqueOpenMapTilesLayers(style, mode, {
+          includeLabels: true,
+        });
+        expect(getOpacity(defaultLayers, "ofm-road-label-major")).toBe(0.88);
+        expect(getOpacity(defaultLayers, "ofm-road-label-minor")).toBeLessThanOrEqual(0.25);
+        expect(getOpacity(defaultLayers, "ofm-park-label")).toBeLessThanOrEqual(0.25);
+        expect(getOpacity(defaultLayers, "ofm-housenumber-label")).toBeLessThanOrEqual(0.25);
+
+        const dimmedLayers = buildAntiqueOpenMapTilesLayers(style, mode, {
+          includeLabels: true,
+          dimBaseLabels: true,
+        });
+        for (const id of labelLayerIds) {
+          const op = getOpacity(dimmedLayers, id);
+          expect(op, `${style}/${mode} ${id} text-opacity`).toBeGreaterThan(0);
+          expect(op, `${style}/${mode} ${id} text-opacity`).toBeLessThanOrEqual(0.25);
+        }
+      }
+    }
+  });
+
   it("packages/shared/src/retention/places/** không còn chuỗi 'thị xã' hay địa giới cũ sau cải cách 34 tỉnh", () => {
     const placesDir = fileURLToPath(new URL("../src/retention/places", import.meta.url));
     const files = readdirSync(placesDir).filter((f) => f.endsWith(".ts"));

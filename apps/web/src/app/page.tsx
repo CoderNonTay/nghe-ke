@@ -1,7 +1,7 @@
 // biome-ignore lint/correctness/noUnusedImports: Vitest dùng classic JSX transform cần React ở runtime
 import React from "react";
-import { LanternCrestIcon, QuillIcon } from "../components/demo/DemoIcons";
-import { LieuTraiLanding } from "../components/landing/LieuTraiLanding";
+import { LanternCrestSvg, QuillSvg } from "../components/landing/LandingIcons";
+import { NgheKeLanding } from "../components/landing/NgheKeLanding";
 import { readPublicForms } from "../lib/public-forms";
 import "./landing.css";
 
@@ -12,18 +12,18 @@ function FormLink({
 }: {
   href: string | null;
   label: string;
-  variant: "cinnabar" | "jade";
+  variant: "son" | "jade";
 }) {
   if (!href) {
     return (
-      <p className="lt-dossier-status" role="status">
+      <p className="nk-dossier-status" role="status">
         Biểu mẫu sắp mở — bạn quay lại sau ít hôm nhé.
       </p>
     );
   }
   return (
     <a
-      className={variant === "jade" ? "lt-dossier-btn-jade" : "lt-dossier-btn-cinnabar"}
+      className={variant === "jade" ? "nk-dossier-btn is-jade" : "nk-dossier-btn is-son"}
       href={href}
       rel="noopener noreferrer"
       target="_blank"
@@ -50,46 +50,46 @@ export default function LandingPage() {
   const forms = readPublicForms();
 
   const dossierSection = (
-    <div className="lt-dossier-grid">
-      <article className="lt-dossier-card lt-dossier-dark" id="waitlist">
-        <div className="lt-dossier-head">
-          <span aria-hidden="true" className="lt-dossier-icon-dark">
-            <LanternCrestIcon size={20} />
+    <div className="nk-dossier-grid">
+      <article className="nk-dossier-card is-waitlist" id="waitlist">
+        <div className="nk-dossier-head">
+          <span aria-hidden="true" className="nk-dossier-icon is-son">
+            <LanternCrestSvg size={20} />
           </span>
           <div>
-            <p className="lt-dossier-kicker-dark">SỔ CHỜ KHAI ẤN</p>
+            <p className="nk-dossier-kicker">SỔ CHỜ KHAI ẤN</p>
             <h2>Báo cho tôi khi app ra mắt</h2>
           </div>
         </div>
-        <p className="lt-dossier-body-dark">
+        <p className="nk-dossier-body">
           Để lại một email hoặc số Zalo, Nghe Kể sẽ báo bạn ngay khi ứng dụng chính thức lên App
           Store và Google Play.
         </p>
-        <div className="lt-dossier-foot">
-          <FormLink href={forms.waitlistUrl} label="Để lại liên hệ" variant="cinnabar" />
-          <p className="lt-dossier-fineprint-dark">
+        <div className="nk-dossier-foot">
+          <FormLink href={forms.waitlistUrl} label="Để lại liên hệ" variant="son" />
+          <p className="nk-dossier-fineprint">
             Liên hệ này chỉ dùng để báo tin ra mắt. <DeletionNote contactEmail={forms.contactEmail} />
           </p>
         </div>
       </article>
 
-      <article className="lt-dossier-card lt-dossier-paper">
-        <div className="lt-dossier-head">
-          <span aria-hidden="true" className="lt-dossier-icon-paper">
-            <QuillIcon size={19} />
+      <article className="nk-dossier-card is-community" id="hoi-ong-ba">
+        <div className="nk-dossier-head">
+          <span aria-hidden="true" className="nk-dossier-icon is-jade">
+            <QuillSvg size={19} />
           </span>
           <div>
-            <p className="lt-dossier-kicker-paper">CHIẾN DỊCH CỘNG ĐỒNG</p>
+            <p className="nk-dossier-kicker is-jade">CHIẾN DỊCH CỘNG ĐỒNG</p>
             <h2>Gửi câu chuyện nơi bạn sống</h2>
           </div>
         </div>
-        <p className="lt-dossier-body-paper">
+        <p className="nk-dossier-body">
           Chiến dịch &ldquo;Hỏi ông bà một chuyện&rdquo;: hỏi ông bà, cha mẹ một giai thoại về vùng
           đất mình sống theo 5 câu hỏi gợi ý, rồi gửi về cho ban biên tập.
         </p>
-        <div className="lt-dossier-foot">
+        <div className="nk-dossier-foot">
           <FormLink href={forms.storyUrl} label="Mở biểu mẫu gửi chuyện" variant="jade" />
-          <p className="lt-dossier-fineprint-paper">
+          <p className="nk-dossier-fineprint">
             Chuyện bạn gửi là nguyên liệu để ban biên tập viết lại, không đăng nguyên văn; chuyện
             được chọn sẽ ghi tên người gửi. Đừng ghi số nhà, số điện thoại hay tên thật của người
             đang sống. <DeletionNote contactEmail={forms.contactEmail} />
@@ -99,5 +99,5 @@ export default function LandingPage() {
     </div>
   );
 
-  return <LieuTraiLanding dossierSection={dossierSection} />;
+  return <NgheKeLanding dossierSection={dossierSection} />;
 }

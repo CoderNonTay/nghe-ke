@@ -28,6 +28,7 @@ import type { PocketStoryRecord } from "../../offline/pocket-repo";
 import {
   HAIRLINE_WIDTH,
   LT_AUDIO_ENABLED,
+  MINI_DOCK_CLEARANCE_PX,
   RADII,
   SURFACE_LAYERS,
 } from "../../theme/design-system";
@@ -172,7 +173,10 @@ export function PocketScreen({
   const [internalNotebookOpen, setInternalNotebookOpen] = useState(false);
 
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
-  const scrollPaddingBottom = hasMiniAudioDock ? 116 : 40;
+  const scrollPaddingBottom =
+    40 + (section === "pocket" && hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0);
+  const readerScrollPaddingBottom =
+    40 + (hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0);
   const readerThemeSpec = useMemo(
     () => ({
       background: colors.background,
@@ -628,7 +632,7 @@ export function PocketScreen({
             <ScrollView
               contentContainerStyle={[
                 styles.readerContent,
-                { paddingBottom: scrollPaddingBottom },
+                { paddingBottom: readerScrollPaddingBottom },
               ]}
               onScroll={(event) => {
                 const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;

@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { ELEVATION, HAIRLINE_WIDTH, RADII } from "../theme/design-system";
+import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../theme/design-system";
 import {
   computeRubberBandOffset,
   computeSheetDetentOffsets,
@@ -77,6 +77,7 @@ export function SpringBottomSheet({
   const isCollapsed = activeDetent === "collapsed";
 
   const palette = styleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
+  const layers = SURFACE_LAYERS[styleMode];
 
   const hasAnimated = typeof Animated?.Value === "function";
   const translateY = useRef(hasAnimated ? new Animated.Value(offsets[activeDetent]) : null);
@@ -231,11 +232,13 @@ export function SpringBottomSheet({
       pointerEvents="box-none"
       style={[
         styles.sheetContainer,
-        ELEVATION.sheet,
+        ELEVATION.high,
         {
           bottom: bottomOffset,
           height: sheetHeight,
-          backgroundColor: palette.surface,
+          backgroundColor: layers.surfaceGlass,
+          borderTopWidth: HAIRLINE_WIDTH,
+          borderTopColor: layers.specularTop,
           transform: [{ translateY: translateY.current ?? offsets[activeDetent] }],
         },
       ]}

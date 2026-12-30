@@ -95,6 +95,7 @@ import {
 import { Passport34View } from "../src/components/chronicle/Passport34View";
 import { ProvinceGazetteerDrawer } from "../src/components/chronicle/ProvinceGazetteerDrawer";
 import { StoryDiscoveryDock } from "../src/components/chronicle/StoryDiscoveryDock";
+import { RadioMiniDock } from "../src/components/demo/RadioAudioPlayer";
 import {
   CHRONICLE_THREE_CUSTOM_LAYER_ID,
   CHRONICLE_THREE_LANDMARKS,
@@ -1038,8 +1039,22 @@ describe("Web /demo Chronicle Rebuild (Dư Địa Chí Đêm Sương)", () => {
     expect(html).not.toContain("Chuyển 3D 40°");
     expect(html).not.toContain("Bật góc nghiêng 3D");
 
-    expect(html).toContain("Đài Nghe Kể");
-    expect(html).toContain("5 giọng");
+    expect(html).toContain('data-mini-dock="false"');
+    expect(html).not.toContain("nk-radio-mini-pill");
+    const activeDockHtml = renderToStaticMarkup(
+      React.createElement(RadioMiniDock, {
+        open: false,
+        activeTab: "horror",
+        selectedVoiceId: "bac-nam",
+        onChangeVoice: () => {},
+        onToggleOpen: () => {},
+        onChangeTab: () => {},
+        onClose: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(activeDockHtml).toContain("Đài Nghe Kể");
+    expect(activeDockHtml).toContain("5 giọng");
     expect(html).not.toContain("Bản đồ vector nội bộ");
     expect(html).not.toMatch(/\/art\/[^"'\s]+\.webp|<img\b/i);
     expect(html).not.toMatch(/Xu Vàng|Ngọc Kể|63 tỉnh|quận\/huyện|\bVIP\b|FUZZY_ZONE|HTTP 403/i);

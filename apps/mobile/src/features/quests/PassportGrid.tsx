@@ -7,13 +7,21 @@ import {
   VIETNAM_PROVINCES,
 } from "@nghe-ke/shared";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { Medallion3D, type MedallionStatus } from "../../components/Medallion3D";
-import { RegionalSealSvg } from "../../components/RegionalSealSvg";
+import { RegionalSealGlyph, RegionalSealSvg } from "../../components/RegionalSealSvg";
 import { TactilePressable } from "../../components/TactilePressable";
-import { ProvinceGazetteerSheet } from "../gazetteer/ProvinceGazetteerSheet";
-import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import {
+  ELEVATION,
+  HAIRLINE_WIDTH,
+  MINI_DOCK_CLEARANCE_PX,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
+import { useOptionalAudioPlayer } from "../audio";
+import { ProvinceGazetteerSheet } from "../gazetteer/ProvinceGazetteerSheet";
 
 /** Tổng số tỉnh/thành hợp lệ tại Việt Nam (34 tỉnh/thành, không còn cấp huyện — AGENTS.md Quy tắc 7). */
 export const PASSPORT_TOTAL_PROVINCES = VIETNAM_PROVINCES.length;
@@ -161,6 +169,8 @@ export function PassportGrid({
 }: PassportGridProps) {
   const { colors, typography, isDark, mode } = useTheme();
   const layers = SURFACE_LAYERS[mode];
+  const audioPlayer = useOptionalAudioPlayer();
+  const hasMiniAudioDock = Boolean(audioPlayer?.activeTrack);
   const [regionFilter, setRegionFilter] = useState<PassportRegionFilter>("all");
   const [inspectedCell, setInspectedCell] = useState<PassportCellItem | null>(null);
   const [internalGazetteerCell, setInternalGazetteerCell] = useState<PassportCellItem | null>(null);
@@ -297,22 +307,87 @@ export function PassportGrid({
     );
   };
 
+  const fanOutSeals = useMemo(() => {
+    const illuminatedCodes = resolvedSummary.illuminatedProvinces;
+    const defaults = ["01", "46", "79"];
+    const picked: Array<{ readonly code: string; readonly lit: boolean }> = [];
+    for (const code of illuminatedCodes) {
+      if (picked.length < 3 && !picked.some((p) => p.code === code)) {
+        picked.push({ code, lit: true });
+      }
+    }
+    for (const code of defaults) {
+      if (picked.length < 3 && !picked.some((p) => p.code === code)) {
+        picked.push({ code, lit: illuminatedCodes.includes(code) });
+      }
+    }
+    // Đặt ấn nổi bật ở vị trí giữa (index 1)
+    if (picked.length === 3) {
+      return [picked[1], picked[0], picked[2]] as const;
+    }
+    return picked;
+  }, [resolvedSummary.illuminatedProvinces]);
+
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingBottom: hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0 },
+      ]}
+    >
       <View style={[styles.headerBlock, { borderBottomColor: layers.hairline }]}>
-        <Text
-          style={[
-            typography.heading,
-            styles.tabularText,
-            { color: colors.textPrimary },
-          ]}
-        >
-          {resolvedSummary.illuminatedCount}/{grid.total} tỉnh sáng đèn ·{" "}
-          {resolvedSummary.fieldStampedCount} thực địa
-        </Text>
-        <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
-          15 Bắc · 11 Trung · 8 Nam
-        </Text>
+        <View style={styles.headerTopWithFan}>
+          <View style={styles.headerTitleCol}>
+            <Text
+              style={[
+                typography.heading,
+                styles.tabularText,
+                { color: colors.textPrimary },
+              ]}
+            >
+              {resolvedSummary.illuminatedCount}/{grid.total} tỉnh sáng đèn ·{" "}
+              {resolvedSummary.fieldStampedCount} thực địa
+            </Text>
+            <Text style={[typography.caption, styles.tabularText, { color: colors.textMuted }]}>
+              15 Bắc · 11 Trung · 8 Nam
+            </Text>
+          </View>
+
+          {/* Cụm 3 Ấn Triện xòe quạt (fan-out) đại diện 3 miền */}
+          <View accessibilityLabel="Cụm 3 ấn triện hộ chiếu 3 miền" style={styles.fanOutStage}>
+            {fanOutSeals.map((item, idx) => {
+              const isCenter = idx === 1;
+              const isLeft = idx === 0;
+              const sealTone = item.lit
+                ? resolvedSummary.fieldStampedProvinces.includes(item.code)
+                  ? sealColor
+                  : colors.primaryAccessible
+                : colors.textMuted;
+              return (
+                <View
+                  key={`fan-seal-${item.code}`}
+                  style={[
+                    styles.fanSealCard,
+                    isCenter ? ELEVATION.med : ELEVATION.low,
+                    {
+                      backgroundColor: colors.surface,
+                      opacity: item.lit ? 1 : 0.6,
+                      zIndex: isCenter ? 3 : 1,
+                      transform: [
+                        { translateX: isLeft ? -14 : isCenter ? 0 : 14 },
+                        { translateY: isCenter ? -3 : 3 },
+                        { rotate: isLeft ? "-11deg" : isCenter ? "0deg" : "11deg" },
+                        { scale: isCenter ? 1.06 : 0.94 },
+                      ],
+                    },
+                  ]}
+                >
+                  <RegionalSealGlyph color={sealTone} provinceCode={item.code} size={24} />
+                </View>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={[styles.progressTrack, { backgroundColor: layers.hairline }]}>
           <View
@@ -331,10 +406,9 @@ export function PassportGrid({
         </Text>
       </View>
 
-      <ScrollView
+      <EdgeFadeScrollView
         contentContainerStyle={styles.regionRow}
-        horizontal
-        showsHorizontalScrollIndicator={false}
+        fadeColor={colors.background}
       >
         {PASSPORT_REGION_FILTERS.map((opt) => {
           const active = regionFilter === opt.id;
@@ -364,7 +438,7 @@ export function PassportGrid({
             </TactilePressable>
           );
         })}
-      </ScrollView>
+      </EdgeFadeScrollView>
 
       {regionFilter === "all" ? (
         <View style={styles.groupedSections}>
@@ -581,6 +655,32 @@ const styles = StyleSheet.create({
     borderBottomWidth: HAIRLINE_WIDTH,
     paddingBottom: 14,
     gap: 6,
+  },
+  headerTopWithFan: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  headerTitleCol: {
+    flex: 1,
+    gap: 3,
+  },
+  fanOutStage: {
+    width: 82,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  fanSealCard: {
+    position: "absolute",
+    width: 38,
+    height: 38,
+    borderRadius: RADII.badge,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
   },
   summaryCopy: {
     flex: 1,

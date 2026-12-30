@@ -4,16 +4,13 @@ import type { FeedStory, MapLayerVisibility, StoryCategory } from "@nghe-ke/shar
 // biome-ignore lint/style/useImportType: Vitest dùng classic JSX transform cần React ở runtime
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
-  BrushIcon,
   ChevronUpIcon,
   HeadphonesIcon,
-  LtTabFeedIcon,
-  LtTabMapIcon,
-  LtTabPocketIcon,
-  LtTabProfileIcon,
   MapPinIcon,
   SearchIcon,
 } from "../demo/DemoIcons";
+import { MorphTabGlyph } from "./MorphIcon";
+import { useEdgeFadeScroll } from "./useEdgeFadeScroll";
 import { CATEGORY_META } from "../demo/demo-data";
 import {
   LT_AUDIO_ENABLED,
@@ -68,16 +65,6 @@ function nextMobileDetent(current: MobileSheetDetent): MobileSheetDetent {
   if (current === "half") return "full";
   return "collapsed";
 }
-
-const MOBILE_TAB_ICONS: Readonly<
-  Record<ChronicleTab, (props: { size?: number }) => React.ReactElement>
-> = {
-  map: LtTabMapIcon,
-  feed: LtTabFeedIcon,
-  compose: BrushIcon,
-  passport: LtTabPocketIcon,
-  profile: LtTabProfileIcon,
-};
 
 interface DragSample {
   readonly t: number;
@@ -172,6 +159,9 @@ export function MobileMapHud({
   const sheetRef = useRef<HTMLElement | null>(null);
   const headRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const catEdgeFade = useEdgeFadeScroll<HTMLFieldSetElement>();
+  const sheetChipsEdgeFade = useEdgeFadeScroll<HTMLDivElement>();
+  const deckEdgeFade = useEdgeFadeScroll<HTMLDivElement>();
 
   const detentRef = useRef<MobileSheetDetent>(detent);
   const hiddenRef = useRef(hidden);
@@ -440,7 +430,13 @@ export function MobileMapHud({
           </button>
         </div>
 
-        <fieldset className="chr-mobile-cat-row" aria-label="Lọc thể loại truyện">
+        <fieldset
+          ref={catEdgeFade.ref}
+          className="chr-mobile-cat-row"
+          style={catEdgeFade.style}
+          onScroll={catEdgeFade.onScroll}
+          aria-label="Lọc thể loại truyện"
+        >
           {MOBILE_CATEGORY_CHIPS.map((chip) => (
             <button
               key={chip.id}
@@ -490,7 +486,12 @@ export function MobileMapHud({
           )}
 
           {/* Băng chip thành phố & 5 Cung Đường Đèn Lồng */}
-          <div className="chr-mobile-sheet__chips">
+          <div
+            ref={sheetChipsEdgeFade.ref}
+            className="chr-mobile-sheet__chips"
+            style={sheetChipsEdgeFade.style}
+            onScroll={sheetChipsEdgeFade.onScroll}
+          >
             {CHRONICLE_CITY_PRESETS.slice(0, 5).map((city) => (
               <button
                 key={city.id}
@@ -542,7 +543,12 @@ export function MobileMapHud({
           {loadingFeed && storyRows.length === 0 ? (
             <p className="chr-t-body chr-mobile-sheet__empty">Đang tìm câu chuyện quanh đây…</p>
           ) : (
-            <div className="chr-mobile-deck">
+            <div
+              ref={deckEdgeFade.ref}
+              className="chr-mobile-deck"
+              style={deckEdgeFade.style}
+              onScroll={deckEdgeFade.onScroll}
+            >
               {storyRows.map(({ story, distanceKm }) => {
                 const isUnlocked = story.viewer.unlock_state !== "LOCKED";
                 const isActive = selectedStoryId === story.id;
@@ -603,7 +609,6 @@ export function MobileTabBar({ activeTab, tabDots, onSelectTab }: MobileTabBarPr
   return (
     <nav className="chr-tabbar" aria-label="Điều hướng 5 tab chính Nghe Kể">
       {CHRONICLE_TAB_ORDER.map((tab) => {
-        const Icon = MOBILE_TAB_ICONS[tab];
         const isActive = activeTab === tab;
         const hasDot = Boolean(tabDots[tab]);
         return (
@@ -616,7 +621,7 @@ export function MobileTabBar({ activeTab, tabDots, onSelectTab }: MobileTabBarPr
             onClick={() => onSelectTab(tab)}
           >
             <span className="chr-tabbar__icon">
-              <Icon size={20} />
+              <MorphTabGlyph tab={tab} active={isActive} size={20} />
               {hasDot && <span className="chr-tabbar__dot" aria-hidden="true" />}
             </span>
             <span className="chr-tabbar__label chr-t-micro">{CHRONICLE_TAB_LABELS[tab]}</span>

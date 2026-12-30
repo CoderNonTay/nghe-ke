@@ -7,10 +7,12 @@ import {
   type StoryCategory,
 } from "@nghe-ke/shared";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { RegionalSealGlyph } from "../../components/RegionalSealSvg";
 import { TactilePressable } from "../../components/TactilePressable";
 import type { ApiClient } from "../../lib/api-client";
-import { HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
+import { ELEVATION, HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
+import { THEME_TOKENS } from "../../theme/tokens";
 import { buildMobileAudioStreamUrl, useOptionalAudioPlayer } from "../audio";
 import { BookmarkButton } from "../social/BookmarkButton";
 import { FollowButton } from "../social/FollowButton";
@@ -194,7 +196,27 @@ export function StoryFeedCard({
     .join(" · ");
 
   return (
-    <View style={[styles.entry, { borderBottomColor: colors.border }]}>
+    <View
+      style={[
+        isHeroSpotlight
+          ? [
+              styles.heroCoverCard,
+              ELEVATION.med,
+              { backgroundColor: colors.surface },
+            ]
+          : [styles.entry, { borderBottomColor: colors.border }],
+      ]}
+    >
+      {isHeroSpotlight ? (
+        <View pointerEvents="none" style={styles.heroWoodblockMotif}>
+          <RegionalSealGlyph
+            color={colors.primaryAccessible}
+            provinceCode={story.province_code}
+            size={120}
+          />
+        </View>
+      ) : null}
+
       {/* Dòng 1: metadata nối dấu · + tối đa 1 pill trạng thái */}
       <View style={styles.topLine}>
         <Text
@@ -213,7 +235,7 @@ export function StoryFeedCard({
         </View>
       </View>
 
-      {/* Thân bài: tiêu đề Serif + 2 dòng đọc thử */}
+      {/* Thân bài: tiêu đề Serif lớn (28px trên Cover Card) + trích dẫn thoáng */}
       <Pressable
         accessibilityLabel={`Đọc thử truyện ${story.title}`}
         accessibilityRole="button"
@@ -222,16 +244,21 @@ export function StoryFeedCard({
       >
         <Text
           style={[
-            isHeroSpotlight ? typography.storyTitle : typography.heading,
-            { color: colors.textPrimary },
+            isHeroSpotlight
+              ? [styles.heroCoverTitle, { color: colors.textPrimary }]
+              : [typography.heading, { color: colors.textPrimary }],
           ]}
         >
           {story.title}
         </Text>
 
         <Text
-          numberOfLines={2}
-          style={[typography.body, { color: colors.textMuted }]}
+          numberOfLines={isHeroSpotlight ? 3 : 2}
+          style={[
+            typography.body,
+            isHeroSpotlight ? styles.heroExcerpt : null,
+            { color: colors.textMuted },
+          ]}
         >
           {getFeedStoryPreviewText(story)}
         </Text>
@@ -362,6 +389,32 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     borderBottomWidth: HAIRLINE_WIDTH,
     gap: 10,
+  },
+  heroCoverCard: {
+    position: "relative",
+    overflow: "hidden",
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    borderRadius: RADII.outer,
+    borderCurve: "continuous",
+    paddingHorizontal: 22,
+    paddingVertical: 22,
+    gap: 12,
+  },
+  heroWoodblockMotif: {
+    position: "absolute",
+    right: -12,
+    bottom: -10,
+    opacity: 0.08,
+  },
+  heroCoverTitle: {
+    fontFamily: THEME_TOKENS.fonts.serifBold,
+    fontSize: 28,
+    lineHeight: 36,
+  },
+  heroExcerpt: {
+    lineHeight: 24,
   },
   topLine: {
     flexDirection: "row",

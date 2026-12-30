@@ -105,3 +105,37 @@ Gọn còn **4 khối thẳng hàng** (không thẻ lồng thẻ):
 - **Tủ Hiện Vật 3D:** Bỏ thẻ lồng hộp rỗng + progress bar + pill rối mắt. Lưới **2 cột tối giản**: hình hiện vật lớn ở trên + tên hiện vật + 1 dòng điều kiện ngắn ở dưới.
 - **Hộ Chiếu 34 & Hồ Sơ:** Rút gọn đoạn giải thích lặp lại thành tối đa 1 dòng ngắn; đổi hết `20đ Đốm Lửa` → `20 Đốm Lửa`; không còn thẻ lồng thẻ; debug IP ẩn sau **chạm 5 lần số phiên bản** trong Hồ Sơ.
 - Số `X/34` đồng nhất tuyệt đối giữa Túi Ký Ức, Hộ Chiếu và Hồ Sơ.
+
+---
+
+## E. Hệ thống Chiều sâu & Xúc giác (TD-69)
+
+> Áp dụng đồng bộ cho `apps/mobile`, `apps/web` (`/demo`), và trang Landing `/`. Mọi chuyển động bắt buộc tôn trọng `prefers-reduced-motion`.
+
+### 1. Bóng đổ 3 tầng ấm (Layered Warm Elevation)
+Dùng sắc nâu mực ấm `rgba(30, 25, 21, α)` ở chế độ Giấy Dó (không dùng bóng đen lạnh hay xám slate):
+- **Thấp (`--shadow-low` / `--chr-shadow-low`)**: `0 1px 2px rgba(30, 25, 21, 0.05), 0 4px 12px -4px rgba(30, 25, 21, 0.08)` (Đêm Phố Cổ: `0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -4px rgba(0, 0, 0, 0.28)`). Dùng cho chip nổi, pill, card thường.
+- **Trung (`--shadow-med` / `--chr-shadow-med`)**: `0 2px 4px rgba(30, 25, 21, 0.05), 0 12px 28px -8px rgba(30, 25, 21, 0.12)` (Đêm Phố Cổ: `0 2px 6px rgba(0, 0, 0, 0.44), 0 12px 28px -8px rgba(0, 0, 0, 0.40)`). Dùng cho Header nổi, Bento card, Editorial Cover Card, MiniDock.
+- **Cao (`--shadow-high` / `--chr-shadow-high`)**: `0 4px 8px rgba(30, 25, 21, 0.06), 0 20px 44px -12px rgba(30, 25, 21, 0.18)` (Đêm Phố Cổ: `0 6px 12px rgba(0, 0, 0, 0.52), 0 20px 44px -12px rgba(0, 0, 0, 0.56)`). Dùng cho Drawer/Modal, Sheet, Popover chọn giọng.
+
+### 2. Bề mặt Giấy Bồi Kính Mờ & Specular Top Highlight
+Các bề mặt nổi trên Bản Đồ (thanh tìm kiếm, khay đáy, MiniDock, popover chọn giọng) và Header nổi dùng nền bán trong suốt kết hợp làm mờ nền và viền sáng mép trên:
+- **Giấy Dó (`day`)**: `rgba(253, 251, 247, 0.84)` + `backdrop-filter: blur(20px)` + viền sáng mép trên `inset 0 1px 0 rgba(255, 255, 255, 0.75)`.
+- **Đêm Phố Cổ (`night`)**: `rgba(29, 24, 21, 0.84)` + `backdrop-filter: blur(20px)` + viền sáng mép trên `inset 0 1px 0 rgba(255, 240, 220, 0.08)`.
+
+### 3. Bán kính Bo Góc Đồng Tâm (`Concentric Radii`)
+Giữ tỉ lệ `R_inner ≈ R_outer - padding` xuyên suốt các lớp vỏ:
+`28px` (khung/page/sheet ngoài) > `20px` (card/container) > `14px` (element bên trong) > `10px` (badge/tag/nút nhỏ).
+
+### 4. Biểu tượng biến hình 2 lớp (`MorphIcon`) & Mờ mép cuộn ngang (`Edge Fade`)
+- **`MorphIcon` (`Regular ↔ Solid`)**: Chứa 2 lớp SVG chồng nhau (`regular` nét mảnh và `solid` tô đặc). Khi chuyển trạng thái, lớp cũ thu nhỏ + mờ (`scale(0.35) blur(2px) opacity(0)`) và lớp mới bung ra theo đường cong lò xo `260ms cubic-bezier(0.34, 1.56, 0.64, 1)`, tự tắt sang chuyển tức thì khi `prefers-reduced-motion: reduce`. Áp dụng bắt buộc cho 5 icon điều hướng đáy, nút Play/Pause và 3 nút cảm xúc (`Cuốn hút`, `Hoài niệm`, `Rợn gáy`).
+- **Mờ mép cuộn ngang (`20px`)**: Áp dụng `mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent)` cho mọi hàng chip và danh sách trượt ngang; tự tắt fade ở mép đã cuộn chạm kịch (`atStart` / `atEnd`).
+
+### 5. Bento Chất liệu Di sản, Hộ Chiếu Fan-Out & Editorial Cover Card
+- **Tủ Hiện Vật 3D**: Lưới Bento bất đối xứng ánh xạ 4 sắc thái chất liệu di sản Việt siêu nhẹ (*Sơn Mài son trầm*, *Đồng Hun ánh đồng ấm*, *Gốm Men Ngọc nhạt*, *Giấy Dó ngà*); hiện vật đã mở có nghiêng 3D nhẹ (`±5deg`) và vệt sáng lướt khi hover/chạm (tắt khi `prefers-reduced-motion`).
+- **Hộ Chiếu 34 Tỉnh**: Phần đầu tổng quan có cụm 3 Ấn Triện xòe quạt (`fan-out`) với độ sâu bóng đổ.
+- **Bảng Tin (`Feed`)**: Bài tiêu điểm đầu tiên hiển thị dạng Editorial Cover Card với tiêu đề Serif lớn (`26–30px` Desktop / `22–26px` Mobile), trích dẫn mở đầu thoáng, kèm tiểu họa địa danh/hoa văn mộc bản SVG mờ `opacity: 0.08` ở góc phải (0 thẻ `<img>` / `.webp`), tách biệt với các bài tiếp theo bằng đường kẻ mảnh `1px`.
+
+### 6. Vân Giấy Dó, Ánh Đèn Lồng & Bất Biến Tĩnh Lặng Khi Đọc
+- **Vân Giấy Dó & Khóa 20%**: Phủ lớp vân giấy tĩnh siêu mịn (`opacity: 0.03`) trên nền Giấy Dó và quầng sáng đèn lồng cực mờ phía sau con dấu sáp đỏ `NGHE KỂ` ở màn khóa 20%.
+- **Reader Calm Invariant**: Trình Đọc (`Reader`) giữ nguyên sự tĩnh lặng và thanh lịch như TD-68 — không thêm hiệu ứng nghiêng, rung lắc hay chuyển động gây mỏi mắt lên vùng chữ đang đọc.

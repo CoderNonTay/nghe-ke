@@ -31,6 +31,7 @@ import { Passport34View } from "../src/components/chronicle/Passport34View";
 import { ProvinceGazetteerDrawer } from "../src/components/chronicle/ProvinceGazetteerDrawer";
 import { WaxSealRitualWeb } from "../src/components/chronicle/WaxSealRitualWeb";
 import { LT_AUDIO_ENABLED } from "../src/components/demo/motion/lt-motion";
+import { RadioMiniDock } from "../src/components/demo/RadioAudioPlayer";
 
 const WEB_ROOT = path.resolve(import.meta.dirname, "..");
 const CHRONICLE_DIR = path.join(WEB_ROOT, "src/components/chronicle");
@@ -122,12 +123,14 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
     }
   });
 
-  it("SSR ChronicleWorkspace / DemoPage giữ bản sắc Sơn Mài + Chàm, 34 tỉnh/thành, Hoàng Sa/Trường Sa và bật RadioMiniDock", () => {
+  it("SSR ChronicleWorkspace / DemoPage giữ bản sắc Sơn Mài + Chàm, 34 tỉnh/thành, Hoàng Sa/Trường Sa và ẩn RadioMiniDock lúc idle (R2.1)", () => {
     const workspaceHtml = renderToStaticMarkup(React.createElement(ChronicleWorkspace));
     const demoHtml = renderToStaticMarkup(React.createElement(DemoPage));
 
     for (const html of [workspaceHtml, demoHtml]) {
       expect(html).toContain('data-theme="day"');
+      expect(html).toContain('data-mini-dock="false"');
+      expect(html).not.toContain("nk-radio-mini-pill");
       expect(html).toContain("Bản Đồ");
       expect(html).toContain("Bảng Tin");
       expect(html).toContain("Kể Chuyện");
@@ -137,11 +140,24 @@ describe("TD-59 Black-Box Acceptance — @nghe-ke/web Chronicle (M4)", () => {
       expect(html).toContain("Quần đảo Trường Sa (Việt Nam)");
       expect(html).toContain("Lớp bản đồ");
       expect(html).not.toContain("Chuyển 3D 40°");
-      expect(html).toContain("Đài Nghe Kể");
-      expect(html).toContain("5 giọng");
       expect(html).not.toMatch(/\.webp\b|<img\b|#22c55e|#166534/i);
       expect(html).not.toMatch(/Xu Vàng|Ngọc Kể|\bVIP\b|63 tỉnh|quận\/huyện/i);
     }
+
+    const activeDockHtml = renderToStaticMarkup(
+      React.createElement(RadioMiniDock, {
+        open: false,
+        activeTab: "horror",
+        selectedVoiceId: "bac-nam",
+        onChangeVoice: () => {},
+        onToggleOpen: () => {},
+        onChangeTab: () => {},
+        onClose: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(activeDockHtml).toContain("Đài Nghe Kể");
+    expect(activeDockHtml).toContain("5 giọng");
   });
 
   it("SSR Passport34View, ProvinceGazetteerDrawer (34 tỉnh + Hoàng Sa/Trường Sa) và ArtifactCabinetWeb (12 hiện vật + 3D Inspector)", () => {

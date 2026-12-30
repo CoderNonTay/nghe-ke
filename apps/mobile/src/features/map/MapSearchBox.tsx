@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { TactilePressable } from "../../components/TactilePressable";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { ELEVATION, HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
@@ -97,7 +98,17 @@ export function MapSearchResultsDropdown({
 
   if (showQuickPopular) {
     return (
-      <View style={[styles.dropdown, ELEVATION.floating, { backgroundColor: palette.surface }]}>
+      <View
+        style={[
+          styles.dropdown,
+          ELEVATION.high,
+          {
+            backgroundColor: layers.surfaceGlass,
+            borderTopWidth: HAIRLINE_WIDTH,
+            borderTopColor: layers.specularTop,
+          },
+        ]}
+      >
         <View style={styles.quickHeader}>
           <Text style={[TYPOGRAPHY.caption, { color: palette.textMuted }]}>
             Gợi ý địa danh nổi tiếng
@@ -127,14 +138,23 @@ export function MapSearchResultsDropdown({
   }
 
   return (
-    <View style={[styles.dropdown, ELEVATION.floating, { backgroundColor: palette.surface }]}>
+    <View
+      style={[
+        styles.dropdown,
+        ELEVATION.high,
+        {
+          backgroundColor: layers.surfaceGlass,
+          borderTopWidth: HAIRLINE_WIDTH,
+          borderTopColor: layers.specularTop,
+        },
+      ]}
+    >
       {results.length > 0 || kindFilter !== "ALL" ? (
         <View style={[styles.filterBar, { borderBottomColor: palette.border }]}>
-          <ScrollView
+          <EdgeFadeScrollView
             contentContainerStyle={styles.filterPillsRow}
-            horizontal
+            fadeColor={palette.surface}
             keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
           >
             {SEARCH_RESULT_FILTERS.map((opt) => {
               const active = kindFilter === opt.key;
@@ -166,7 +186,7 @@ export function MapSearchResultsDropdown({
                 </TactilePressable>
               );
             })}
-          </ScrollView>
+          </EdgeFadeScrollView>
           <Text style={[TYPOGRAPHY.caption, styles.tabularText, { color: palette.textMuted }]}>
             {filteredResults.length} kết quả
           </Text>
@@ -293,6 +313,7 @@ export function MapSearchBox({
   onSelectPlace,
 }: MapSearchBoxProps) {
   const palette = mapStyleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
+  const layers = mapStyleMode === "night" ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
   const [internalQuery, setInternalQuery] = useState("");
   const [internalDropdownOpen, setInternalDropdownOpen] = useState(false);
   const [inlineKindFilter, setInlineKindFilter] = useState<SearchResultFilter>("ALL");
@@ -346,8 +367,12 @@ export function MapSearchBox({
       <View
         style={[
           styles.inputRow,
-          ELEVATION.floating,
-          { backgroundColor: palette.surface },
+          ELEVATION.med,
+          {
+            backgroundColor: layers.surfaceGlass,
+            borderTopWidth: HAIRLINE_WIDTH,
+            borderTopColor: layers.specularTop,
+          },
         ]}
       >
         <View accessible={false} style={styles.loupeIcon}>

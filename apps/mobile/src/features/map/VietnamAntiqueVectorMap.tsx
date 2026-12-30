@@ -80,13 +80,34 @@ function resolveNativeWebViewComponent(): ComponentType<Record<string, unknown>>
   }
 }
 
+const SUPPRESSED_BASE_LABEL_LAYERS = new Set([
+  "ofm-road-label-minor",
+  "ofm-park-label",
+  "ofm-housenumber-label",
+]);
+
 function buildMobileAntiqueMapStyle(artStyle: AntiqueMapArtStyle, styleMode: "night" | "day") {
   const isNight = styleMode === "night";
   const palette = getAntiqueMapPalette(artStyle, styleMode);
-  const vectorLayers = buildAntiqueOpenMapTilesLayers(artStyle, styleMode, {
+  const rawVectorLayers = buildAntiqueOpenMapTilesLayers(artStyle, styleMode, {
     usePatterns: true,
     includeWaterAndLandcover: true,
     includeLabels: true,
+  });
+  const vectorLayers = rawVectorLayers.map((layer) => {
+    const id = typeof layer.id === "string" ? layer.id : "";
+    if (!SUPPRESSED_BASE_LABEL_LAYERS.has(id)) return layer;
+    const paint = (layer.paint && typeof layer.paint === "object" ? layer.paint : {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      ...layer,
+      paint: {
+        ...paint,
+        "text-opacity": 0.22,
+      },
+    };
   });
 
   return {
@@ -189,7 +210,7 @@ function buildMobileAntiqueMapStyle(artStyle: AntiqueMapArtStyle, styleMode: "ni
           "text-color": isNight ? "#EFE7DA" : "#3B2B1C",
           "text-halo-color": isNight ? "rgba(20, 17, 15, 0.92)" : "rgba(246, 241, 229, 0.94)",
           "text-halo-width": 1.6,
-          "text-opacity": ["interpolate", ["linear"], ["zoom"], 5.4, 0.85, 10.6, 0.9, 11.4, 0],
+          "text-opacity": ["interpolate", ["linear"], ["zoom"], 5.4, 0.85, 9.2, 0.85, 10.2, 0.22, 11.4, 0],
         },
       },
       // Các đảo thuộc Hoàng Sa & Trường Sa
@@ -572,6 +593,35 @@ function buildMapLibreWebViewHtml(
         entry.innerEl.style.transform = item.isSovereigntyBeacon ? "scale(0.92)" : "scale(" + vScale + ")";
         entry.innerEl.style.opacity = z > 15.8 && !item.isSovereigntyBeacon ? "0.86" : "1";
       }
+    }
+
+    // Hạ mờ (<= 0.22) nhãn nền OpenMapTiles & nhãn tỉnh bên dưới tiểu họa 2D để chữ không đè nhau
+    var hasLandmarkVignettes = showLandmarks && toRender.some(function(v) { return !v.isSovereigntyBeacon; });
+    var suppressBaseLabels = hasLandmarkVignettes && z >= 9.2 && z <= 16.5;
+    var baseLabelIds = [
+      "nk-province-labels",
+      "ofm-road-label-major",
+      "ofm-road-label-minor",
+      "ofm-waterway-label",
+      "ofm-park-label",
+      "ofm-mountain-peak-label",
+      "ofm-housenumber-label"
+    ];
+    for (var bl = 0; bl < baseLabelIds.length; bl++) {
+      var lid = baseLabelIds[bl];
+      try {
+        if (map.getLayer(lid)) {
+          if (suppressBaseLabels) {
+            map.setPaintProperty(lid, "text-opacity", 0.22);
+          } else if (lid === "ofm-road-label-minor" || lid === "ofm-park-label" || lid === "ofm-housenumber-label") {
+            map.setPaintProperty(lid, "text-opacity", 0.24);
+          } else if (lid === "nk-province-labels") {
+            map.setPaintProperty(lid, "text-opacity", z > 10.6 ? 0.22 : 0.85);
+          } else {
+            map.setPaintProperty(lid, "text-opacity", 0.85);
+          }
+        }
+      } catch (e) {}
     }
 
     for (var s = 0; s < sovereigntyMarkers.length; s++) {

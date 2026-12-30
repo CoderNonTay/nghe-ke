@@ -38,6 +38,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Line } from "react-native-svg";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { SpringBottomSheet } from "../../components/SpringBottomSheet";
 import { SpringReveal } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
@@ -48,6 +49,7 @@ import {
   ELEVATION,
   HAIRLINE_WIDTH,
   LT_AUDIO_ENABLED,
+  MINI_DOCK_CLEARANCE_PX,
   MONOGRAPH_METRICS,
   RADII,
   SURFACE_LAYERS,
@@ -352,7 +354,7 @@ export function MapScreen({
   const stagingMock = useStagingMockGps();
   const audioPlayer = useOptionalAudioPlayer();
   const hasMiniAudioDock = LT_AUDIO_ENABLED && Boolean(audioPlayer?.activeTrack);
-  const miniDockOffset = hasMiniAudioDock ? 76 : 0;
+  const miniDockOffset = hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0;
 
   const locationAdapter = useMemo(() => createRuntimeLocationAdapter(), []);
   const locationPermission = useLocationPermission({
@@ -1225,6 +1227,7 @@ export function MapScreen({
         {/* Sân khấu bản đồ 2D full-bleed */}
         <View
           onLayout={handleCanvasLayout}
+          onTouchStart={handleMapInteract}
           style={[styles.mapCanvas, { backgroundColor: seaBackground }]}
         >
           {renderNativeMap !== undefined ? (
@@ -1331,8 +1334,12 @@ export function MapScreen({
             onPress={handleLocateOrOverviewPress}
             style={[
               styles.circleControlBtn,
-              ELEVATION.floating,
-              { backgroundColor: palette.surface },
+              ELEVATION.med,
+              {
+                backgroundColor: layers.surfaceGlass,
+                borderTopWidth: HAIRLINE_WIDTH,
+                borderTopColor: layers.specularTop,
+              },
             ]}
           >
             <AntiqueUserBeaconGlyph
@@ -1348,8 +1355,12 @@ export function MapScreen({
             onPress={() => setMapSettingsOpen(true)}
             style={[
               styles.circleControlBtn,
-              ELEVATION.floating,
-              { backgroundColor: palette.surface },
+              ELEVATION.med,
+              {
+                backgroundColor: layers.surfaceGlass,
+                borderTopWidth: HAIRLINE_WIDTH,
+                borderTopColor: layers.specularTop,
+              },
             ]}
           >
             <Svg fill="none" height={19} viewBox="0 0 24 24" width={19}>
@@ -1361,15 +1372,38 @@ export function MapScreen({
           </TactilePressable>
         </View>
 
+        {/* Thủy ấn chủ quyền mảnh ở góc dưới trái, không che Hà Nội ở phần trên bản đồ */}
+        {sheetDetent === "collapsed" && activeTrail === null ? (
+          <View
+            pointerEvents="none"
+            style={[styles.sovereigntyCornerWatermark, { bottom: 102 + miniDockOffset }]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                TYPOGRAPHY.caption,
+                styles.sovereigntyCornerText,
+                { color: palette.textMuted },
+              ]}
+            >
+              Hoàng Sa · Trường Sa (Việt Nam)
+            </Text>
+          </View>
+        ) : null}
+
         {/* 1 dòng gợi ý mảnh duy nhất, đồng bộ màu theme, tự ẩn khi chạm bản đồ */}
         {!hintDismissed && sheetDetent === "collapsed" && activeTrail === null && selectedLandmarkPlace === null ? (
-          <View style={[styles.firstStepHintWrap, { bottom: 108 + miniDockOffset }]}>
+          <View style={[styles.firstStepHintWrap, { bottom: 128 + miniDockOffset }]}>
             <SpringReveal offsetY={10} style={styles.hintRevealFill}>
               <View
                 style={[
                   styles.firstStepHintPill,
-                  ELEVATION.floating,
-                  { backgroundColor: palette.surface },
+                  ELEVATION.med,
+                  {
+                    backgroundColor: layers.surfaceGlass,
+                    borderTopWidth: HAIRLINE_WIDTH,
+                    borderTopColor: layers.specularTop,
+                  },
                 ]}
               >
                 <Text
@@ -1595,10 +1629,9 @@ export function MapScreen({
               )
             ) : data?.mode === "cell" ? (
               <View style={styles.cellSection}>
-                <ScrollView
+                <EdgeFadeScrollView
                   contentContainerStyle={styles.unlockChipsRow}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
+                  fadeColor={palette.surface}
                 >
                   {data.clusters.slice(0, 6).map((cluster) => (
                     <TactilePressable
@@ -1616,7 +1649,7 @@ export function MapScreen({
                       </Text>
                     </TactilePressable>
                   ))}
-                </ScrollView>
+                </EdgeFadeScrollView>
                 {showcaseItems.map((item, idx, arr) =>
                   renderEditorialDeckCard(
                     item.pin,
@@ -1893,9 +1926,20 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 16,
     right: 16,
-    bottom: 108,
+    bottom: 128,
     zIndex: 16,
     alignItems: "center",
+  },
+  sovereigntyCornerWatermark: {
+    position: "absolute",
+    left: 14,
+    zIndex: 12,
+    opacity: 0.72,
+  },
+  sovereigntyCornerText: {
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.2,
   },
   firstStepHintPill: {
     flexDirection: "row",

@@ -267,6 +267,29 @@ export function Passport34View({
   const illuminatedCount =
     passportSummary?.illuminatedCount ?? effectiveFogLighting.illuminatedCount;
   const visitedCount = passportSummary?.fieldStampedCount ?? passport?.visited ?? provinces.filter((p) => p.stamped).length;
+  const fanSealItems = useMemo(() => {
+    const litCodes: string[] = [];
+    for (const p of provinces) {
+      if (p.stamped && !litCodes.includes(p.province_code)) {
+        litCodes.push(p.province_code);
+      }
+    }
+    for (const code of effectiveFogLighting.remoteIlluminatedProvinces) {
+      if (!litCodes.includes(code)) litCodes.push(code);
+    }
+    const defaults = ["01", "46", "79"];
+    const result: Array<{ code: string; lit: boolean }> = [];
+    for (const code of litCodes.slice(0, 3)) {
+      result.push({ code, lit: true });
+    }
+    for (const fallbackCode of defaults) {
+      if (result.length >= 3) break;
+      if (!result.some((r) => r.code === fallbackCode)) {
+        result.push({ code: fallbackCode, lit: false });
+      }
+    }
+    return result;
+  }, [provinces, effectiveFogLighting.remoteIlluminatedProvinces]);
   const currentStreak = questsData?.streak.current_streak ?? 3;
   const targetStreak = questsData?.streak.target_streak ?? BUSINESS_RULES.QUEST_STREAK_LENGTH_DAYS;
   const streakNights = Array.from({ length: targetStreak }, (_, idx) => idx + 1);
@@ -595,6 +618,18 @@ export function Passport34View({
                 </div>
               </div>
 
+              <div className="chr-pp-seal-fan" aria-hidden="true">
+                {fanSealItems.map((item, idx) => (
+                  <span
+                    key={item.code}
+                    data-slot={idx}
+                    className={`chr-pp-seal-fan__item${item.lit ? " is-lit" : " is-unlit"}`}
+                  >
+                    <RegionalSealGlyph provinceCode={item.code} size={28} />
+                  </span>
+                ))}
+              </div>
+
               <div className="chr-pp-counter-block">
                 <div className="chr-pp-big-counter chr-tabular">
                   <span className="chr-pp-big-num">{illuminatedCount}</span>
@@ -881,22 +916,21 @@ export function Passport34View({
         {segment === "quests" && (
           <div className="chr-pp-quests">
             <div className="chr-pp-wallet-banner">
-              <div className="chr-pp-wallet-copy">
+              <div className="chr-pp-wallet-top">
                 <p className="chr-pp-eyebrow chr-t-micro">Ví Đốm Lửa · Hoàn toàn miễn phí</p>
                 <div className="chr-pp-wallet-num chr-tabular">
-                  <FlameIcon size={22} className="chr-pp-wallet-flame" />
+                  <FlameIcon size={18} className="chr-pp-wallet-flame" />
                   <strong>{balance}</strong>
                   <span className="chr-t-label">/ {cap} Đốm Lửa</span>
                 </div>
-                <p className="chr-t-label chr-pp-wallet-hint">
-                  Dùng {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa để mở từ xa một câu chuyện bạn yêu thích.
-                </p>
               </div>
               <div className="chr-pp-wallet-meter">
                 <div className="chr-pp-meter-track" aria-hidden="true">
                   <span className="chr-pp-meter-fill" style={{ transform: `scaleX(${balanceRatio})` }} />
                 </div>
-                <span className="chr-t-micro chr-tabular">Trần tích lũy: {cap} Đốm Lửa</span>
+                <p className="chr-t-label chr-pp-wallet-hint">
+                  Dùng {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa để mở từ xa một câu chuyện bạn yêu thích.
+                </p>
               </div>
             </div>
 

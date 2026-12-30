@@ -68,7 +68,12 @@ import {
 } from "../demo/demo-data";
 import { isWithinVietnam, resolveNearestPlaceLabel } from "../demo/map/camera";
 import { LT_AUDIO_ENABLED } from "../demo/motion/lt-motion";
-import { RadioMiniDock, RadioPlaylistPanel, type RadioStudioTab } from "../demo/RadioAudioPlayer";
+import {
+  type ActiveTrackState,
+  RadioMiniDock,
+  RadioPlaylistPanel,
+  type RadioStudioTab,
+} from "../demo/RadioAudioPlayer";
 import { ChronicleComposeView } from "./ChronicleComposeView";
 import { ChronicleFeedView } from "./ChronicleFeedView";
 import { ChronicleMapStage } from "./ChronicleMapStage";
@@ -221,6 +226,7 @@ export function ChronicleWorkspace() {
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [sheetDetent, setSheetDetent] = useState<MobileSheetDetent>("collapsed");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [mapHintDismissed, setMapHintDismissed] = useState(false);
 
   // Signature features & multi-layer state
   const [activeTrailId, setActiveTrailId] = useState<string | null>(null);
@@ -250,10 +256,17 @@ export function ChronicleWorkspace() {
   const [selectedStoryId, setSelectedStoryId] = useState<string | null>(null);
   const [readerOpen, setReaderOpen] = useState(false);
 
-  // Audio playback state (Server-Streamed)
+  // Audio playback state (Server-Streamed + MiniDock handoff)
   const [selectedVoiceId, setSelectedVoiceId] = useState<NarratorVoiceId>("bac-nam");
   const [radioOpen, setRadioOpen] = useState(false);
   const [radioTab, setRadioTab] = useState<RadioStudioTab>("horror");
+  const [activeAudioTrack, setActiveAudioTrack] = useState<ActiveTrackState | null>(null);
+  const [audioActivated, setAudioActivated] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const audioResumeSecRef = useRef<number>(0);
+  const handleAudioProgressTime = useCallback((sec: number) => {
+    audioResumeSecRef.current = sec;
+  }, []);
 
   const [preview, setPreview] = useState<StoryPreview | null>(null);
   const [fullStory, setFullStory] = useState<StoryFull | null>(null);
@@ -1224,12 +1237,16 @@ export function ChronicleWorkspace() {
     ),
   };
 
+  const miniDockVisible =
+    LT_AUDIO_ENABLED && audioActivated && activeAudioTrack !== null && !readerOpen && !radioOpen;
+
   const workspaceBody = (
     <div
       className="chr-root"
       data-theme={theme}
       data-mobile={isMobileLayout ? "true" : undefined}
       data-reduced-motion={effectiveReducedMotion ? "true" : undefined}
+      data-mini-dock={miniDockVisible ? "true" : "false"}
     >
       {/* Desktop Top Floating Pill Bar (hidden when Mobile 390×844 Immersive is active) */}
       {!isMobileLayout && (
@@ -1306,6 +1323,8 @@ export function ChronicleWorkspace() {
               setPassportSegment("artifacts");
               handleSwitchTab("passport");
             }}
+            mapHintDismissed={mapHintDismissed}
+            onDismissMapHint={() => setMapHintDismissed(true)}
           />
 
           {scanNotice && !scanResult && (
@@ -1491,11 +1510,14 @@ export function ChronicleWorkspace() {
           </div>
         )}
 
-        {LT_AUDIO_ENABLED && !readerOpen && !radioOpen && (
+        {miniDockVisible && (
           <RadioMiniDock
             open={false}
             activeTab={radioTab}
             selectedVoiceId={selectedVoiceId}
+            controlledTrack={activeAudioTrack}
+            initialAutoPlay={audioPlaying}
+            initialSeekSec={audioResumeSecRef.current}
             placement={
               isMobileLayout
                 ? isMapTab && sheetDetent !== "full"
@@ -1508,6 +1530,18 @@ export function ChronicleWorkspace() {
             onToggleOpen={() => setRadioOpen(true)}
             onChangeTab={setRadioTab}
             onClose={() => setRadioOpen(false)}
+            onPlayingChange={setAudioPlaying}
+            onProgressTime={handleAudioProgressTime}
+            onTrackChange={(nextTrack) => {
+              setActiveAudioTrack(nextTrack);
+              setAudioActivated(true);
+            }}
+            onDismiss={() => {
+              setAudioPlaying(false);
+              setAudioActivated(false);
+              setActiveAudioTrack(null);
+              audioResumeSecRef.current = 0;
+            }}
             onJumpToProvince={(code) => handleSelectProvince(code)}
           />
         )}
@@ -1530,7 +1564,20 @@ export function ChronicleWorkspace() {
               <RadioPlaylistPanel
                 initialTab={radioTab}
                 selectedVoiceId={selectedVoiceId}
+                externalTrack={activeAudioTrack}
+                initialAutoPlay={audioPlaying}
+                initialSeekSec={audioResumeSecRef.current}
                 onChangeVoice={setSelectedVoiceId}
+                onTabChange={setRadioTab}
+                onProgressTime={handleAudioProgressTime}
+                onTrackChange={(nextTrack, playing, currentTimeSec) => {
+                  setActiveAudioTrack(nextTrack);
+                  setAudioActivated(true);
+                  setAudioPlaying(playing);
+                  if (typeof currentTimeSec === "number") {
+                    audioResumeSecRef.current = currentTimeSec;
+                  }
+                }}
                 onJumpToProvince={(code) => {
                   setRadioOpen(false);
                   handleSelectProvince(code);
@@ -1566,6 +1613,15 @@ export function ChronicleWorkspace() {
         postingComment={postingComment}
         selectedVoiceId={selectedVoiceId}
         onChangeVoice={setSelectedVoiceId}
+        onProgressTime={handleAudioProgressTime}
+        onAudioActivate={(nextTrack, playing, currentTimeSec) => {
+          setActiveAudioTrack(nextTrack);
+          setAudioActivated(true);
+          setAudioPlaying(playing);
+          if (typeof currentTimeSec === "number") {
+            audioResumeSecRef.current = currentTimeSec;
+          }
+        }}
         onClose={() => {
           setReaderOpen(false);
           setSelectedStoryId(null);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
+import { MorphIcon, type MorphIconName } from "../../components/MorphIcon";
 import { TactilePressable } from "../../components/TactilePressable";
 import { analyticsQueue } from "../../lib/analytics-queue";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
@@ -63,13 +64,21 @@ export function computeOptimisticReaction(
   };
 }
 
+function resolveReactionMorphName(type: ReactionType): MorphIconName {
+  if (type === "CAPTIVATING") return "flame";
+  if (type === "NOSTALGIC") return "lantern";
+  return "candle";
+}
+
 function ReactionLacquerGlyph({
   type,
   color,
+  cutoutColor,
   filled,
 }: {
   readonly type: ReactionType;
   readonly color: string;
+  readonly cutoutColor: string;
   readonly filled: boolean;
 }) {
   const reduceMotion = useReducedMotion();
@@ -87,7 +96,7 @@ function ReactionLacquerGlyph({
       !reduceMotion &&
       typeof Animated?.spring === "function"
     ) {
-      popScale.current.setValue(0.72);
+      popScale.current.setValue(0.76);
       Animated.spring(popScale.current, {
         toValue: 1,
         ...SPRING_CONFIGS.vitaBouncy,
@@ -102,100 +111,19 @@ function ReactionLacquerGlyph({
       ? { transform: [{ scale: popScale.current }] }
       : null;
 
-  if (type === "CAPTIVATING") {
-    return (
-      <AnimatedView style={[glyphStyles.box, popStyle]}>
-        <View
-          style={[
-            glyphStyles.flameDiamond,
-            {
-              borderColor: color,
-              backgroundColor: filled ? color : "transparent",
-            },
-          ]}
-        />
-      </AnimatedView>
-    );
-  }
-  if (type === "NOSTALGIC") {
-    return (
-      <AnimatedView style={[glyphStyles.box, popStyle]}>
-        <View style={[glyphStyles.lanternCap, { backgroundColor: color }]} />
-        <View
-          style={[
-            glyphStyles.lanternBody,
-            {
-              borderColor: color,
-              backgroundColor: filled ? color : "transparent",
-            },
-          ]}
-        />
-      </AnimatedView>
-    );
-  }
   return (
-    <AnimatedView style={[glyphStyles.box, popStyle]}>
-      <View
-        style={[
-          glyphStyles.candleTip,
-          {
-            borderColor: color,
-            backgroundColor: filled ? color : "transparent",
-          },
-        ]}
-      />
-      <View
-        style={[
-          glyphStyles.candleBody,
-          {
-            borderColor: color,
-            backgroundColor: filled ? color : "transparent",
-          },
-        ]}
+    <AnimatedView style={popStyle}>
+      <MorphIcon
+        accentBg={cutoutColor}
+        active={filled}
+        color={color}
+        inactiveColor={color}
+        name={resolveReactionMorphName(type)}
+        size={15}
       />
     </AnimatedView>
   );
 }
-
-const glyphStyles = StyleSheet.create({
-  box: {
-    width: 14,
-    height: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 1,
-  },
-  flameDiamond: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    borderWidth: 1.5,
-    transform: [{ rotate: "45deg" }],
-  },
-  lanternCap: {
-    width: 6,
-    height: 1.5,
-    borderRadius: 1,
-  },
-  lanternBody: {
-    width: 9,
-    height: 8,
-    borderRadius: 3,
-    borderWidth: 1.5,
-  },
-  candleTip: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    borderWidth: 1.3,
-  },
-  candleBody: {
-    width: 5,
-    height: 7,
-    borderRadius: 1.5,
-    borderWidth: 1.4,
-  },
-});
 
 export interface ReactionBarProps {
   readonly storyId: string;
@@ -331,7 +259,12 @@ export function ReactionBar({
                 },
               ]}
             >
-              <ReactionLacquerGlyph color={glyphColor} filled={isSelected} type={option.type} />
+              <ReactionLacquerGlyph
+                color={glyphColor}
+                cutoutColor={isSelected ? activeBg : colors.surfaceSubtle}
+                filled={isSelected}
+                type={option.type}
+              />
               <Text
                 style={[
                   compact ? styles.compactLabel : typography.label,

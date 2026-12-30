@@ -1,6 +1,13 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { TactilePressable } from "../../components/TactilePressable";
-import { CATEGORY_ACCENTS, ELEVATION, RADII } from "../../theme/design-system";
+import {
+  CATEGORY_ACCENTS,
+  ELEVATION,
+  HAIRLINE_WIDTH,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { THEME_TOKENS } from "../../theme/tokens";
 import { TYPOGRAPHY } from "../../theme/typography";
 import {
@@ -43,6 +50,7 @@ export function FilterChips({
   onSelectCityPreset,
 }: FilterChipsProps) {
   const palette = mapStyleMode === "night" ? THEME_TOKENS.night : THEME_TOKENS.day;
+  const layers = SURFACE_LAYERS[mapStyleMode];
   const accents = CATEGORY_ACCENTS[mapStyleMode];
   const activeTextColor = mapStyleMode === "night" ? palette.background : "#FDFBF7";
 
@@ -56,10 +64,9 @@ export function FilterChips({
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <EdgeFadeScrollView
         contentContainerStyle={styles.chipRow}
-        horizontal
-        showsHorizontalScrollIndicator={false}
+        fadeColor={palette.background}
       >
         {MAP_CATEGORY_OPTIONS.map((option) => {
           const selected = selectedCategory === option.value;
@@ -74,9 +81,11 @@ export function FilterChips({
               onPress={() => onSelectCategory(option.value)}
               style={[
                 styles.chip,
-                ELEVATION.card,
+                ELEVATION.low,
                 {
-                  backgroundColor: selected ? palette.primaryAccessible : palette.surface,
+                  backgroundColor: selected ? palette.primaryAccessible : layers.surfaceGlass,
+                  borderTopWidth: selected ? 0 : HAIRLINE_WIDTH,
+                  borderTopColor: layers.specularTop,
                 },
               ]}
             >
@@ -115,9 +124,9 @@ export function FilterChips({
                   onPress={() => onSelectCityPreset(preset)}
                   style={[
                     styles.chip,
-                    ELEVATION.card,
+                    ELEVATION.low,
                     {
-                      backgroundColor: isNear ? palette.surfaceSubtle : palette.surface,
+                      backgroundColor: isNear ? palette.surfaceSubtle : layers.surfaceGlass,
                     },
                   ]}
                 >
@@ -135,14 +144,13 @@ export function FilterChips({
             })}
           </>
         ) : null}
-      </ScrollView>
+      </EdgeFadeScrollView>
 
       {showUnlockStateRow ? (
         <View style={styles.statusRow}>
-          <ScrollView
+          <EdgeFadeScrollView
             contentContainerStyle={styles.chipRow}
-            horizontal
-            showsHorizontalScrollIndicator={false}
+            fadeColor={palette.background}
           >
             {MAP_UNLOCK_STATE_OPTIONS.map((option) => {
               const selected = !statusFilterDisabled && selectedUnlockState === option.value;
@@ -186,7 +194,7 @@ export function FilterChips({
                 </TactilePressable>
               );
             })}
-          </ScrollView>
+          </EdgeFadeScrollView>
         </View>
       ) : null}
     </View>

@@ -3,6 +3,12 @@ import { StyleSheet, type ViewStyle } from "react-native";
 /** Bật trình phát âm thanh truyền trực tiếp từ máy chủ (`LT_AUDIO_ENABLED = true`). */
 export const LT_AUDIO_ENABLED = true;
 
+/** Khoảng đệm đáy động cộng thêm khi thanh phát âm thanh thu gọn (`MobileAudioMiniDock`) đang mở. */
+export const MINI_DOCK_CLEARANCE_PX = 88;
+
+/** Độ mờ vân hạt Giấy Dó tĩnh trên nền sáng & tấm niêm phong khóa 20% (TD-69). */
+export const PAPER_GRAIN_OPACITY = 0.03;
+
 /**
  * Hệ thống token Nghe Kể Mobile (nguồn chân lý: docs/DESIGN_RULES.md).
  * Phân lớp bằng khoảng trắng, độ sáng nhẹ và kẻ ngang mảnh — không lồng thẻ, không viền sáng chói.
@@ -26,6 +32,11 @@ export const RADII = {
   xl: 24,
   sheet: 28,
   full: 9999,
+  // Bán kính đồng tâm TD-69 (outer: 28 > card: 20 > inner: 14 > badge: 10)
+  outer: 28,
+  card: 20,
+  inner: 14,
+  badge: 10,
 } as const;
 
 export const MOTION = {
@@ -57,6 +68,8 @@ export const SURFACE_LAYERS = {
     lacquerPlate: "#1D1815",
     surfaceElevated: "#26201C",
     glassFill: "rgba(29, 24, 21, 0.95)",
+    surfaceGlass: "rgba(29, 24, 21, 0.88)",
+    specularTop: "rgba(255, 240, 220, 0.08)",
     glassBorder: "rgba(239, 231, 218, 0.10)",
     goldHairline: "rgba(201, 138, 58, 0.24)",
     glassHighlight: "rgba(239, 231, 218, 0.04)",
@@ -80,6 +93,8 @@ export const SURFACE_LAYERS = {
     doPaperPlate: "#FDFBF7",
     surfaceElevated: "#FDFBF7",
     glassFill: "rgba(253, 251, 247, 0.96)",
+    surfaceGlass: "rgba(253, 251, 247, 0.88)",
+    specularTop: "rgba(255, 255, 255, 0.75)",
     glassBorder: "rgba(30, 25, 21, 0.08)",
     brassHairline: "rgba(158, 59, 40, 0.18)",
     glassHighlight: "rgba(255, 255, 255, 0.55)",
@@ -169,29 +184,40 @@ export const CATEGORY_ACCENTS = {
   },
 } as const;
 
-/** Đổ bóng ấm nhẹ để phân lớp thay vì viền sáng 1px. */
-export const ELEVATION: Readonly<Record<"card" | "floating" | "sheet", ViewStyle>> = {
-  card: {
-    shadowColor: "#1E1915",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  floating: {
-    shadowColor: "#1E1915",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  sheet: {
-    shadowColor: "#1E1915",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 16,
-    elevation: 8,
-  },
+/** Đổ bóng 3 tầng ấm chuẩn TD-69 (`low` / `med` / `high`) cùng các alias tương thích ngược (`card` / `floating` / `sheet`). */
+const ELEVATION_LOW: ViewStyle = {
+  shadowColor: "#1E1915",
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.07,
+  shadowRadius: 8,
+  elevation: 2,
+};
+
+const ELEVATION_MED: ViewStyle = {
+  shadowColor: "#1E1915",
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.12,
+  shadowRadius: 16,
+  elevation: 5,
+};
+
+const ELEVATION_HIGH: ViewStyle = {
+  shadowColor: "#1E1915",
+  shadowOffset: { width: 0, height: 12 },
+  shadowOpacity: 0.18,
+  shadowRadius: 24,
+  elevation: 10,
+};
+
+export const ELEVATION: Readonly<
+  Record<"card" | "floating" | "sheet" | "low" | "med" | "high", ViewStyle>
+> = {
+  low: ELEVATION_LOW,
+  med: ELEVATION_MED,
+  high: ELEVATION_HIGH,
+  card: ELEVATION_LOW,
+  floating: ELEVATION_MED,
+  sheet: ELEVATION_HIGH,
 };
 
 export const HAIRLINE_WIDTH = StyleSheet.hairlineWidth;

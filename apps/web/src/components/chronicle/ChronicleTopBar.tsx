@@ -8,6 +8,7 @@ import {
   SearchIcon,
   SunIcon,
 } from "../demo/DemoIcons";
+import { MorphTabGlyph } from "./MorphIcon";
 import {
   CHRONICLE_TAB_LABELS,
   CHRONICLE_TAB_ORDER,
@@ -88,6 +89,7 @@ export function ChronicleTopBar({
               aria-label={hasDot ? `${CHRONICLE_TAB_LABELS[tab]}, có mục mới` : undefined}
               onClick={() => onSelectTab(tab)}
             >
+              <MorphTabGlyph tab={tab} active={isActive} size={15} />
               <span>{CHRONICLE_TAB_LABELS[tab]}</span>
               {hasDot && <span className="chr-topbar__tab-dot" aria-hidden="true" />}
               {isActive && <span className="chr-topbar__tab-line" aria-hidden="true" />}

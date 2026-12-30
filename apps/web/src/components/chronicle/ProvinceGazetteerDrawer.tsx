@@ -13,6 +13,7 @@ import React, { useEffect, useMemo } from "react";
 import { CloseIcon, MapPinIcon } from "../demo/DemoIcons";
 import { Medallion3DWeb } from "./Medallion3DWeb";
 import type { DemoTheme, PostcardPayload } from "./types";
+import { useEdgeFadeScroll } from "./useEdgeFadeScroll";
 
 export interface ProvinceGazetteerDrawerProps {
   readonly open: boolean;
@@ -50,6 +51,8 @@ export function ProvinceGazetteerDrawer({
   onSelectStory,
   onOpenPostcard,
 }: ProvinceGazetteerDrawerProps) {
+  const stripEdgeFade = useEdgeFadeScroll<HTMLElement>();
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -126,7 +129,13 @@ export function ProvinceGazetteerDrawer({
           </button>
         </header>
 
-        <nav className="chr-gazetteer__province-strip" aria-label="Chọn 34 tỉnh thành">
+        <nav
+          ref={stripEdgeFade.ref}
+          className="chr-gazetteer__province-strip"
+          style={stripEdgeFade.style}
+          onScroll={stripEdgeFade.onScroll}
+          aria-label="Chọn 34 tỉnh thành"
+        >
           {PROVINCE_GAZETTEER_CATALOG.map((item) => (
             <button
               key={item.code}

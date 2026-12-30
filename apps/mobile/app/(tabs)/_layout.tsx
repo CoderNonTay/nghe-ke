@@ -5,15 +5,16 @@ import { TabGlyph } from "../../src/components/TabGlyph";
 import { MobileAudioMiniDock } from "../../src/features/audio";
 import { VI_STRINGS } from "../../src/i18n/vi";
 import { HAIRLINE_WIDTH } from "../../src/theme/design-system";
-import { useTheme } from "../../src/theme/ThemeProvider";
+import { useThemeSurfaces } from "../../src/theme/ThemeProvider";
 import { THEME_TOKENS } from "../../src/theme/tokens";
 
 /**
- * 5 tab phẳng thanh lịch đồng bộ Giấy Dó (#FDFBF7) / Đêm Phố Cổ (#1D1815) kèm kẻ ngang mảnh.
+ * 5 tab phẳng thanh lịch đồng bộ Giấy Dó (#FDFBF7) / Đêm Phố Cổ (#1D1815) kèm bề mặt kính ấm.
  * MiniDock chỉ gắn trong nhóm `(tabs)`, không xuất hiện trong Trình Đọc (`/story/[id]`).
  */
 export default function MainTabsLayout() {
-  const { colors } = useTheme();
+  const { theme, surfaces } = useThemeSurfaces();
+  const { colors } = theme;
   const router = useRouter();
   const insets = useSafeAreaInsets?.() ?? { bottom: 0 };
   const bottomInset = Math.max(0, insets?.bottom ?? 0);
@@ -26,8 +27,8 @@ export default function MainTabsLayout() {
           headerShown: false,
           animation: "none",
           tabBarStyle: {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
+            backgroundColor: surfaces.surfaceGlass,
+            borderTopColor: surfaces.specularTop,
             borderTopWidth: HAIRLINE_WIDTH,
             elevation: 0,
             shadowOpacity: 0,

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { AnimatedAudioEqualizer } from "../../components/AnimatedAudioEqualizer";
+import { MorphIcon } from "../../components/MorphIcon";
 import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import {
@@ -20,23 +21,6 @@ import { useThemeSurfaces } from "../../theme/ThemeProvider";
 import { TYPOGRAPHY } from "../../theme/typography";
 import { useOptionalAudioPlayer } from "./AudioPlayerProvider";
 import { formatAudioClock } from "./StoryAudioPlayerCard";
-
-function MiniPlayIcon({ color }: { readonly color: string }) {
-  return (
-    <Svg height={14} viewBox="0 0 16 16" width={14}>
-      <Path d="M4.5 2.8 L13 8 L4.5 13.2 Z" fill={color} />
-    </Svg>
-  );
-}
-
-function MiniPauseIcon({ color }: { readonly color: string }) {
-  return (
-    <Svg height={14} viewBox="0 0 16 16" width={14}>
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={3.8} y={3} />
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={9} y={3} />
-    </Svg>
-  );
-}
 
 function MiniCloseIcon({ color }: { readonly color: string }) {
   return (
@@ -57,11 +41,11 @@ export interface MobileAudioMiniDockProps {
 
 /**
  * Thanh phát âm thanh thu gọn gắn phía trên thanh 5 tab:
- * - Đồng bộ màu bề mặt Giấy Dó (`#FDFBF7`) / Đêm Phố Cổ (`#1D1815`), kẻ ngang mảnh phía trên, không viền nặng.
- * - Không lộ thuật ngữ kỹ thuật hay IP ra UI.
+ * - Chỉ hiển thị khi người dùng đã kích hoạt phát audio (`player.activeTrack !== null`).
+ * - Bề mặt kính mờ Giấy Dó / Đêm Phố Cổ (`surfaceGlass` + `specularTop` + `ELEVATION.med`), nút đóng xóa `activeTrack`.
  */
 export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) {
-  const { theme } = useThemeSurfaces();
+  const { theme, surfaces } = useThemeSurfaces();
   const player = useOptionalAudioPlayer();
   const reduceMotion = useReducedMotion();
 
@@ -154,10 +138,10 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
       accessibilityLabel="Thanh phát âm thanh thu gọn"
       style={[
         styles.dockContainer,
-        ELEVATION.floating,
+        ELEVATION.med,
         {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
+          backgroundColor: surfaces.surfaceGlass,
+          borderTopColor: surfaces.specularTop,
         },
         hasAnimated && !reduceMotion
           ? {
@@ -206,10 +190,15 @@ export function MobileAudioMiniDock({ onPressTrack }: MobileAudioMiniDockProps) 
         >
           {player.isLoading ? (
             <ActivityIndicator color={glyphColor} size="small" />
-          ) : player.isPlaying ? (
-            <MiniPauseIcon color={glyphColor} />
           ) : (
-            <MiniPlayIcon color={glyphColor} />
+            <MorphIcon
+              active={player.isPlaying}
+              color={glyphColor}
+              inactiveColor={glyphColor}
+              inactiveName="play"
+              name="pause"
+              size={14}
+            />
           )}
         </TactilePressable>
 

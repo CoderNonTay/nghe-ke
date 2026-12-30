@@ -25,6 +25,7 @@ import {
   MobileTabBar,
 } from "../src/components/chronicle/MobileImmersiveStage";
 import { LT_AUDIO_ENABLED } from "../src/components/demo/motion/lt-motion";
+import { RadioMiniDock } from "../src/components/demo/RadioAudioPlayer";
 
 const WEB_ROOT = path.resolve(import.meta.dirname, "..");
 const CHRONICLE_DIR = path.join(WEB_ROOT, "src/components/chronicle");
@@ -92,12 +93,28 @@ afterEach(() => {
 });
 
 describe("R1–R3 Upgrade Acceptance — @nghe-ke/web /demo", () => {
-  it("R3 Audio Web: LT_AUDIO_ENABLED=true, ChronicleWorkspace có RadioMiniDock & ChronicleReaderStage có StoryRadioPlayerCard kèm nhãn companion_preview/full", () => {
+  it("R3 Audio Web: LT_AUDIO_ENABLED=true, ChronicleWorkspace ẩn RadioMiniDock lúc idle (R2.1) & hiển thị khi phát + ChronicleReaderStage có StoryRadioPlayerCard", () => {
     expect(LT_AUDIO_ENABLED).toBe(true);
 
     const workspaceHtml = renderToStaticMarkup(React.createElement(ChronicleWorkspace));
-    expect(workspaceHtml).toContain("Radio Đêm Khuya");
-    expect(workspaceHtml).toContain("5 giọng");
+    expect(workspaceHtml).toContain('data-mini-dock="false"');
+    expect(workspaceHtml).not.toContain("nk-radio-mini-pill");
+
+    const miniDockHtml = renderToStaticMarkup(
+      React.createElement(RadioMiniDock, {
+        open: true,
+        activeTab: "horror",
+        selectedVoiceId: "bac-nam",
+        onChangeVoice: () => {},
+        onToggleOpen: () => {},
+        onChangeTab: () => {},
+        onClose: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(miniDockHtml).toContain("Radio Đêm Khuya");
+    expect(miniDockHtml).toContain("5 giọng");
+    expect(miniDockHtml).toContain("Đóng trình phát thu nhỏ");
 
     const lockedStory =
       CURATED_CHRONICLE_STORIES.find((s) => s.viewer.unlock_state === "LOCKED") ??

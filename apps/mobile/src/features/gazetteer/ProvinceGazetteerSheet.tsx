@@ -3,9 +3,12 @@ import {
   type GazetteerLandmark,
   getProvinceGazetteer,
   getRegionalSealEntry,
+  VIETNAM_PROVINCES,
 } from "@nghe-ke/shared";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AnimatedSheetModal } from "../../components/AnimatedSheetModal";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { Medallion3D, type MedallionStatus } from "../../components/Medallion3D";
 import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
@@ -23,6 +26,7 @@ export interface ProvinceGazetteerSheetProps {
   readonly unlockedStoryCountInProvince?: number;
   readonly totalStoriesInProvince?: number;
   readonly styleMode?: "night" | "day";
+  readonly onSelectProvinceCode?: (provinceCode: string) => void;
   readonly onFocusLandmark?: (landmark: GazetteerLandmark, provinceCode: string) => void;
   readonly onOpenOnMap?: (provinceCode: string) => void;
   readonly onClose: () => void;
@@ -56,11 +60,19 @@ export function ProvinceGazetteerSheet({
   unlockedStoryCountInProvince = 0,
   totalStoriesInProvince = 0,
   styleMode,
+  onSelectProvinceCode,
   onFocusLandmark,
   onOpenOnMap,
   onClose,
 }: ProvinceGazetteerSheetProps) {
   const { mode } = useTheme();
+  const [selectedCode, setSelectedCode] = useState<string | null>(provinceCode);
+
+  useEffect(() => {
+    setSelectedCode(provinceCode);
+  }, [provinceCode]);
+
+  const activeProvinceCode = selectedCode ?? provinceCode;
   const resolvedMode = styleMode ?? mode;
   const isNight = resolvedMode === "night";
   const palette = isNight ? SURFACE_LAYERS.night : SURFACE_LAYERS.day;
@@ -68,6 +80,7 @@ export function ProvinceGazetteerSheet({
   const colors = {
     bg: themeTokens.background,
     surface: themeTokens.surface,
+    surfaceSubtle: themeTokens.surfaceSubtle,
     textPrimary: themeTokens.textPrimary,
     textMuted: themeTokens.textMuted,
     primaryAccessible: themeTokens.primaryAccessible,
@@ -75,8 +88,8 @@ export function ProvinceGazetteerSheet({
     border: themeTokens.border,
   };
 
-  const entry = provinceCode ? getProvinceGazetteer(provinceCode) : undefined;
-  const sealEntry = provinceCode ? getRegionalSealEntry(provinceCode) : undefined;
+  const entry = activeProvinceCode ? getProvinceGazetteer(activeProvinceCode) : undefined;
+  const sealEntry = activeProvinceCode ? getRegionalSealEntry(activeProvinceCode) : undefined;
 
   if (!visible || !entry) {
     return null;
@@ -159,6 +172,47 @@ export function ProvinceGazetteerSheet({
               <Text style={[TYPOGRAPHY.label, { color: colors.textPrimary }]}>✕</Text>
             </TactilePressable>
           </View>
+
+          <EdgeFadeScrollView
+            contentContainerStyle={styles.provinceStrip}
+            fadeColor={colors.bg}
+            style={styles.provinceStripWrap}
+          >
+            {VIETNAM_PROVINCES.map((prov) => {
+              const selected = prov.code === entry.code;
+              const shortName = prov.name.replace(/^(Thành phố|Tỉnh)\s+/i, "");
+              return (
+                <TactilePressable
+                  accessibilityLabel={`Chuyển Dư Địa Chí sang ${prov.name}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={prov.code}
+                  onPress={() => {
+                    setSelectedCode(prov.code);
+                    onSelectProvinceCode?.(prov.code);
+                  }}
+                  style={[
+                    styles.provinceChip,
+                    {
+                      backgroundColor: selected
+                        ? colors.primaryAccessible
+                        : colors.surfaceSubtle,
+                    },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      TYPOGRAPHY.caption,
+                      { color: selected ? primaryBtnText : colors.textPrimary },
+                    ]}
+                  >
+                    {prov.code} · {shortName}
+                  </Text>
+                </TactilePressable>
+              );
+            })}
+          </EdgeFadeScrollView>
 
           <ScrollView
             contentContainerStyle={styles.scrollContent}
@@ -356,6 +410,26 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: RADII.full,
     borderWidth: HAIRLINE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  provinceStripWrap: {
+    flexShrink: 0,
+  },
+  provinceStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
+    paddingRight: 12,
+  },
+  provinceChip: {
+    minHeight: 34,
+    flexShrink: 0,
+    borderRadius: RADII.full,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     alignItems: "center",
     justifyContent: "center",
   },

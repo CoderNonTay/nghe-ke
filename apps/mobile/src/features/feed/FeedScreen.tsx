@@ -12,7 +12,6 @@ import {
   Modal,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,11 +19,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedSegmentedControl } from "../../components/AnimatedSegmentedControl";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { TactilePressable } from "../../components/TactilePressable";
 import { type ApiClient, ApiClientError } from "../../lib/api-client";
 import {
   ELEVATION,
   HAIRLINE_WIDTH,
+  MINI_DOCK_CLEARANCE_PX,
   RADII,
   SURFACE_LAYERS,
 } from "../../theme/design-system";
@@ -595,10 +596,9 @@ export function FeedScreen({
           value={activeTab}
         />
 
-        <ScrollView
+        <EdgeFadeScrollView
           contentContainerStyle={styles.filterStrip}
-          horizontal
-          showsHorizontalScrollIndicator={false}
+          fadeColor={colors.background}
         >
           {activeTab === "nearby" ? (
             <TactilePressable
@@ -647,13 +647,13 @@ export function FeedScreen({
               </TactilePressable>
             );
           })}
-        </ScrollView>
+        </EdgeFadeScrollView>
       </View>
 
       <FlatList
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: hasMiniDock ? 116 : 36 },
+          { paddingBottom: 36 + (hasMiniDock ? MINI_DOCK_CLEARANCE_PX : 0) },
         ]}
         data={visibleStories}
         initialNumToRender={6}

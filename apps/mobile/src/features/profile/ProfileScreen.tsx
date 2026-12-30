@@ -23,7 +23,12 @@ import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import type { ApiClient } from "../../lib/api-client";
 import type { AuthStatus, MeProfile, SessionMode } from "../../lib/auth-store";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import {
+  HAIRLINE_WIDTH,
+  MINI_DOCK_CLEARANCE_PX,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { useTheme, useThemeControl } from "../../theme/ThemeProvider";
 import { useOptionalAudioPlayer } from "../audio";
 import { JourneyNotebookModal, loadPostcardArchive } from "../notebook/JourneyNotebookView";
@@ -146,7 +151,7 @@ export function ProfileScreen({
   const { overrideMode, setOverrideMode, mapArtStyle, setMapArtStyle } = useThemeControl();
   const audioPlayer = useOptionalAudioPlayer();
   const hasMiniAudioDock = Boolean(audioPlayer?.activeTrack);
-  const scrollPaddingBottom = hasMiniAudioDock ? 116 : 40;
+  const scrollPaddingBottom = 40 + (hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0);
   const layers = SURFACE_LAYERS[mode];
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
   const provinceTotal = VIETNAM_PROVINCES.length;

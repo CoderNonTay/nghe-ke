@@ -1018,6 +1018,17 @@ export function VietnamGeoMap2D({
     visibleGeoBounds,
   ]);
 
+  const vignetteHitboxes = useMemo(() => {
+    const boxes: Array<readonly [number, number, number, number]> = [];
+    for (const vig of visibleVignettes) {
+      const pos = projectToStage(vig.lng, vig.lat);
+      if (pos.x >= -44 && pos.x <= safeWidth + 44 && pos.y >= topSafeInset - 12 && pos.y <= safeHeight - bottomSafeInset + 44) {
+        boxes.push([pos.x - 46, pos.y - 50, pos.x + 46, pos.y + 18]);
+      }
+    }
+    return boxes;
+  }, [bottomSafeInset, projectToStage, safeHeight, safeWidth, topSafeInset, visibleVignettes]);
+
   const viewCanvasBounds = useMemo<CanvasViewBoxBounds>(() => {
     const tlGeo = transform.screenToLngLat(0, 0);
     const brGeo = transform.screenToLngLat(safeWidth, safeHeight);
@@ -1317,15 +1328,24 @@ export function VietnamGeoMap2D({
         <AntiqueCompassRoseGlyph artStyle={artStyle} size={42} styleMode={styleMode} />
       </View>
 
-      {/* Lớp tên thành phố nhẹ nhàng ở không gian màn hình */}
+      {/* Lớp tên thành phố nhẹ nhàng — tự ẩn/mờ dưới các tiểu họa 2D để tránh đè chữ */}
       <View pointerEvents="none" style={styles.overlayLayer}>
         {visibleCities.map((city) => {
           const pos = projectToStage(city.lng, city.lat);
           if (!isInsideScreen(pos.x, pos.y, 16, 16)) return null;
+          const labelX1 = pos.x + 6;
+          const labelY1 = pos.y - 8;
+          const labelX2 = labelX1 + Math.max(48, city.name.length * 7);
+          const labelY2 = labelY1 + 16;
+          const collidesVignette = vignetteHitboxes.some(
+            ([vx1, vy1, vx2, vy2]) =>
+              labelX1 <= vx2 && labelX2 >= vx1 && labelY1 <= vy2 && labelY2 >= vy1,
+          );
+          if (collidesVignette) return null;
           return (
             <View
               key={`${city.provinceCode}-${city.name}`}
-              style={[styles.cityLabelWrap, { left: pos.x + 6, top: pos.y - 8 }]}
+              style={[styles.cityLabelWrap, { left: labelX1, top: labelY1 }]}
             >
               <Text
                 numberOfLines={1}

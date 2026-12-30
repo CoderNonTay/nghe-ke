@@ -22,6 +22,8 @@ export interface AntiqueVectorLayersOptions {
   readonly includeWaterAndLandcover?: boolean;
   /** Có vẽ nhãn tên đường/ngõ/sông/đỉnh núi/số nhà tiếng Việt hay không. */
   readonly includeLabels?: boolean;
+  /** Khi bật, hạ độ đậm nhãn bản đồ nền OpenMapTiles (<= 0.22) để không đè chữ dưới tiểu họa 2D. */
+  readonly dimBaseLabels?: boolean;
 }
 
 const VI_NAME_EXPR = ["coalesce", ["get", "name:vi"], ["get", "name"]];
@@ -40,6 +42,9 @@ export function buildAntiqueOpenMapTilesLayers(
   const usePatterns = options.usePatterns ?? false;
   const includeWaterAndLandcover = options.includeWaterAndLandcover ?? true;
   const includeLabels = options.includeLabels ?? true;
+  const dimBaseLabels = options.dimBaseLabels ?? false;
+  const majorLabelOpacity = dimBaseLabels ? 0.22 : 0.88;
+  const minorLabelOpacity = dimBaseLabels ? 0.18 : 0.24;
 
   const casingColor = isNight ? "rgba(20, 17, 15, 0.84)" : p.roadLine;
   const alleyCasing = isNight ? "rgba(20, 17, 15, 0.72)" : "rgba(30, 25, 21, 0.30)";
@@ -559,11 +564,13 @@ export function buildAntiqueOpenMapTilesLayers(
           "text-size": ["interpolate", ["linear"], ["zoom"], 10.5, 10, 15, 13],
           "text-letter-spacing": 0.08,
           "text-max-angle": 35,
+          "text-optional": true,
         },
         paint: {
           "text-color": waterLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.3,
+          "text-opacity": majorLabelOpacity,
         },
       },
       {
@@ -577,11 +584,13 @@ export function buildAntiqueOpenMapTilesLayers(
           "text-font": ["Noto Sans Italic"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 12.2, 10, 16, 12.5],
           "text-max-width": 9,
+          "text-optional": true,
         },
         paint: {
           "text-color": waterLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.3,
+          "text-opacity": minorLabelOpacity,
         },
       },
       {
@@ -600,11 +609,13 @@ export function buildAntiqueOpenMapTilesLayers(
           "text-font": ["Noto Sans Italic"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 9.5, 9.5, 14, 11.5],
           "text-max-width": 10,
+          "text-optional": true,
         },
         paint: {
           "text-color": peakLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.4,
+          "text-opacity": majorLabelOpacity,
         },
       },
       {
@@ -626,11 +637,13 @@ export function buildAntiqueOpenMapTilesLayers(
           "text-size": ["interpolate", ["linear"], ["zoom"], 11.2, 10, 15, 12.5, 18, 14],
           "text-max-angle": 30,
           "text-padding": 3,
+          "text-optional": true,
         },
         paint: {
           "text-color": roadLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.8,
+          "text-opacity": majorLabelOpacity,
         },
       },
       // Tên từng con phố nhỏ, con ngõ, con hẻm trên toàn quốc (zoom 13.5 → 19!)
@@ -639,21 +652,23 @@ export function buildAntiqueOpenMapTilesLayers(
         type: "symbol",
         source: ANTIQUE_VECTOR_SOURCE_ID,
         "source-layer": "transportation_name",
-        minzoom: 13.5,
+        minzoom: 15.2,
         filter: ["in", ["get", "class"], ["literal", ["minor", "service", "pedestrian", "path", "track"]]],
         layout: {
           "symbol-placement": "line",
           "symbol-spacing": 200,
           "text-field": VI_NAME_EXPR,
           "text-font": ["Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 9.5, 16, 11.5, 18, 13],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 9.5, 16.5, 11, 18, 12.5],
           "text-max-angle": 32,
           "text-padding": 2,
+          "text-optional": true,
         },
         paint: {
           "text-color": alleyLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.6,
+          "text-opacity": minorLabelOpacity,
         },
       },
       {
@@ -667,11 +682,13 @@ export function buildAntiqueOpenMapTilesLayers(
           "text-font": ["Noto Sans Regular"],
           "text-size": 9.5,
           "text-padding": 2,
+          "text-optional": true,
         },
         paint: {
           "text-color": alleyLabelColor,
           "text-halo-color": roadLabelHalo,
           "text-halo-width": 1.1,
+          "text-opacity": minorLabelOpacity,
         },
       },
     );

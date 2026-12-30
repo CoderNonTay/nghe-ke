@@ -7,9 +7,15 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 import { Circle, Path, Svg } from "react-native-svg";
 import { TactilePressable } from "../../components/TactilePressable";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import {
+  HAIRLINE_WIDTH,
+  MINI_DOCK_CLEARANCE_PX,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { useReducedMotion } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
+import { useOptionalAudioPlayer } from "../audio";
 
 /** Ngưỡng chênh lệch so với trần ví để cảnh báo nhẹ "Túi Đốm Lửa sắp đầy" (docs/15 S3-04). */
 export const DOM_LUA_NEAR_CAP_THRESHOLD_DELTA = 30;
@@ -471,6 +477,8 @@ export function QuestStation({
 }: QuestStationProps) {
   const { colors, typography, isDark, mode } = useTheme();
   const layers = SURFACE_LAYERS[mode];
+  const audioPlayer = useOptionalAudioPlayer();
+  const hasMiniAudioDock = Boolean(audioPlayer?.activeTrack);
   const primaryButtonTextColor = isDark ? colors.background : "#FFFFFF";
   const visibleQuests = filterPhase1AQuests(quests);
   const nearCap = isDomLuaNearCap(balance, cap);
@@ -478,7 +486,12 @@ export function QuestStation({
   const balancePct = cap > 0 ? Math.max(0, Math.min(100, Math.round((balance / cap) * 100))) : 0;
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingBottom: hasMiniAudioDock ? MINI_DOCK_CLEARANCE_PX : 0 },
+      ]}
+    >
       <View
         style={[
           styles.walletCard,
@@ -487,17 +500,26 @@ export function QuestStation({
           },
         ]}
       >
+        {/* Tầng 1: Icon ngọn lửa + 180 / 300 Đốm Lửa gọn trên 1 dòng không gãy */}
         <View style={styles.walletHeader}>
-          <View style={styles.walletMeta}>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>Túi Đốm Lửa</Text>
+          <View style={styles.walletTopCluster}>
+            <Svg fill="none" height={20} viewBox="0 0 24 24" width={20}>
+              <Path
+                d="M12 3.2C14.8 6.8 16.5 9.3 16.5 12.2C16.5 14.9 14.5 17 12 17C9.5 17 7.5 14.9 7.5 12.2C7.5 9.3 9.2 6.8 12 3.2Z"
+                fill={colors.primaryAccessible}
+              />
+              <Circle cx="12" cy="12.6" fill={primaryButtonTextColor} r="1.8" />
+            </Svg>
             <Text
+              numberOfLines={1}
               style={[
-                typography.storyTitle,
+                typography.subheading,
                 styles.tabularText,
+                styles.walletCountText,
                 { color: colors.primaryAccessible },
               ]}
             >
-              {balance} / {cap}
+              {balance} / {cap} Đốm Lửa
             </Text>
           </View>
 
@@ -513,32 +535,35 @@ export function QuestStation({
                 },
               ]}
             >
-              <Text style={[typography.label, { color: colors.primaryAccessible }]}>
+              <Text numberOfLines={1} style={[typography.caption, { color: colors.primaryAccessible }]}>
                 Hộ chiếu 34 tỉnh
               </Text>
             </TactilePressable>
           ) : null}
         </View>
 
-        <View
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: cap, now: balance }}
-          style={[styles.walletMeterTrack, { backgroundColor: layers.hairline }]}
-        >
+        {/* Tầng 2: Thanh tiến trình + 1 câu mô tả ngắn */}
+        <View style={styles.walletBottomTier}>
           <View
-            style={[
-              styles.walletMeterFill,
-              {
-                width: `${balancePct}%`,
-                backgroundColor: colors.primaryAccessible,
-              },
-            ]}
-          />
-        </View>
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: cap, now: balance }}
+            style={[styles.walletMeterTrack, { backgroundColor: layers.hairline }]}
+          >
+            <View
+              style={[
+                styles.walletMeterFill,
+                {
+                  width: `${balancePct}%`,
+                  backgroundColor: colors.primaryAccessible,
+                },
+              ]}
+            />
+          </View>
 
-        <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Mở từ xa {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa · thực địa miễn phí.
-        </Text>
+          <Text numberOfLines={2} style={[typography.caption, { color: colors.textMuted }]}>
+            Mở từ xa bằng {BUSINESS_RULES.UNLOCK_PRICE_DOM_LUA} Đốm Lửa tích lũy qua đọc truyện và điểm danh.
+          </Text>
+        </View>
 
         {nearCap ? (
           <View
@@ -720,12 +745,20 @@ const styles = StyleSheet.create({
   walletHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 12,
+    alignItems: "center",
+    gap: 10,
   },
-  walletMeta: {
-    flex: 1,
-    gap: 2,
+  walletTopCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  walletCountText: {
+    flexShrink: 0,
+  },
+  walletBottomTier: {
+    gap: 8,
   },
   walletMeterTrack: {
     height: 6,

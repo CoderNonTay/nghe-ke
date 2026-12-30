@@ -24,10 +24,16 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { EdgeFadeScrollView } from "../../components/EdgeFadeScrollView";
 import { AnimatedProgressBar } from "../../components/SpringReveal";
 import { TactilePressable } from "../../components/TactilePressable";
 import { ApiClientError } from "../../lib/api-client";
-import { HAIRLINE_WIDTH, RADII, SURFACE_LAYERS } from "../../theme/design-system";
+import {
+  HAIRLINE_WIDTH,
+  MINI_DOCK_CLEARANCE_PX,
+  RADII,
+  SURFACE_LAYERS,
+} from "../../theme/design-system";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useOptionalAudioPlayer } from "../audio";
 import {
@@ -417,7 +423,7 @@ export function ComposeWizard({
         <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: hasMiniDock ? 120 : 48 },
+            { paddingBottom: 48 + (hasMiniDock ? MINI_DOCK_CLEARANCE_PX : 0) },
           ]}
           keyboardShouldPersistTaps="handled"
         >
@@ -582,10 +588,9 @@ export function ComposeWizard({
                   value={provinceQuery}
                 />
 
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
+                <EdgeFadeScrollView
                   contentContainerStyle={styles.chipRow}
+                  fadeColor={colors.background}
                 >
                   {filteredProvinces.map((province) => {
                     const selected = province.code === draft.provinceCode;
@@ -614,7 +619,7 @@ export function ComposeWizard({
                       </TactilePressable>
                     );
                   })}
-                </ScrollView>
+                </EdgeFadeScrollView>
 
                 <Text style={[typography.caption, { color: colors.textMuted }]}>
                   Đang chọn: {selectedProvince.name}

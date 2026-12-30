@@ -16,6 +16,7 @@ import {
   CHRONICLE_CANONICAL_CATEGORIES,
   type ChronicleFeedViewProps,
 } from "./types";
+import { useEdgeFadeScroll } from "./useEdgeFadeScroll";
 
 type FeedStreamId = "nearby" | "trending" | "following";
 
@@ -77,6 +78,8 @@ export function ChronicleFeedView({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<StoryCategory | "ALL">("ALL");
   const [visibleLimit, setVisibleLimit] = useState(24);
+  const catEdgeFade = useEdgeFadeScroll<HTMLFieldSetElement>();
+  const provEdgeFade = useEdgeFadeScroll<HTMLFieldSetElement>();
 
   const activeProvince =
     activeProvinceCode !== "ALL" ? (PROVINCE_BY_CODE.get(activeProvinceCode) ?? null) : null;
@@ -231,7 +234,13 @@ export function ChronicleFeedView({
         </div>
 
         <div className="chr-ed-filter-stack">
-          <fieldset className="chr-ed-chip-row" aria-label="Lọc theo chủ đề Dòng Chảy">
+          <fieldset
+            ref={catEdgeFade.ref}
+            className="chr-ed-chip-row"
+            style={catEdgeFade.style}
+            onScroll={catEdgeFade.onScroll}
+            aria-label="Lọc theo chủ đề Dòng Chảy"
+          >
             <legend className="chr-sr-only">Lọc theo chủ đề</legend>
             <button
               type="button"
@@ -266,7 +275,10 @@ export function ChronicleFeedView({
           </fieldset>
 
           <fieldset
+            ref={provEdgeFade.ref}
             className="chr-ed-chip-row chr-ed-chip-row--provinces"
+            style={provEdgeFade.style}
+            onScroll={provEdgeFade.onScroll}
             aria-label="Lọc nhanh tỉnh thành tiêu biểu"
           >
             <legend className="chr-sr-only">Lọc nhanh tỉnh thành</legend>
@@ -334,6 +346,9 @@ export function ChronicleFeedView({
                 className={`chr-ed-hero${heroStory.id === selectedStoryId ? " is-selected" : ""}`}
                 data-cat={heroStory.category}
               >
+                <span className="chr-ed-hero-motif" aria-hidden="true">
+                  <RegionalSealGlyph provinceCode={heroStory.province_code} size={170} />
+                </span>
                 <div className="chr-ed-hero-body">
                   <p className="chr-ed-hero-kicker chr-t-micro">
                     {CHRONICLE_CANONICAL_CATEGORIES[heroStory.category]} · {heroStory.province_name} ·{" "}

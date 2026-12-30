@@ -45,6 +45,7 @@ import {
   WSP_REGIONAL_CAST_SAMPLES,
 } from "../src/components/demo/demo-data";
 import {
+  RadioMiniDock,
   RadioPlaylistPanel,
   StoryRadioPlayerCard,
 } from "../src/components/demo/RadioAudioPlayer";
@@ -232,10 +233,24 @@ describe("@nghe-ke/web — Redesigned Consumer Demo (/demo & Self-Hosted Vector 
     const demoHtml = renderToStaticMarkup(React.createElement(DemoPage));
     expect(demoHtml).toContain("Quần đảo Hoàng Sa (Việt Nam)");
     expect(demoHtml).toContain("Quần đảo Trường Sa (Việt Nam)");
-    // Liêu Trai: gỡ pill debug bản đồ, ví Đốm Lửa chỉ còn ở tab Hồ Sơ, bật Radio Đêm Khuya phát luồng từ máy chủ
+    // TD-69 R2.1: ẩn MiniDock ở trạng thái idle ban đầu, chỉ mount khi kích hoạt audio
     expect(demoHtml).not.toContain("Bản đồ vector nội bộ");
-    expect(demoHtml).toContain("Radio Đêm Khuya");
-    expect(demoHtml).toContain("5 giọng");
+    expect(demoHtml).toContain('data-mini-dock="false"');
+    expect(demoHtml).not.toContain("nk-radio-mini-pill");
+    const miniDockHtml = renderToStaticMarkup(
+      React.createElement(RadioMiniDock, {
+        open: true,
+        activeTab: "horror",
+        selectedVoiceId: "bac-nam",
+        onChangeVoice: () => {},
+        onToggleOpen: () => {},
+        onChangeTab: () => {},
+        onClose: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(miniDockHtml).toContain("Đài Nghe Kể");
+    expect(miniDockHtml).toContain("5 giọng");
     expect(demoHtml).toContain("Câu chuyện quanh bạn");
     expect(demoHtml).toContain("Điều hướng 5 tab chính Nghe Kể");
     expectPhase1ACompliant(demoHtml);

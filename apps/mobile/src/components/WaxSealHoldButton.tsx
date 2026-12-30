@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { Circle, G, Path, Svg } from "react-native-svg";
+import { Circle, Defs, G, Path, RadialGradient, Stop, Svg } from "react-native-svg";
 import type { ReaderThemeSpec } from "../features/story/useReaderPrefs";
 import { ThreeWebViewHost } from "../three/ThreeWebViewHost";
 import { SURFACE_LAYERS } from "../theme/design-system";
@@ -475,6 +475,28 @@ export function WaxSealHoldButton({
         ]}
       >
         <View style={styles.sealStage}>
+          {/* Ánh đèn lồng cực mờ tỏa tròn phía sau con dấu sáp đỏ */}
+          <View pointerEvents="none" style={styles.lanternGlowWrap}>
+            <Svg height={118} viewBox="0 0 118 118" width={118}>
+              <Defs>
+                <RadialGradient cx="50%" cy="50%" id={`nk-seal-glow-${tone}`} r="50%">
+                  <Stop
+                    offset="0%"
+                    stopColor={themeSpec.isDark ? "#C98A3A" : "#9E3B28"}
+                    stopOpacity={themeSpec.isDark ? 0.24 : 0.22}
+                  />
+                  <Stop
+                    offset="46%"
+                    stopColor="#C98A3A"
+                    stopOpacity={themeSpec.isDark ? 0.12 : 0.14}
+                  />
+                  <Stop offset="100%" stopColor="#C98A3A" stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Circle cx="59" cy="59" fill={`url(#nk-seal-glow-${tone})`} r="58" />
+            </Svg>
+          </View>
+
           {/* Quầng nổ tàn lửa khi hoàn tất phá triện */}
           <AnimatedView
             pointerEvents="none"
@@ -666,6 +688,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
+  },
+  lanternGlowWrap: {
+    position: "absolute",
+    width: 118,
+    height: 118,
+    alignItems: "center",
+    justifyContent: "center",
   },
   threeWaxOverlay: {
     position: "absolute",

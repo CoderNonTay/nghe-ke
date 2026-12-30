@@ -1,47 +1,47 @@
 :root {
   color-scheme: light dark;
-  --bg-giay-do: #f7f3e8;
-  --surface-card: #fffdf9;
-  --surface-subtle: #efe6d0;
-  --surface-chip: #f3f4f6;
-  --surface-warn: #fef3c7;
-  --surface-danger: #fee2e2;
-  --surface-danger-soft: #fef2f2;
-  --surface-success: #dcfce7;
-  --surface-success-soft: #f0fdf4;
-  --accent-amber: #c86d1f;
-  --accent-amber-accessible: #9a4f12;
-  --accent-jade: #166534;
-  --text-ink: #1f2328;
-  --text-muted: #57534e;
-  --lacquer-red: #991b1b;
-  --lacquer-red-text: #991b1b;
-  --border-warm: #e6dec8;
-  --fade-surface-start: rgba(255, 253, 249, 0);
-  --fade-surface-end: rgba(255, 253, 249, 0.98);
+  --bg-giay-do: #f6f1e7;
+  --surface-card: #fdfbf7;
+  --surface-subtle: #efe8da;
+  --surface-chip: #efe8da;
+  --surface-warn: #f5ebd6;
+  --surface-danger: #f7dfd9;
+  --surface-danger-soft: #fcf1ee;
+  --surface-success: #deece8;
+  --surface-success-soft: #eff6f4;
+  --accent-amber: #9e3b28;
+  --accent-amber-accessible: #9e3b28;
+  --accent-jade: #2a5c55;
+  --text-ink: #1e1915;
+  --text-muted: #6b6056;
+  --lacquer-red: #9e3b28;
+  --lacquer-red-text: #9e3b28;
+  --border-warm: rgba(30, 25, 21, 0.08);
+  --fade-surface-start: rgba(253, 251, 247, 0);
+  --fade-surface-end: rgba(253, 251, 247, 0.98);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-giay-do: #12110f;
-    --surface-card: #1c1917;
-    --surface-subtle: #292524;
-    --surface-chip: #292524;
-    --surface-warn: #451a03;
-    --surface-danger: #450a0a;
-    --surface-danger-soft: #2a0a0a;
-    --surface-success: #052e16;
-    --surface-success-soft: #072615;
-    --accent-amber: #f59e0b;
-    --accent-amber-accessible: #fbbf24;
-    --accent-jade: #4ade80;
-    --text-ink: #f5f2eb;
-    --text-muted: #c2bab0;
-    --lacquer-red: #b91c1c;
-    --lacquer-red-text: #fca5a5;
-    --border-warm: #3f3832;
-    --fade-surface-start: rgba(28, 25, 23, 0);
-    --fade-surface-end: rgba(28, 25, 23, 0.98);
+    --bg-giay-do: #14110f;
+    --surface-card: #1d1815;
+    --surface-subtle: #26201c;
+    --surface-chip: #26201c;
+    --surface-warn: #362514;
+    --surface-danger: #3a1d19;
+    --surface-danger-soft: #261412;
+    --surface-success: #162b28;
+    --surface-success-soft: #11201e;
+    --accent-amber: #c98a3a;
+    --accent-amber-accessible: #c98a3a;
+    --accent-jade: #8cbab2;
+    --text-ink: #efe7da;
+    --text-muted: #a39688;
+    --lacquer-red: #c45743;
+    --lacquer-red-text: #e07a68;
+    --border-warm: rgba(239, 231, 218, 0.09);
+    --fade-surface-start: rgba(29, 24, 21, 0);
+    --fade-surface-end: rgba(29, 24, 21, 0.98);
   }
 }
 

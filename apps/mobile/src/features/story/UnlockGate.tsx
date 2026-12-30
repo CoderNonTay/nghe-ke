@@ -2,9 +2,10 @@ import { BUSINESS_RULES } from "@nghe-ke/shared";
 import { useState } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { BreathingPulseDot } from "../../components/BreathingPulseDot";
+import { DoPaperGrainOverlay } from "../../components/DoPaperGrainOverlay";
 import { TactilePressable } from "../../components/TactilePressable";
 import { WaxSealHoldButton } from "../../components/WaxSealHoldButton";
-import { HAIRLINE_WIDTH } from "../../theme/design-system";
+import { HAIRLINE_WIDTH, RADII } from "../../theme/design-system";
 import { TYPOGRAPHY } from "../../theme/typography";
 import {
   buildExternalMapsUrl,
@@ -110,10 +111,16 @@ export function UnlockGate({
 
   return (
     <View style={[styles.wrapper, { borderTopColor: themeSpec.border }]}>
+      <DoPaperGrainOverlay isDark={themeSpec.isDark} />
       <View style={styles.headerBlock}>
-        <Text style={[TYPOGRAPHY.subheading, { color: themeSpec.textPrimary }]}>
-          Đọc tiếp câu chuyện
-        </Text>
+        <View style={styles.sealCrestRow}>
+          <View style={styles.waxBadge}>
+            <Text style={[TYPOGRAPHY.caption, styles.waxBadgeText]}>NGHE KỂ</Text>
+          </View>
+          <Text style={[TYPOGRAPHY.subheading, styles.flexText, { color: themeSpec.textPrimary }]}>
+            Đọc tiếp câu chuyện
+          </Text>
+        </View>
         <Text style={[TYPOGRAPHY.caption, { color: themeSpec.textMuted }]}>
           Bạn đang đọc 20% mở đầu. Chọn một trong hai cách để mở trọn vẹn:
         </Text>
@@ -217,12 +224,31 @@ export function UnlockGate({
 
 const styles = StyleSheet.create({
   wrapper: {
+    position: "relative",
+    overflow: "hidden",
     borderTopWidth: HAIRLINE_WIDTH,
     paddingTop: 20,
     gap: 14,
   },
   headerBlock: {
     gap: 4,
+  },
+  sealCrestRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  waxBadge: {
+    backgroundColor: "#9E3B28",
+    borderRadius: RADII.badge,
+    borderCurve: "continuous",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  waxBadgeText: {
+    color: "#FDFBF7",
+    letterSpacing: 0.6,
+    fontSize: 10,
   },
   distanceRow: {
     flexDirection: "row",

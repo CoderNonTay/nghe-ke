@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import { MorphIcon } from "../../components/MorphIcon";
 import { TactilePressable } from "../../components/TactilePressable";
 import { ELEVATION, HAIRLINE_WIDTH, LT_AUDIO_ENABLED, RADII } from "../../theme/design-system";
 import { useThemeSurfaces } from "../../theme/ThemeProvider";
@@ -21,23 +21,6 @@ export function formatAudioClock(sec: number): string {
   const mins = Math.floor(sec / 60);
   const secs = Math.floor(sec % 60);
   return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-function PlayGlyph({ color }: { readonly color: string }) {
-  return (
-    <Svg height={14} viewBox="0 0 16 16" width={14}>
-      <Path d="M4.5 2.8 L13 8 L4.5 13.2 Z" fill={color} />
-    </Svg>
-  );
-}
-
-function PauseGlyph({ color }: { readonly color: string }) {
-  return (
-    <Svg height={14} viewBox="0 0 16 16" width={14}>
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={3.8} y={3} />
-      <Rect fill={color} height={10} rx={1.2} width={3.2} x={9} y={3} />
-    </Svg>
-  );
 }
 
 export interface StoryAudioPlayerThemeSpec {
@@ -78,7 +61,7 @@ export function StoryAudioPlayerCard({
   compact: _compact = false,
   themeSpec,
 }: StoryAudioPlayerCardProps) {
-  const { theme } = useThemeSurfaces();
+  const { theme, surfaces } = useThemeSurfaces();
   const audio = useServerAudioPlayer(story);
   const [barWidth, setBarWidth] = useState(0);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
@@ -89,7 +72,7 @@ export function StoryAudioPlayerCard({
 
   const isDark = themeSpec ? themeSpec.isDark : theme.isDark;
   const rowSurface = isDark ? "#1D1815" : "#EFE8DA";
-  const popoverSurface = themeSpec ? themeSpec.surface : theme.colors.surface;
+  const popoverSurface = themeSpec ? themeSpec.surface : surfaces.surfaceGlass;
   const textPrimary = themeSpec ? themeSpec.textPrimary : theme.colors.textPrimary;
   const textMuted = themeSpec ? themeSpec.textMuted : theme.colors.textMuted;
   const accent = themeSpec ? themeSpec.accent : theme.colors.primaryAccessible;
@@ -134,10 +117,15 @@ export function StoryAudioPlayerCard({
         >
           {audio.isLoading ? (
             <ActivityIndicator color={glyphColor} size="small" />
-          ) : audio.isPlaying ? (
-            <PauseGlyph color={glyphColor} />
           ) : (
-            <PlayGlyph color={glyphColor} />
+            <MorphIcon
+              active={audio.isPlaying}
+              color={glyphColor}
+              inactiveColor={glyphColor}
+              inactiveName="play"
+              name="pause"
+              size={14}
+            />
           )}
         </TactilePressable>
 
